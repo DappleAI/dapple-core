@@ -4,23 +4,12 @@
 # environment.
 #
 #   nu assets/nu/init/setup.nu --environment sandbox     # a developer workstation
-#   nu assets/nu/init/setup.nu --environment prod        # the production server
-#
-# Replaces the split where setup_nu.nu configured workstations and
-# install_microk8s.nu configured the server, and neither knew the other existed.
-# The prod host was consequently set up by running the DEV script on it: its nu
-# fragment is headed "# Dapple development environment", and every shell on the
-# production box exported the dev cluster's API host and
-# `postgres://dapple:ai@prompt-db.kube.dappleai.dev:5432/dapple` — the dev
-# database, with the dev password. Nothing was corrupted only because that
-# hostname does not resolve from prod.
 #
 # Every step below declares which environments it applies to, so what a host
 # gets is readable in one place instead of inferred from which script someone
 # ran. Server bootstrap [microk8s, ufw, cert-manager, cluster DNS, k8s secrets]
-# is NOT reimplemented here — prod delegates to install_microk8s.nu, which
-# already owns it. Merging a workstation setup with a server bootstrap is where
-# the risk would concentrate, and there is no shared logic to win back.
+# for deployed environments is maintained outside this repository; this script
+# only configures the shell side of such a host.
 #
 # Steps:
 #
@@ -31,7 +20,6 @@
 #   | generate secrets file   |    x    |      |
 #   | sqlx-cli                |    x    |      |
 #   | git pre-commit hook     |    x    |      |
-#   | server bootstrap        |         |  x   |
 
 use std/log
 use ../modules/dapple_env_profiles/environments.nu *
@@ -45,7 +33,6 @@ const WORKSPACE_ROOT = (path self | path dirname | path dirname | path dirname |
 def main [
     --environment: string,                   # Required: sandbox | prod
     --workspace-dir: string = "",
-    --skip-server,                   # prod only: skip the install_microk8s.nu delegation
 ] {
     if ($environment | is-empty) {
         error make { msg: $"--environment is required. Known environments: ($ENVIRONMENT_NAMES | str join ', ')" }
@@ -81,24 +68,14 @@ def main [
         install_pre_commit_hook $workspace
     }
 
-    # --- 4. Server bootstrap ---------------------------------------------
-    if (not $cfg.builds_from_source) and (not $skip_server) {
-        log info "step: server bootstrap [delegating to install_microk8s.nu]"
-        let installer = ($workspace | path join "assets" "nu" "k8s" "prod" "install_microk8s.nu")
-        if not ($installer | path exists) {
-            error make { msg: $"server bootstrap script not found: ($installer)" }
-        }
-        ^nu $installer --environment $environment --workspace-dir $workspace
-    }
-
     log info $"done. Open a new shell; it will report itself as ($environment)."
 }
 
 # Refuse when the host's own declaration disagrees with what we were invoked as.
 #
 # The declaration lives in ~/.dapple/env, which is exactly the artifact that
-# gets copied between machines — that is how the prod host acquired dev
-# configuration in the first place. A declaration that is only ever read is
+# gets copied between machines, which is how a host silently picks up another
+# machine's configuration. A declaration that is only ever read is
 # worth very little; this is what makes it worth something.
 def assert_declaration_matches [home: path, expected: string] {
     let declared = (read_key (user_env_path $home) $ENV_KEY | str trim)
@@ -115,8 +92,8 @@ Resolve deliberately: edit the file, or re-run with --environment ($declared)."
 #
 # The fragment is environment-agnostic on purpose: it loads dapple_env, which
 # reads DAPPLE_ENV from ~/.dapple/env. Before this, the fragment WAS the
-# environment selector — which is why running the dev script on prod silently
-# made prod a dev host.
+# environment selector, so whichever setup script last ran decided what the
+# host was.
 def install_shell_profile [workspace: path] {
     let modules_src = ($workspace | path join "assets" "nu" "modules")
     if not ($modules_src | path exists) {
@@ -145,8 +122,8 @@ def install_shell_profile [workspace: path] {
 #
 # Environment-agnostic by design: dapple_env reads DAPPLE_ENV from
 # ~/.dapple/env. Do not reintroduce a per-environment fragment — a host that
-# learns its identity from which file was copied onto it is how the production
-# box ended up addressing the dev cluster.
+# learns its identity from which file was copied onto it can end up
+# addressing the wrong cluster.
 use ../modules/dapple_env_profiles dapple_env
 overlay use dapple_env
 

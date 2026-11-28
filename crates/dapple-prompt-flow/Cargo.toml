@@ -72,7 +72,7 @@ env_logger = "0.11"
 [dev-dependencies]
 dapple-data = { path = "../dapple-data", features = ["test-helpers"] }
 time = { version = "0.3.41" }
-# Property tests (promise-leveling Plan F): bounded-case invariants that run in the
+# Property tests: bounded-case invariants that run in the
 # normal `cargo test` suite. Committed regressions live in proptest-regressions/.
 proptest = "1"
 # End-to-end provenance tests: markdown a script emitted is read back by the

@@ -8,16 +8,14 @@
 #                            Hand edits do not survive, which is why it is
 #                            named that.
 #
-# This replaces four files with overlapping roles: ~/.env and ~/.env.prod [which
-# were byte-identical copies on the prod host, because install read one path
-# while the shell read the other], ~/.env.dapple, and ~/.dapple/prod.env. The
-# duplication was not a decision; it was two consumers looking at different
-# paths and someone reconciling them with cp.
+# This replaces four files with overlapping roles: ~/.env, ~/.env.prod,
+# ~/.env.dapple, and ~/.dapple/prod.env. The overlap was not a decision; it was
+# different consumers reading different paths.
 #
 # ~/.env is deliberately NOT one of these. dapple-suite's binaries used to
 # hardcode it, and a file that both a shell profile and a Rust dotenv loader
-# claim — with opposite precedence rules — is how a prod host ends up addressing
-# the dev cluster while every layer believes it won.
+# claim — with opposite precedence rules — is how a host ends up addressing
+# the wrong cluster while every layer believes it won.
 
 export const DAPPLE_DIR_NAME = ".dapple"
 export const USER_ENV_NAME = "env"
@@ -27,8 +25,8 @@ export const GENERATED_ENV_NAME = "generated.env"
 #
 # It lives in the env file rather than a file of its own because a third file is
 # the proliferation this cleanup exists to end. But it is a DECLARATION, not
-# proof: env files get copied between machines, which is exactly how the prod
-# host acquired dev configuration. Callers must verify it against something
+# proof: env files get copied between machines, carrying one host's identity
+# onto another. Callers must verify it against something
 # real — `dapple_env::assert_declared` below, and the installer's --env flag.
 export const ENV_KEY = "DAPPLE_ENV"
 
@@ -126,9 +124,8 @@ export const LEGACY_GENERATED_ENV_NAMES = [".env.dapple"]
 # installer calls it. It is idempotent: once ~/.dapple/env exists it does
 # nothing.
 #
-# Symlinks are RESOLVED rather than moved. The prod host currently has ~/.env
-# symlinked to ~/.env.prod as a stopgap, and carrying that link into the new
-# layout would preserve exactly the ambiguity this replaces.
+# Symlinks are RESOLVED rather than moved: a ~/.env symlinked to ~/.env.prod
+# carried into the new layout would preserve exactly the ambiguity this replaces.
 #
 # `declared_env` is stamped in as DAPPLE_ENV if the migrated file doesn't
 # already declare one, so a migrated host is never left undeclared.

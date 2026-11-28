@@ -1,8 +1,7 @@
 //! Request and response schemas for the admin `/api/companies/...` family.
 //!
 //! Top-level fields (no `obj` wrapper) on POST creates so the shape mirrors
-//! `CreateApiTokenResponse` — see plan
-//! `/.claude/plans/i-would-like-to-playful-boot.md`.
+//! `CreateApiTokenResponse`.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

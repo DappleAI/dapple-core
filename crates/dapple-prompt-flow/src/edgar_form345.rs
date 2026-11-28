@@ -264,7 +264,7 @@ pub fn totals_by_class(rows: &[InsiderTransaction]) -> HashMap<&'static str, Cla
 }
 
 // ---------------------------------------------------------------------------
-// Cohort aggregation (promise-leveling E2)
+// Cohort aggregation (docs/plans/edgar-insiders-cohorts.md)
 // ---------------------------------------------------------------------------
 // The group-conduct math for a SET of issuers, solved ONCE here so no guide ever
 // recomputes direction from raw rows. The ~12x trap this exists to kill: naive
@@ -654,7 +654,7 @@ mod tests {
         assert_eq!(parse_num(""), None);
     }
 
-    // -- Cohort aggregation (promise-leveling E2) ---------------------------------
+    // -- Cohort aggregation (docs/plans/edgar-insiders-cohorts.md) ----------------
 
     fn txn(issuer: &str, code: &str, shares: Option<f64>, date: Option<&str>) -> CohortTxn {
         CohortTxn {
@@ -829,7 +829,7 @@ mod tests {
     }
 }
 
-/// Plan F backfill: the classification baseline. The 12x trap's foundation is that
+/// Property test: the classification baseline. The 12x trap's foundation is that
 /// `classify` is total, deterministic, and puts the open-market codes — and ONLY the
 /// open-market codes — in `Discretionary`. Everything downstream (cohort direction, the
 /// guides' classified counts) leans on exactly this.

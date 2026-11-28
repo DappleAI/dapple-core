@@ -114,7 +114,7 @@ The VM IP does not change across stop/start, so `/etc/resolver/kube.dappleai.dev
 
 OrbStack mounts `/Users/$USER` two-way at the same path inside every Linux VM. This means:
 
-- `/Users/brian/Source/Dapple/dapple-prompt` is identical on host and VM
+- `/Users/alice/src/dapple-core` is identical on host and VM
 - hostPath volumes referencing `/Users/$USER/...` work transparently with no per-mount registration
 - Dev-server hot-reload (e.g., `dapple-ui`) sees host file changes via inotify automatically
 - ONNX model paths under `~/.cache/dapple-onnx` are visible inside the VM at the same path
@@ -429,7 +429,7 @@ Empirical confirmation: running this sequence dropped the data dir from
 $ orb delete --force microk8s-vm
    [success]
 $ du -sh ~/Library/Group\ Containers/HUAQ24HBR6.dev.orbstack
-334G    /Users/brian/Library/Group Containers/HUAQ24HBR6.dev.orbstack
+334G    /Users/alice/Library/Group Containers/HUAQ24HBR6.dev.orbstack
 ```
 
 Only ~3 GiB reclaimed (337 → 334). Listing the data dir on the

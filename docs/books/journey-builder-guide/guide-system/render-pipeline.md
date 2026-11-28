@@ -347,7 +347,7 @@ struct).
 `cargo test -p dapple-render` — pure Rust, no services. Unit tests cover the
 slugger contract vectors, admonish grammar, escaping (adversarial corpus),
 transform snapshots, and brand preamble; `tests/pdf_features.rs` compiles
-run-the-10k-shaped fixtures and asserts on the actual PDF bytes with lopdf:
+report-shaped fixtures and asserts on the actual PDF bytes with lopdf:
 outline presence + nesting, internal GoTo/named-destination annotations,
 external URI annotations, TOC threshold/override behavior, `/Title`
 metadata, and `{#id}` non-leakage. `examples/render_sample.rs` renders a

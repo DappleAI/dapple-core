@@ -1,4 +1,3 @@
-// filepath: /home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/tests/consumer/hats.rs
 use crate::consumer::{Endpoint, ScenarioContext};
 use dapple_data::model::hats::Hat;
 use dapple_prompt_api::schema::hats::{

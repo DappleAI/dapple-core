@@ -2,8 +2,8 @@
 #
 # `dapple_sandbox` used to BE the environment: it hardcoded the dev cluster's
 # hostnames, database URL and password, and workspace layout. A host was
-# "sandbox" because this module is what its shell loaded — which is how the
-# production box ended up exporting the dev database URL for weeks.
+# "sandbox" because this module is what its shell loaded, whatever the host
+# actually was.
 #
 # The environment now comes from DAPPLE_ENV in ~/.dapple/env and the table in
 # environments.nu, so this is a plain alias for dapple_env. It stays only so

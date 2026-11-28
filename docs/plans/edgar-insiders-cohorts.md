@@ -1,8 +1,7 @@
 # Plan E2 — Batch insiders + deterministic cohort aggregates
 
 **Status: BUILT 2026-08-03 (fixture + property verified; no live batch run).** Engine
-prerequisite for the insider-cohort work (`guide-insider-cohorts.md`). Part of the
-promise-leveling umbrella.
+prerequisite for the insider-cohort work.
 
 > Execution notes:
 > - Batch mode rides the EXISTING `edgar insiders` (positional now optional; a piped

@@ -30,7 +30,7 @@ The Rust function is needed because the ingestion pipeline (Phase 3) must comput
 
 ### File
 
-`/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260214000001_create_slugify_function.sql`
+`crates/dapple-data/migrations/20260214000001_create_slugify_function.sql`
 
 ### DDL
 
@@ -77,7 +77,7 @@ The function is marked `IMMUTABLE` because:
 
 ### File
 
-`/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/slugify.rs`
+`crates/dapple-data/src/slugify.rs`
 
 ### Implementation
 
@@ -177,7 +177,7 @@ mod tests {
 
 ### Module Registration
 
-Add to `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/lib.rs`:
+Add to `crates/dapple-data/src/lib.rs`:
 
 ```rust
 pub mod slugify;

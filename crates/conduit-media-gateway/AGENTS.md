@@ -20,7 +20,7 @@ video-quilt guide's vocabulary (`PatternTrack { stem, dot }`, reveal, mask),
 and after that was compiled away, the compiler itself (dot-window parsing +
 the quilt schedule) still lived in backend Rust — so a new video genre still
 meant new backend code. Both halves now live in the guide
-(`dapple-guides/.../video-quilt-render.nu`, using the generic `svg shapes`
+(its `video-quilt-render.nu` task, using the generic `svg shapes`
 flow command for geometry). Adding a new video guide requires zero backend
 changes.
 

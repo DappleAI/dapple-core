@@ -9,7 +9,7 @@
 
 ## 1. Summary
 
-Create all Rust model structs for the guide entity and its owned dependents (chapters, blocks, block tags). This follows the established patterns from the Hat model (`/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/model/hats.rs`) and Directive model (`/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/model/directives.rs`).
+Create all Rust model structs for the guide entity and its owned dependents (chapters, blocks, block tags). This follows the established patterns from the Hat model (`crates/dapple-data/src/model/hats.rs`) and Directive model (`crates/dapple-data/src/model/directives.rs`).
 
 ---
 
@@ -28,7 +28,7 @@ Create all Rust model structs for the guide entity and its owned dependents (cha
 
 ## 3. Module Registration
 
-### `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/model.rs`
+### `crates/dapple-data/src/model.rs`
 
 Add the following line in alphabetical order among the existing module declarations (after `pub mod fluent_messages;`):
 
@@ -36,7 +36,7 @@ Add the following line in alphabetical order among the existing module declarati
 pub mod guides;
 ```
 
-### `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/model/versioned_objects.rs`
+### `crates/dapple-data/src/model/versioned_objects.rs`
 
 Add to the `entity_type_keys` module (after the `DIRECTIVE` constant, before the closing brace):
 
@@ -71,7 +71,7 @@ pub mod entity_type_keys {
 
 ## 4. Guide Models File
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/model/guides.rs`
+**File:** `crates/dapple-data/src/model/guides.rs`
 
 ### Complete Structure
 

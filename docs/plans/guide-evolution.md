@@ -2859,7 +2859,7 @@ Shared Fluent terms receive special treatment. Terms defined in `_shared/common/
 `_shared/common/locales/en.ftl`:
 ```ftl
 -brand-name = Dapple
--support-email = support@dapple.dev
+-support-email = support@example.com
 -disclaimer = This content is provided by { -brand-name } for informational purposes.
 ```
 
@@ -3124,7 +3124,7 @@ This addendum defines the transformation of the `dapple` crate (currently a plac
 
 ### 14.1 Motivation
 
-The dapple-suite repository at `/home/kenny/src/dapple/dapple-suite/` maintains its own code generation pipeline and typed client:
+The dapple-suite repository at `../dapple-suite/` maintains its own code generation pipeline and typed client:
 
 - `tools/generate-models/` -- A standalone binary that fetches the dapple-prompt-api OpenAPI spec and produces ~6,000 lines of strongly-typed Rust DTOs into `packages/api/src/models_generated.rs` via the `typify` crate.
 - `packages/api/` -- A crate providing `DappleClient` (typed HTTP client with batch semantics), hand-written complement types (`models.rs` for batch wrappers, tagged unions, status enums), and domain-specific endpoint methods (`endpoints/*.rs`).

@@ -5,7 +5,7 @@
 #
 # Starts from gitleaks' built-in ruleset and only adds an allowlist for
 # values that were hand-verified as NOT secrets in the 2026-11-11 full-history
-# audit (989 commits, 208 hits, all false positives).
+# audit (208 hits, all false positives).
 #
 # Keep entries narrow: allowlist exact placeholder SHAPES, never whole files
 # or paths — a path allowlist would also hide a real key pasted into that file

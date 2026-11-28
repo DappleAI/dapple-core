@@ -1,4 +1,3 @@
-// filepath: /home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/schema/hats.rs
 use crate::schema::{ParamDoc, QueryParamDocs, param_schema_from};
 use dapple_data::FilterOptions;
 use schemars::JsonSchema;

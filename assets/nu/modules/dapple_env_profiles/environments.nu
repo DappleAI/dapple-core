@@ -3,13 +3,10 @@
 # One row per environment. Adding stage/perf later is a row here and nothing
 # else — that is the whole point of this file.
 #
-# It exists because sandbox and prod diverged by accident rather than by
-# decision. The prod host was set up with the DEV workstation script, so every
-# shell on it exported the dev cluster's API host and
-# `postgres://dapple:ai@prompt-db.kube.dappleai.dev:5432/dapple` — the dev
-# database, with the dev password. Nothing was corrupted only because that
-# hostname does not resolve from prod. When "which environment am I" is implied
-# by which script last touched a host, that is the failure you get.
+# It exists so environments differ by decision rather than by accident. When
+# "which environment am I" is implied by which script last touched a host, a
+# deployed host can end up exporting the dev cluster's addresses and database
+# URL without any error.
 #
 # Rules for this table:
 #
@@ -65,14 +62,14 @@ export const ENVIRONMENTS = {
         namespace: "dapple-sandbox"  # same NAME, different cluster
         kube_host: "demo.example.com"   # placeholder: set to your production hostname
         registry_host: ""            # pulls from ghcr.io; no cluster registry
-        # Prod exposes exactly one ingress [the demo UI]. The API has no public
-        # address at all, so it is reached by in-cluster DNS, which the node can
-        # resolve because install points systemd-resolved at CoreDNS.
+        # A deployed environment may publish only the UI ingress. The API is then
+        # reached by in-cluster DNS, which assumes the node's resolver forwards
+        # cluster.local to CoreDNS.
         api_base: "http://dapple-prompt-api.dapple-sandbox.svc.cluster.local:8001"
         # FQDN, not the short name, for the same reason internal_postgres_url is:
         # the node's drop-in is `Domains=~cluster.local`, a ROUTING domain with
         # no search list, so a bare `dapple-prompt-api` resolves in a pod and
-        # fails in a prod shell. Equal to api_base today only because prod
+        # fails in a node shell. Equal to api_base only while the environment
         # publishes no API ingress — if that ever changes, api_base moves and
         # this field must NOT follow it.
         internal_api_url: "http://dapple-prompt-api.dapple-sandbox.svc.cluster.local:8001"
@@ -82,7 +79,7 @@ export const ENVIRONMENTS = {
         onnx_dir: "/var/dapple-prompt/onnx-models"
         builds_from_source: false
         # null: the password is generated at install time and lives only in the
-        # prompt-db secret. The prod deploy tooling resolves it into generated.env.
+        # prompt-db secret; deploy tooling resolves it into generated.env.
         database_url: null
         internal_postgres_url: "postgres://prompt-db.dapple-sandbox.svc.cluster.local:5432/dapple"
     }

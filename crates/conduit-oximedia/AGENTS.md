@@ -25,7 +25,7 @@ only:
 **Adding a new video guide must require ZERO changes to this crate** (or any
 backend crate). The precedent: the video-quilt's dot-window compiler used to
 live here (`svg_dots.rs` + the `progression` strategy) and was deliberately
-moved into the guide (`dapple-guides/.../video-quilt-render.nu`, using the
+moved into the guide (its `video-quilt-render.nu` task, using the
 generic `svg shapes` flow command for geometry). Do not reintroduce a
 genre-named strategy.
 

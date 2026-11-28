@@ -507,9 +507,7 @@ Domains=~($domain)
 
 # Confirm the dev zone answers after we wrote the drop-in, with a bounded retry.
 #
-# WARNS, does not raise. This mirrors install_microk8s.nu's configure_cluster_dns
-# — the copy of this logic that has actually run on Ubuntu 24.04 — which logs a
-# warning and continues. Raising here kills setup_microk8s.nu two-thirds of the
+# WARNS, does not raise: it logs a warning and continues. Raising here kills setup_microk8s.nu two-thirds of the
 # way through, before the cert issuer, register_local_certs, the registry,
 # prompt-db and redis; a host with no dev DNS is a nuisance, a half-built
 # cluster is worse. A failed WRITE still raises: that is a different condition,

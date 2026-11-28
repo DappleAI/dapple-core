@@ -3,8 +3,7 @@
 # One module, driven by environments.nu, selected by the DAPPLE_ENV declaration
 # in ~/.dapple/env. Replaces the dapple_sandbox / dapple_prod split, where the
 # environment a host belonged to was implied by which setup script last ran on
-# it — and where the prod box consequently ran for weeks with every shell
-# exporting the dev cluster's database URL and password.
+# it, so a deployed host could silently export the dev cluster's database URL.
 #
 # What differs between environments is data [environments.nu]. What differs in
 # BEHAVIOUR is limited to two things, both real:
@@ -15,7 +14,7 @@
 #     host.
 #
 # Everything else — file locations, precedence, the guard — is identical
-# everywhere on purpose. Divergence here is what cost us an evening.
+# everywhere on purpose.
 
 use (path self dapple_base.nu) *
 use (path self environments.nu) *
@@ -166,7 +165,7 @@ export-env {
     # --- Guard: is this host addressing the environment it claims? --------
     #
     # The declaration above is copied along with the file it lives in — that is
-    # precisely how the prod host acquired dev configuration — so verify it
+    # precisely how a host picks up another machine's configuration — so verify it
     # against the addresses that actually got resolved.
     #
     # Fails SAFE, not STOP: offenders are BLANKED and named in red. The shell

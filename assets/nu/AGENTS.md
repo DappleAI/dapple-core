@@ -350,7 +350,7 @@ use ($modules_dir | path join "dapple_sandbox.nu") *
 
 ```nushell
 # BAD - Only works on one developer's machine
-use /home/kenny/src/dapple/dapple-prompt/assets/nu/modules/dapple_env_profiles/dapple_base.nu *
+use /home/alice/src/dapple/dapple-prompt/assets/nu/modules/dapple_env_profiles/dapple_base.nu *
 ```
 
 ### Environment Targets

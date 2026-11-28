@@ -633,7 +633,7 @@ mod tests {
         assert_eq!(normalize_crd(" 99 ").as_deref(), Some("99"));
     }
 
-    // -- Property tests (promise-leveling Plan F) ---------------------------------
+    // -- Property tests -----------------------------------------------------------
     // Bounded-case invariants over adversarial input, run in the normal suite.
     mod props {
         use super::super::*;

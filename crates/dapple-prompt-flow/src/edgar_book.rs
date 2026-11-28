@@ -923,7 +923,7 @@ mod tests {
     }
 }
 
-/// Plan F backfill: the alignment invariants. The composite's honesty rests on three
+/// Property test: the alignment invariants. The composite's honesty rests on three
 /// mechanical facts — a TTM is the SUM of its four quarters (total-preserving), the
 /// answer never depends on the order the facts arrived in, and the latest-filed dedup is
 /// deterministic — plus never panicking on the junk shapes companyfacts actually serves.

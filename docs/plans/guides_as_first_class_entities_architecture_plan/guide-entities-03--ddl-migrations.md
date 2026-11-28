@@ -33,7 +33,7 @@ Note: Migration `20260214000001` is reserved for the slugify function (Issue 2).
 
 ### Migration 1: Entity Type Registration
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260214000002_guide_entity_type.sql`
+**File:** `crates/dapple-data/migrations/20260214000002_guide_entity_type.sql`
 
 ```sql
 -- Register 'guide' entity type for the unified versioning infrastructure.
@@ -42,7 +42,7 @@ INSERT INTO rev.entity_types (key, description) VALUES
     ('guide', 'Structured narrative documents that derive runtime objects');
 ```
 
-**Pattern reference:** This is identical in structure to `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260123000001_directive_entity_type.sql`.
+**Pattern reference:** This is identical in structure to `crates/dapple-data/migrations/20260123000001_directive_entity_type.sql`.
 
 **Verification after migration:**
 ```sql
@@ -54,7 +54,7 @@ SELECT * FROM rev.entity_types WHERE key = 'guide';
 
 ### Migration 2: Guide Tags Lookup Table
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260214000003_guide_tags.sql`
+**File:** `crates/dapple-data/migrations/20260214000003_guide_tags.sql`
 
 ```sql
 -- Guide tags are an authoring-time concern for audience targeting.
@@ -97,7 +97,7 @@ SELECT count(*) FROM rev.guide_tags;
 
 ### Migration 3: Guide Block Directive Types Lookup Table
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260214000004_guide_block_directive_types.sql`
+**File:** `crates/dapple-data/migrations/20260214000004_guide_block_directive_types.sql`
 
 ```sql
 -- Classifies the directive type of each block in a guide.
@@ -131,7 +131,7 @@ SELECT count(*) FROM rev.guide_block_directive_types;
 
 ### Migration 4: Guide Path Details
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260214000005_guide_path_details.sql`
+**File:** `crates/dapple-data/migrations/20260214000005_guide_path_details.sql`
 
 ```sql
 -- Path-level data for guides.
@@ -168,7 +168,7 @@ The only difference is the column name: `title` instead of `name`, since guides 
 
 ### Migration 5: Guide Entity Tables
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/migrations/20260214000006_guide_tables.sql`
+**File:** `crates/dapple-data/migrations/20260214000006_guide_tables.sql`
 
 ```sql
 -- ============================================================================
