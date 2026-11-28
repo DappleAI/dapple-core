@@ -1790,7 +1790,7 @@ The banks have agreed to purchase the shares.\n";
     }
 }
 
-/// Plan F backfill: the partition invariant. A sectioner's one job is to hand every
+/// Property test: the partition invariant. A sectioner's one job is to hand every
 /// piece of the document to exactly one home — an Item's text or `unsectioned` — and to
 /// lose nothing (truncation-is-a-reading doctrine: silent loss is an unmarked cut).
 /// Bodies are generated from a consonants-only alphabet so no body can fabricate the

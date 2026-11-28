@@ -309,8 +309,8 @@ a value genuinely can't be produced the slot stays unbound and `done` correctly
 stays false.
 
 **Consumer half of the asymmetry — the consumed-computed-dependency gate.** A
-step that READS a computed output produced by an EARLIER stage (e.g. wimmelbook
-render reading `wimmelbook_shotlist`) must not start before that slot is bound, or
+step that READS a computed output produced by an EARLIER stage (e.g. a render
+step reading a shot list an earlier planning stage produced) must not start before that slot is bound, or
 it runs on missing input and spends tokens on a result that can't honor the
 direction. `is_step_fully_bound` still excludes computed outputs (so a PRODUCER
 spawns on operator inputs); the consumer gate is layered in `dispatch_ready`,
@@ -336,15 +336,12 @@ exposes ≥1 computed brief-output, exposes no operator input, has no dispatch y
 That **includes a picker-feed generate** (one whose output is a brief input's
 `candidate_source`). Picker feeds were once excluded here on the rationale that the
 consumer dispatches them on pane open — because two owners double-ran a
-non-deterministic generate and flapped the picker (two candidate arrays ~1s apart,
-run-the-10k "Lay Out the Business"). The flap was real, but its cause was *two
+non-deterministic generate and flapped the picker (two candidate arrays ~1s apart). The flap was real, but its cause was *two
 owners*: opting the runtime out made every consumer responsible for advancing the
 journey, and a consumer that merely waits (the behaviour `/steps` documents for a
-`producer: "computed"` slot) then stalls with no runtime-side recovery — dapple-ui's
-only advancement path was a 20s-deadline poll loop, so a 238s EDGAR pull returned
-before advancing and nothing created the successor until the operator happened to
-re-enter the submit path (live: 20 minutes later, long after they gave up; the pane
-offers nothing to submit, so nothing prompts it). **Do NOT re-add the exclusion, and
+`producer: "computed"` slot) then stalls with no runtime-side recovery: a consumer polling with a short deadline
+returns before a long data pull finishes, and nothing creates the successor
+dispatch (the pane offers nothing to submit, so nothing prompts the operator). **Do NOT re-add the exclusion, and
 do NOT let a consumer dispatch a pure-compute step.** Guarded by
 `auto_dispatch_runs_candidate_feed_step` (asserts EXACTLY one dispatch: zero catches
 the exclusion returning, two catches a consumer self-dispatching) and

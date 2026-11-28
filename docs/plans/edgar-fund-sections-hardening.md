@@ -137,7 +137,7 @@ nu -c 'cargo test -p dapple-prompt-flow --test edgar_live_test -- --ignored'
 
 # parses exactly as ingest would — never pass --no-build after an engine change
 nu -c 'use assets/nu/modules/dapple; dapple guide validate \
-       /home/kenny/src/dapple/dapple-guides/public/dapple/retort-the-n-port'
+       ../dapple-guides/public/dapple/retort-the-n-port'
 ```
 
 Re-ingest is **`PATCH /api/guides/{path_id}/ingest`**, not POST. Deploy `api` **before**

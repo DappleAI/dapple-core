@@ -16,9 +16,7 @@
 #    the supplied `$2` UUID array is never used as a filter — the query
 #    returns all dispatches for the user, duplicated `len($2)` times via
 #    cartesian join. Intended semantics need a product call before the
-#    fix is obvious; see issue for details.
-#
-# See https://github.com/soulstompp/dapple-prompt/issues/450
+#    fix is obvious.
 WITH uoid AS (
     SELECT
         $1::UUID AS universal_user_id,

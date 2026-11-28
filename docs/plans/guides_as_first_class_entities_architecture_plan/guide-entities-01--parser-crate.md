@@ -64,7 +64,7 @@ tempfile = "3"
 
 ### Workspace Registration
 
-Add to `/home/kenny/src/dapple/dapple-prompt/Cargo.toml`:
+Add to `Cargo.toml`:
 
 ```toml
 [workspace]
@@ -277,7 +277,7 @@ fn find_parent_index(chapters: &[ParsedChapterStub], depth: usize) -> Option<usi
 
 ### Key Details for the Journey-Planner-Guide SUMMARY.md
 
-Looking at the real `/home/kenny/src/dapple/dapple-prompt/docs/guides/journey-planner-guide/SUMMARY.md`:
+Looking at the real `docs/guides/journey-planner-guide/SUMMARY.md`:
 
 ```markdown
 # Summary
@@ -801,7 +801,7 @@ fn extract_guide_title(guide_dir: &Path, summary_content: &str) -> String {
 
 ### Test Fixtures
 
-Create `/home/kenny/src/dapple/dapple-prompt/crates/dapple-parser/tests/fixtures/` with:
+Create `crates/dapple-parser/tests/fixtures/` with:
 
 **`simple-guide/SUMMARY.md`:**
 ```markdown

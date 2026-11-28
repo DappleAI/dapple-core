@@ -300,8 +300,7 @@ $assembled_story
 ```
 
 The `$slot` is substituted server-side with the journey's bound value when the
-brief-form is served, and the unit renders in the post-completion result view. See
-the dapple-guides README, "Displaying the deliverable."
+brief-form is served, and the unit renders in the post-completion result view.
 
 **Rule of thumb.** Every task whose output the operator is meant to *see* must end
 at a computed `:::brief-output` exposed on the step that produces it (to bind it and

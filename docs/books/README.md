@@ -14,7 +14,6 @@ This directory contains the long-form books that document the dapple-prompt plat
 | [`external-api-consumer-guide/`](./external-api-consumer-guide/) | **External/customer** companies (third parties) | The customer-tier surface (`external-api.dapple.x`): Ed25519 → JWT auth, per-company isolation, the narrower V1 endpoint set, guide ingest, automatic dispatch execution |
 | [`journey-planner-guide/`](./journey-planner-guide/) | Prompt engineers, guide authors, agents | Authoring Guides: directives, Fluent localization, Nushell tasks, ingest pipeline |
 | [`journey-builder-guide/`](./journey-builder-guide/) | Backend / platform engineers | Internals: parser, data layer (sql-composer), flow engine, conduit, K8s deploy |
-| [`context-engineering-review/`](./context-engineering-review/) | Researchers, architects | Comparative essay against the *Everything is Context* paper — analysis, not how-to |
 
 Each book has an `AGENTS.md` at its root that an agent should read before any chapter.
 

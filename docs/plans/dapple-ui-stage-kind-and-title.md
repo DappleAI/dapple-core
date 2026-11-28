@@ -259,8 +259,8 @@ other than us find it:
 **Do not call this a "display hint".** That phrase is taken: `rev.brief_output_display_hints` is
 the closed brief-output render vocabulary, and a reader will assume you mean that enum. `stage
 kind` and a stage-level `icon` are both unclaimed — a grep of `docs/` for stage kind / role / type
-/ icon returns nothing. Also avoid `role`: it is doubly loaded already, by investor-guide role
-casting (`docs/plans/guide-retort-the-n-port-role-casting.md:33`) and by XBRL `xlink:role`.
+/ icon returns nothing. Also avoid `role`: it is doubly loaded already, by guide-level role
+casting and by XBRL `xlink:role`.
 
 ---
 

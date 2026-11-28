@@ -1,4 +1,3 @@
-// filepath: /home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/handler/hats.rs
 use crate::extract_qs::QsQuery as Query;
 use crate::handler::{
     delete_response_handler, get_response_handler, index_response_handler, post_response_handler,

@@ -285,7 +285,6 @@ docs/
   # Existing directories (unchanged)
   plans/
   changes/
-  musings/
 ```
 
 ---
@@ -670,8 +669,8 @@ create-missing = false
 [output.html]
 default-theme = "light"
 preferred-dark-theme = "navy"
-git-repository-url = "https://github.com/soulstompp/dapple-prompt"
-edit-url-template = "https://github.com/soulstompp/dapple-prompt/edit/main/docs/guides/api-consumer-guide/{path}"
+git-repository-url = "https://github.com/DappleAI/dapple-core"
+edit-url-template = "https://github.com/DappleAI/dapple-core/edit/main/docs/guides/api-consumer-guide/{path}"
 site-url = "/api-consumer-guide/"
 
 [preprocessor.mermaid]

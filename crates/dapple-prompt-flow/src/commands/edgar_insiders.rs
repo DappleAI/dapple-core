@@ -189,7 +189,7 @@ Examples:
                 .filter(|v: &Vec<String>| !v.is_empty())
         };
 
-        // Batch mode (promise-leveling E2): a list of companies piped in with no
+        // Batch mode (docs/plans/edgar-insiders-cohorts.md): a list of companies piped in with no
         // positional. Anything else on $in (a dispatch record, nothing) is
         // ignored exactly as before.
         // clippy::result_large_err: the coercion closures return nu's ShellError,

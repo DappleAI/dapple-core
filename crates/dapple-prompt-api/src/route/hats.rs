@@ -1,4 +1,3 @@
-// filepath: /home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/route/hats.rs
 use crate::AppState;
 use crate::handler::hats::{
     hats_delete_handler, hats_delete_one_handler, hats_get_handler, hats_index_handler,

@@ -36,7 +36,7 @@ No PATCH handler is included in this initial issue. Version creation via PATCH w
 
 ## 3. Schemas
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/schema/guides.rs`
+### File: `crates/dapple-prompt-api/src/schema/guides.rs`
 
 ```rust
 use crate::schema::{ParamDoc, QueryParamDocs, param_schema_from};
@@ -200,7 +200,7 @@ impl QueryParamDocs for GetGuideSetSchema {
 
 ## 4. Handlers
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/handler/guides.rs`
+### File: `crates/dapple-prompt-api/src/handler/guides.rs`
 
 ```rust
 use crate::extract_qs::QsQuery as Query;
@@ -396,7 +396,7 @@ pub async fn guides_delete_one_handler(
 
 ## 5. Routes
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/route/guides.rs`
+### File: `crates/dapple-prompt-api/src/route/guides.rs`
 
 ```rust
 use crate::AppState;
@@ -491,7 +491,7 @@ fn index_docs(op: TransformOperation) -> TransformOperation {
 
 ### 6.1 Handler module
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/handler.rs`
+**File:** `crates/dapple-prompt-api/src/handler.rs`
 
 Add the following line in alphabetical order among the existing handler module declarations (after `pub(crate) mod fluent_messages;`):
 
@@ -501,7 +501,7 @@ pub(crate) mod guides;
 
 ### 6.2 Schema module
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/schema.rs`
+**File:** `crates/dapple-prompt-api/src/schema.rs`
 
 Add the following line in alphabetical order among the existing schema module declarations (after `pub mod fluent_messages;`):
 
@@ -511,7 +511,7 @@ pub mod guides;
 
 ### 6.3 Route module
 
-**File:** `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/route.rs`
+**File:** `crates/dapple-prompt-api/src/route.rs`
 
 **Step 1:** Add module declaration (after `mod fluent_messages;`):
 
@@ -777,7 +777,7 @@ pub async fn guides_post_handler(...) -> impl IntoApiResponse {
 
 ## 11. Notes for Implementation Agent
 
-- **Follow the Hat handler as your primary reference.** The file at `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/src/handler/hats.rs` is the template. Match its import structure, error handling patterns, and response handler usage exactly.
+- **Follow the Hat handler as your primary reference.** The file at `crates/dapple-prompt-api/src/handler/hats.rs` is the template. Match its import structure, error handling patterns, and response handler usage exactly.
 - **The `ByPathIds` variant is new** compared to hats (which only have `ByObjectIds`, `All`, `BySlugs`). This is because guides are versioned and callers will need to retrieve version histories by path. The SQL query is `select_guides_by_path_ids.sql` from Issue 5.
 - **Do not create separate endpoints for chapters, blocks, or tags.** These are owned dependents of the guide and are always created/returned as part of the guide.
 - **The query functions from Issue 5 return `Guide` DTOs directly** (not `GuideModel`). The `insert_guides` function handles the transaction internally and converts `GuideModel` to `Guide` before returning. This means the handler does not need to call `.into()` on the results.

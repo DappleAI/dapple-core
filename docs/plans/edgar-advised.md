@@ -1,8 +1,7 @@
 # Plan E1 — `edgar advised`: the manager → advised-funds roster
 
 **Status: BUILT AND REAL-ARCHIVE-VERIFIED 2026-08-03.** Engine prerequisite for the
-mind-the-13f rollup (`guide-mind-the-13f-advised-rollup.md`). Part of the
-promise-leveling umbrella.
+mind-the-13f advised rollup.
 
 > Execution notes (what the verification found, and two design changes it forced):
 >

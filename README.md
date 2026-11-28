@@ -215,8 +215,7 @@ dapple-prompt/
 │       └── src/                   # Content rendering
 ├── docs/
 │   ├── changes/                # Completed implementation plans (changelog)
-│   ├── plans/                  # Pending/future work plans
-│   └── musings/                # Deferred project ideas
+│   └── plans/                  # Internal design notes
 ├── CLAUDE.md                   # Comprehensive development guide
 ├── AGENTS.md                   # Agent-specific instructions
 └── Cargo.toml                  # Workspace definition

@@ -22,7 +22,7 @@ Create all SQL query files and corresponding Rust query functions for guide CRUD
 
 ### SQL Files
 
-All SQL files go in `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/assets/sql/guides/`.
+All SQL files go in `crates/dapple-data/assets/sql/guides/`.
 
 | File | Description |
 |------|-------------|
@@ -52,7 +52,7 @@ All SQL files go in `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/ass
 
 **File:** `crates/dapple-data/assets/sql/guides/insert_guides.sql`
 
-This follows the exact CTE chain from `insert_hats.sql` at `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/assets/sql/hats/insert_hats.sql`.
+This follows the exact CTE chain from `insert_hats.sql` at `crates/dapple-data/assets/sql/hats/insert_hats.sql`.
 
 ```sql
 -- Insert guides using the unified versioning infrastructure
@@ -488,7 +488,7 @@ JOIN rev.guides g ON g.versioned_object_id = vo.id
 
 **File:** `crates/dapple-data/assets/sql/guides/deprecate_guides.sql`
 
-Follows the exact pattern from `deprecate_hats.sql` at `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/assets/sql/hats/deprecate_hats.sql`.
+Follows the exact pattern from `deprecate_hats.sql` at `crates/dapple-data/assets/sql/hats/deprecate_hats.sql`.
 
 ```sql
 -- Deprecate guides by path object IDs.
@@ -651,11 +651,11 @@ ORDER BY nug.id;
 
 ## 4. Rust Query Functions
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/query/guides.rs`
+### File: `crates/dapple-data/src/query/guides.rs`
 
 ### Module Registration
 
-Add to `/home/kenny/src/dapple/dapple-prompt/crates/dapple-data/src/query.rs` (in alphabetical order, after `pub mod fluent_messages;`):
+Add to `crates/dapple-data/src/query.rs` (in alphabetical order, after `pub mod fluent_messages;`):
 
 ```rust
 pub mod guides;

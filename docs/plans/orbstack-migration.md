@@ -24,8 +24,8 @@
 macOS host
   └── Multipass (qemu/qcow2) ─── microk8s-vm (Ubuntu 22.04)
         ├── DHCP-assigned IP (drifts on reboot/sleep)
-        ├── multipass mount (SSHFS) ── /Users/brian/Source/Dapple/dapple-prompt
-        ├── multipass mount (SSHFS) ── /Users/brian/.cache/dapple-onnx
+        ├── multipass mount (SSHFS) ── /Users/alice/src/dapple-core
+        ├── multipass mount (SSHFS) ── /Users/alice/.cache/dapple-onnx
         └── microk8s
               ├── registry, ingress, cert-manager, hostpath-storage, dns, dashboard
               ├── prompt-db, redis, dapple-* services
@@ -51,7 +51,7 @@ macOS host
 
 - **macOS-only.** Uses Apple's Virtualization.framework (no qemu, no qcow2). Robust against sleep/force-kill — APFS-native snapshots and raw images.
 - **Stable hostnames.** Each Linux machine is reachable as `<machine-name>@orb.local` from the macOS host without resolver-file maintenance. The VM IP is also stable across host reboots (OrbStack's internal DHCP is deterministic per-machine-name).
-- **Auto-mount.** `/Users/$USER` is two-way virtiofs-mounted into every Linux VM at the same path. So `/Users/brian/Source/Dapple/dapple-prompt` is identical on host and inside the VM with **no `multipass mount` equivalent needed**.
+- **Auto-mount.** `/Users/$USER` is two-way virtiofs-mounted into every Linux VM at the same path. So `/Users/alice/src/dapple-core` is identical on host and inside the VM with **no `multipass mount` equivalent needed**.
 - **CLI surface (verify exact subcommand spellings during Phase 1):**
   - `orb create ubuntu microk8s-vm` — create a new Ubuntu machine (image name and exact flags TBD in Phase 1)
   - `orb start microk8s-vm` / `orb stop microk8s-vm` / `orb delete microk8s-vm`

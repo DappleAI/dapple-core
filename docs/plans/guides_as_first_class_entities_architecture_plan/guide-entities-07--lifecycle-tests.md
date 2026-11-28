@@ -31,7 +31,7 @@ Guides have no shared dependent requirements (unlike hats which depend on catego
 
 ## 3. Consumer Endpoint
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/tests/consumer/guides.rs`
+### File: `crates/dapple-prompt-api/tests/consumer/guides.rs`
 
 ```rust
 use crate::consumer::{Endpoint, ScenarioContext};
@@ -330,7 +330,7 @@ impl Endpoint for GuideEndpoint {
 
 ## 4. ScenarioContext Updates
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/tests/consumer/mod.rs`
+### File: `crates/dapple-prompt-api/tests/consumer/mod.rs`
 
 #### 4.1 Add import
 
@@ -402,7 +402,7 @@ pub fn random_guide_from_named_batch(&self, name: &str) -> Option<Guide> {
 
 ## 5. Lifecycle Trials
 
-### File: `/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/tests/user_lifecycle.rs`
+### File: `crates/dapple-prompt-api/tests/user_lifecycle.rs`
 
 #### 5.1 Add import
 
@@ -736,7 +736,7 @@ Future test iterations can add blocks with `stage`, `step`, and other directive 
 
 ## 9. Notes for Implementation Agent
 
-- **Follow the Hat consumer** (`/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/tests/consumer/hats.rs`) as the primary reference for the `Endpoint` trait implementation. The Directive consumer (`/home/kenny/src/dapple/dapple-prompt/crates/dapple-prompt-api/tests/consumer/directives.rs`) is also a good reference for versioned objects.
+- **Follow the Hat consumer** (`crates/dapple-prompt-api/tests/consumer/hats.rs`) as the primary reference for the `Endpoint` trait implementation. The Directive consumer (`crates/dapple-prompt-api/tests/consumer/directives.rs`) is also a good reference for versioned objects.
 - **Guide titles must be globally unique** (enforced by `UNIQUE(title)` on `rev.guide_path_details`). The `fake_create_schema` includes randomized words to prevent collisions. If tests fail with 409 Conflict on title uniqueness, add more entropy to the title generation.
 - **The `parent_index` field** in `CreateGuideChapterSchema` is validated by the handler (Issue 6). The test data always uses valid indices (referencing earlier chapters). Do not generate invalid parent_index values in the happy path.
 - **The `test_returned_set` performs deep comparison** of the guide hierarchy. If a field is missing or mismatched at the block level, the error message will indicate which chapter and block failed. Use the log messages to diagnose failures.

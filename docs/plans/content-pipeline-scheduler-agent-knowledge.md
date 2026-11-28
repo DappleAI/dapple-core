@@ -1,6 +1,6 @@
 # Content Pipeline + Scheduler + Agent Knowledge — project plan
 
-> **Rough scope:** 7-10 weeks of focused work. This is explicitly a large plan; the user opted for full scope over splitting it into multiple landings, with the understanding that implementation can still be staged internally. `docs/plans/brief-flow-improvements.md` already exists and captures the preceding work; this plan starts where that one ended. Exploratory thinking about the dapple-shell microservice and dataset pipeline is parked in `docs/musings/dapple-shell-datasets.md`.
+> **Rough scope:** 7-10 weeks of focused work. This is explicitly a large plan; the user opted for full scope over splitting it into multiple landings, with the understanding that implementation can still be staged internally. `docs/plans/brief-flow-improvements.md` already exists and captures the preceding work; this plan starts where that one ended.
 
 ## Context
 
@@ -355,8 +355,8 @@ When a task calls `asset text $id`, one of two things happens:
 ## Known non-goals / explicit deferrals
 
 - **HITL waits, LLM callback waits, sub-dispatch waits** — the generic wait framework supports adding these, but the only resolver implemented in this plan is `extraction`. Adding the others is follow-up work, not part of this plan.
-- **dapple-shell microservice** — parked in `docs/musings/dapple-shell-datasets.md`. Decomposition in this plan sets up the ground for it later but does not commit to it.
-- **Dataset pipeline (xlsx, csv, tabular json)** — parked in `docs/musings/dapple-shell-datasets.md`. This plan covers only content assets (PDF, docx). Dataset handling is a separate future plan.
+- **dapple-shell microservice** — deferred. Decomposition in this plan sets up the ground for it later but does not commit to it.
+- **Dataset pipeline (xlsx, csv, tabular json)** — deferred. This plan covers only content assets (PDF, docx). Dataset handling is a separate future plan.
 - **Fluent labels for brief unit inputs / help / placeholders** — previous plan's non-goal, still unchanged.
 - **Media brief units (`rev.brief_unit_media`)** — schema supports it, not implemented in the runner. Still out of scope.
 - **Asset upload UI in Studio** — the previous plan included this as Phase 9 (`BriefRenderer`'s asset slot branch). Already shipped via the base64 `POST /api/assets/` path. This plan doesn't change it.

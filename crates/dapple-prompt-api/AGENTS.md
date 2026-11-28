@@ -79,8 +79,8 @@ before the user navigates to the next stage. Multi-step stages are the norm. The
 `/journeys/{id}/steps` endpoint is the fine-grained "which sub-interaction is
 awaiting input" signal; `/journeys/{id}/stages` is the per-pane roll-up. Both are
 served from the same
-`select_*_binding_status_for_journey` queries and are consumed by dapple-ui and
-the dapple-suite runner (internal) exactly as the external surface serves them —
+`select_*_binding_status_for_journey` queries and are consumed by internal
+clients exactly as the external surface serves them —
 this is shared-core, not surface-specific.
 
 ## Journey ↔ Guide pinning (handler responsibilities)
@@ -328,7 +328,7 @@ with zero embeddings trips the count check anyway.
 ModernBERT pads a batch to its **longest** member, so one long block sets the
 sequence width for every text batched with it. Sending a whole guide in one
 call made peak memory scale as `block_count * longest_block_tokens` and
-**OOM-killed conduit-onnx** (exit 137 under a 12Gi limit) on `mark-the-bdc`:
+**OOM-killed conduit-onnx** (exit 137 under a 12Gi limit) on one large guide:
 162 blocks whose longest is 11,455 chars (~2,900 tokens).
 
 Chunking is a **transport** change, never a semantic one — the backend masks
