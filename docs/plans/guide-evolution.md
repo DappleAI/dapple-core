@@ -2859,7 +2859,7 @@ Shared Fluent terms receive special treatment. Terms defined in `_shared/common/
 `_shared/common/locales/en.ftl`:
 ```ftl
 -brand-name = Dapple
--support-email = support@dapple.dev
+-support-email = support@example.com
 -disclaimer = This content is provided by { -brand-name } for informational purposes.
 ```
 
