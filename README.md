@@ -33,37 +33,65 @@ This is a Cargo workspace containing the following crates:
 
 ## Quick Start
 
-### Prerequisites
+This gets the API server running against a local database and answering a request. No Kubernetes or Nushell is needed.
 
-- Rust 1.95 (pinned by `rust-toolchain.toml`; rustup installs it automatically)
-- PostgreSQL 18 with PostGIS and pgvector (see `assets/docker/prompt-db/Dockerfile`)
-- Docker (optional, for containerized development)
+### Requirements
 
-### Environment Setup
+- **Rust** via [rustup](https://rustup.rs). The repo pins Rust 1.95 in `rust-toolchain.toml`, and rustup installs it on the first `cargo` command.
+- **PostgreSQL 18 with the pgvector and PostGIS extensions.** The easiest way to get this is Docker, using the image defined in `assets/docker/prompt-db/Dockerfile` (step 1). To use your own server instead, install both extensions and skip to step 2.
+- **sqlx-cli 0.9**, which runs the migrations:
 
-```bash
-# Set database connection string
-export DATABASE_URL="postgresql://user:pass@localhost:5432/dapple_dev"
+  ```bash
+  cargo install sqlx-cli --version 0.9.0 --no-default-features --features rustls,postgres
+  ```
 
-# Optional: Enable SQLx offline mode for CI
-export SQLX_OFFLINE=true
-```
-
-### Build and Run
+### 1. Start Postgres
 
 ```bash
-# Build entire workspace
-cargo build --workspace
-
-# Run migrations
-psql $DATABASE_URL -f crates/dapple-data/migrations/001_initial.sql
-
-# Run API server
-cargo run -p dapple-prompt-api
-
-# Run tests
-cargo test --workspace
+docker build -t dapple-db assets/docker/prompt-db
+docker run -d --name dapple-db \
+  -e POSTGRES_USER=dapple -e POSTGRES_PASSWORD=dapple -e POSTGRES_DB=dapple \
+  -p 5432:5432 dapple-db
 ```
+
+### 2. Run the migrations
+
+`sqlx` reads `DATABASE_URL`. The services read `DAPPLE_PROMPT_DATABASE_URL`. Set both to the same database:
+
+```bash
+export DATABASE_URL=postgres://dapple:dapple@localhost:5432/dapple
+export DAPPLE_PROMPT_DATABASE_URL=$DATABASE_URL
+
+sqlx migrate run --source crates/dapple-data/migrations
+```
+
+### 3. Start the API server
+
+`SQLX_OFFLINE=true` compiles against the query metadata committed in `.sqlx/`, so the build doesn't need to reach the database.
+
+```bash
+SQLX_OFFLINE=true cargo run -p dapple-prompt-api --bin dapple-prompt-api
+```
+
+The first build takes a few minutes. The server is up when it prints `Server started successfully`. It listens on port 8001.
+
+### 4. Check that it responds
+
+In another terminal:
+
+```bash
+curl http://localhost:8001/api/health_check
+```
+
+It should return:
+
+```json
+{"status":"success","message":"REST-ful interface to orchestrate dapple-prompt workflows"}
+```
+
+The conduit service is optional at this stage. Without it, the API logs that `DAPPLE_PROMPT_CONDUIT_URL` is not set, and guide search, embeddings and TTS are turned off.
+
+To stop and remove the database afterwards, run `docker rm -f dapple-db`.
 
 ## Core Concepts
 
@@ -175,13 +203,14 @@ cargo sqlx prepare --workspace -- --all-targets
 
 ### Database Migrations
 
-Migrations live in `crates/dapple-data/migrations/` and should be applied sequentially:
+Migrations live in `crates/dapple-data/migrations/`. Always apply them with sqlx, which records each one in `_sqlx_migrations` and runs it exactly once. Never apply them with `psql -f`.
 
 ```bash
-# Apply all migrations
-for f in crates/dapple-data/migrations/*.sql; do
-    psql $DATABASE_URL -f "$f"
-done
+# Apply pending migrations (reads DATABASE_URL)
+sqlx migrate run --source crates/dapple-data/migrations
+
+# Show which migrations are applied
+sqlx migrate info --source crates/dapple-data/migrations
 ```
 
 ## Project Structure
@@ -258,7 +287,8 @@ The codebase follows strict conventions documented in [CLAUDE.md](CLAUDE.md) and
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `DATABASE_URL` | PostgreSQL connection string | Yes |
+| `DAPPLE_PROMPT_DATABASE_URL` | PostgreSQL connection string the services use | Yes |
+| `DATABASE_URL` | The same connection string, read by `sqlx-cli` and by `#[sqlx::test]` integration tests | For migrations and tests |
 | `SQLX_OFFLINE` | Enable offline query verification | No |
 | `RUST_LOG` | Logging level (`debug`, `info`, `warn`) | No |
 | `REDIS_URL` | Redis connection string | No |
