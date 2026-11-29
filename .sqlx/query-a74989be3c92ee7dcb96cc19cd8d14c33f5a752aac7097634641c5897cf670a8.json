@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT gpd.path_id\nFROM rev.guide_path_details gpd\nWHERE gpd.namespace_company_id = COALESCE(\n        $1::UUID,\n        '019e132e-2610-7a4a-b64a-77a49e286ac0'::UUID\n    )\n  AND (\n        gpd.title = $3::TEXT\n        OR gpd.slug = rev.slugify(\n            COALESCE(\n                NULLIF(regexp_replace(NULLIF(btrim($2::TEXT), ''), '^.*/', ''), ''),\n                $3::TEXT\n            )\n        )\n    )\nORDER BY (gpd.title = $3::TEXT) DESC, gpd.path_id\nLIMIT 1;\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rev.guide_path_details",
+            "name": "path_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a74989be3c92ee7dcb96cc19cd8d14c33f5a752aac7097634641c5897cf670a8"
+}

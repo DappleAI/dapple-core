@@ -265,19 +265,34 @@ Returned when the guide content is invalid:
 - Malformed `:::` directive blocks
 - Forward-referencing `parent_index` in chapters
 
+### Guide Already Exists (409 Conflict)
+
+Returned by `POST /api/guides/ingest` when a guide with the same title (or slug) already exists in the namespace. Nothing is created:
+
+```json
+{
+  "error": "GUIDE_ALREADY_EXISTS",
+  "message": "A guide with this title or slug already exists in this namespace (path_id 019e...). To publish a new version of it, re-ingest with PATCH /api/guides/019e.../ingest.",
+  "path_id": "019e...",
+  "patch_endpoint": "/api/guides/019e.../ingest"
+}
+```
+
+**Resolution:**
+1. To update that guide, re-ingest with `PATCH /api/guides/{path_id}/ingest`
+2. To create a separate guide, change its `title` (and `source_path`, which sets the slug)
+
 ### Materialization Errors (500 Internal Server Error)
 
 Returned when database operations fail during ingest:
 
 **Causes:**
 - Asset upload pipeline failure (draft/chunk error)
-- Duplicate title/slug constraint violation
 - Database connection issue during atomic transaction
 
 **Resolution:**
-1. For duplicate title errors: choose a different guide title
-2. For asset errors: verify file contents are not corrupted
-3. For transient database errors: retry the ingest
+1. For asset errors: verify file contents are not corrupted
+2. For transient database errors: retry the ingest
 
 ---
 

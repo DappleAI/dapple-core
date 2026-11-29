@@ -401,6 +401,32 @@ pub async fn select_guide_version_exists(
     Ok(row)
 }
 
+/// Path id of an existing guide that a POST ingest of `title` /
+/// `source_path` would collide with in the target namespace (same title, or
+/// same derived slug), or `None` when the POST can create a new guide.
+///
+/// `namespace_company_id = None` means the dapple namespace, matching the
+/// default internal ingest writes to. The lookup never looks outside the
+/// given namespace, so the external surface cannot use it to learn about
+/// another company's guides.
+pub async fn select_conflicting_guide_path(
+    pool: &DbPool,
+    namespace_company_id: Option<Uuid>,
+    title: &str,
+    source_path: Option<&str>,
+) -> Result<Option<Uuid>, DataError> {
+    // Alphabetical bind order: $1=namespace_company_id, $2=source_path, $3=title.
+    let path_id = sqlx::query_file_scalar!(
+        "assets/.sql/guides/select_conflicting_guide_path.sql",
+        namespace_company_id,
+        source_path,
+        title,
+    )
+    .fetch_optional(pool.get_pool())
+    .await?;
+    Ok(path_id)
+}
+
 /// True iff the `object_paths` row identified by `path_id` belongs to
 /// `caller_company_id` AND is at `scope = 'external'`. Used by the
 /// external-API PATCH handler to gate guide-version ingest against

@@ -125,6 +125,13 @@ impl<'a> GuidesClient<'a> {
     // ========================================================================
 
     /// Ingest a guide from a pre-built tarball (`.tar.gz` bytes).
+    ///
+    /// This creates a NEW guide. If a guide with the same title (or slug)
+    /// already exists in the namespace, the server returns
+    /// [`SdkError::Api`] with `status: 409`; its `message` names the existing
+    /// guide's `path_id` and the `PATCH /api/guides/{path_id}/ingest`
+    /// endpoint. Use [`ingest_version`](Self::ingest_version) for that, or
+    /// [`upsert_from_dir`](Self::upsert_from_dir) to choose automatically.
     pub async fn ingest(
         &self,
         tarball_bytes: Vec<u8>,

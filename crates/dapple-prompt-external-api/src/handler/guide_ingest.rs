@@ -89,7 +89,18 @@ pub async fn guide_ingest_post_handler(
             })),
         )
             .into_response(),
-        Err((status, msg)) => ingest_error(status, msg),
+        // The guide already exists in the CALLER's namespace (the lookup is
+        // confined to `caller.company_id`, so this never reveals another
+        // company's guide). Return its path_id and the PATCH endpoint.
+        Err(e) if e.existing_path_id.is_some() => {
+            log::info!(
+                "external ingest conflict: company={} existing path_id={:?}",
+                caller.company_id,
+                e.existing_path_id
+            );
+            (e.status, Json(e.to_json())).into_response()
+        }
+        Err(e) => ingest_error(e.status, e.message),
     }
 }
 
