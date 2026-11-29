@@ -1,0 +1,44 @@
+# Code owners for Dapple Core.
+#
+# GitHub requests a review from the owners of every file a pull request
+# touches. When several lines match a file, the LAST matching line wins, so
+# the specific rules sit below the general ones.
+#
+# Who maintains what, and how to reach them: see MAINTAINERS.md.
+
+# Fallback for anything not matched below.
+*                       @soulstompp @BrianBelhumeur
+
+# The engine: Rust crates, workspace manifests and architecture plans.
+/crates/                @soulstompp
+/Cargo.toml             @soulstompp
+/Cargo.lock             @soulstompp
+/deny.toml              @soulstompp
+/rust-toolchain.toml    @soulstompp
+/docs/plans/            @soulstompp
+
+# Infrastructure and tooling: CI, Docker, Kubernetes, Nushell, git hooks.
+/.github/               @BrianBelhumeur
+/assets/                @BrianBelhumeur
+/scripts/               @BrianBelhumeur
+/Dockerfile             @BrianBelhumeur
+/Makefile.toml          @BrianBelhumeur
+
+# Documentation.
+/README.md              @BrianBelhumeur
+/docs/                  @BrianBelhumeur
+/docs/plans/            @soulstompp
+/CONTRIBUTING.md        @BrianBelhumeur
+/ONBOARDING.md          @BrianBelhumeur
+/SUPPORT.md             @BrianBelhumeur
+/SECURITY.md            @BrianBelhumeur
+/AGENTS.md              @BrianBelhumeur
+/CLAUDE.md              @BrianBelhumeur
+
+# Governance, licensing and community standards.
+/MAINTAINERS.md         @BelleEbony
+/CODE_OF_CONDUCT.md     @BelleEbony
+/TRADEMARK.md           @BelleEbony
+/LICENSE                @BelleEbony
+/NOTICE                 @BelleEbony
+/.github/CODEOWNERS     @BelleEbony
