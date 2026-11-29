@@ -103,7 +103,7 @@ To run it all in one go, with the Quick Start API still running:
 examples/run-hello-dapple.sh Ada
 ```
 
-It ends with `== greeting: Hello, Ada! Welcome to Dapple.` The steps below do the same thing by hand. They need `curl`, `jq` and `openssl`.
+It ends with `== greeting: Hello, Ada! Welcome to Dapple.` The steps below do the same thing by hand. They need `curl` and `jq`.
 
 ### The guide
 
@@ -126,31 +126,23 @@ A `:::brief-output` with `source_path: "/greeting"` binds the payload's `greetin
 
 ### 1. Create an API token
 
-Every endpoint needs a bearer token. A fresh database has no users, so create one with a token directly in Postgres. The API stores only the token's SHA-256 hash:
+Every endpoint needs a bearer token. A fresh database has no users, so create the first user and a token with the `dapple-admin` CLI. It connects to the database directly (there is no HTTP route for this, by design) and prints only the token:
 
 ```bash
-export DAPPLE_TOKEN="dpl_$(openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=\n')"
-docker exec -i dapple-db psql -U dapple -d dapple -v token="$DAPPLE_TOKEN" <<'SQL'
-WITH u AS (
-  INSERT INTO auth.users (name, email) VALUES ('Example User', 'me@example.com') RETURNING id
-), d AS (
-  INSERT INTO rev.user_details (user_id) SELECT id FROM u RETURNING user_id
-)
-INSERT INTO web.api_tokens (user_id, name, token_hash, token_prefix)
-SELECT user_id, 'quickstart', sha256(convert_to(:'token', 'UTF8')), left(:'token', 8) FROM d;
-SQL
+export DAPPLE_TOKEN=$(SQLX_OFFLINE=true cargo run -q -p dapple-prompt-api --bin dapple-admin -- \
+  create-token --email me@example.com)
 AUTH="Authorization: Bearer $DAPPLE_TOKEN"
 API=http://localhost:8001
 ```
 
-If you run your own Postgres, use `psql "$DATABASE_URL"` instead of `docker exec`.
+It reads `DAPPLE_PROMPT_DATABASE_URL` from the Quick Start. Running it again with the same email reuses the user and adds another token.
 
 ### 2. Ingest the guide
 
-Ingest takes a tarball. On macOS, `COPYFILE_DISABLE=1` stops `tar` adding `._*` files, which ingest rejects.
+Ingest takes a tarball of the guide directory:
 
 ```bash
-COPYFILE_DISABLE=1 tar czf hello-dapple.tar.gz -C examples/guides hello-dapple
+tar czf hello-dapple.tar.gz -C examples/guides hello-dapple
 curl -s -H "$AUTH" -F file=@hello-dapple.tar.gz $API/api/guides/ingest > ingest.json
 GUIDE_ID=$(jq -r '.guide.id' ingest.json)
 PLAYBOOK_ID=$(jq -r '.derived_objects.playbook_ids[0]' ingest.json)
@@ -158,12 +150,12 @@ PLAYBOOK_ID=$(jq -r '.derived_objects.playbook_ids[0]' ingest.json)
 
 Ingest turns the guide into a versioned playbook, its stage, step and task, and the brief pack that describes the inputs. The ids are exact versions: a journey is pinned to the guide version it starts on.
 
-Ingesting the same guide a second time fails with a duplicate-title error. To update it, use `PATCH /api/guides/{path_id}/ingest`, as the script does.
+Ingesting the same guide a second time returns `409 GUIDE_ALREADY_EXISTS`, with the existing guide's `path_id`. To update it, use `PATCH /api/guides/{path_id}/ingest`, as the script does.
 
 ### 3. Start a journey and see what it needs
 
 ```bash
-JOURNEY_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/journeys/ \
+JOURNEY_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/journeys \
   -d "{\"objs\":[{\"name\":\"My first journey\",\"guide_id\":\"$GUIDE_ID\",\"playbook_id\":\"$PLAYBOOK_ID\"}]}" \
   | jq -r '.objs[0].id')
 
@@ -186,15 +178,14 @@ jq '.objs[0] | {stage_name, done, slots: [.exposed_slots[] | {name, producer, bo
 
 ### 4. Create a dispatch, then answer
 
-A dispatch runs one or more steps. It names each step's tasks by `step_task_id`, which comes from the playbook:
+A dispatch runs one or more steps. It names each step's tasks by `step_task_id`, which `/steps` lists:
 
 ```bash
 STAGE_STEP_ID=$(jq -r '.objs[0].stage_step_id' steps.json)
 NAME_SLOT_ID=$(jq -r '.objs[0].exposed_slots[] | select(.name=="name") | .value_slot_id' steps.json)
-STEP_TASK_ID=$(curl -s -g -H "$AUTH" "$API/api/playbooks/?query=by_object_ids&ids[0]=$PLAYBOOK_ID" \
-  | jq -r '.objs[0].stages[0].steps[0].tasks[0].id')
+STEP_TASK_ID=$(jq -r '.objs[0].tasks[0].step_task_id' steps.json)
 
-DISPATCH_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatches/ \
+DISPATCH_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatches \
   -d "{\"objs\":[{\"journey_id\":\"$JOURNEY_ID\",\"intent\":{},\"steps\":[{\"stage_step_id\":\"$STAGE_STEP_ID\",\"params\":{},\"tasks\":[{\"step_task_id\":\"$STEP_TASK_ID\"}]}]}]}" \
   | jq -r '.objs[0].id')
 ```
@@ -202,7 +193,7 @@ DISPATCH_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/di
 The dispatch waits, because `name` isn't bound yet. Binding the answer is what starts it:
 
 ```bash
-curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatch-intent-bindings/ \
+curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatch-intent-bindings \
   -d "{\"objs\":[{\"dispatch_id\":\"$DISPATCH_ID\",\"value_slot_id\":\"$NAME_SLOT_ID\",\"text_items\":[{\"value\":\"Ada\"}]}]}"
 ```
 
@@ -211,7 +202,7 @@ curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatch-intent-
 The task runs in the background inside the API process, and takes about a second. Poll its attempts until `status` is `ok`:
 
 ```bash
-curl -s -H "$AUTH" $API/api/dispatches/$DISPATCH_ID/task_attempt/ \
+curl -s -H "$AUTH" $API/api/dispatches/$DISPATCH_ID/task_attempt \
   | jq '.objs[-1] | {status, context_data, computed_outputs: .context_metadata.computed_outputs}'
 ```
 
@@ -224,8 +215,6 @@ curl -s -H "$AUTH" $API/api/dispatches/$DISPATCH_ID/task_attempt/ \
 ```
 
 `context_data` is the task's payload. `computed_outputs` shows that the `greeting` slot was bound from it. Fetching `/api/journeys/$JOURNEY_ID/steps` again now shows both slots bound and the step `done`. `/api/journeys/$JOURNEY_ID/bindings` returns every value the journey holds.
-
-Note the trailing slashes: collection endpoints such as `/api/journeys/` need one, and sub-resources such as `/api/journeys/{id}/steps` must not have one. Without the slash, the server returns an empty 404.
 
 ## Core Concepts
 
