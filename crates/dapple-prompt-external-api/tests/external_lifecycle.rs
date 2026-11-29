@@ -159,7 +159,7 @@ async fn spawn_external_server(pool: PgPool) -> (String, tokio::task::JoinHandle
     let base_url = format!("http://{}", listener.local_addr().expect("local_addr"));
 
     let state = Arc::new(ExternalAppState::new(DbPool::from_pool(pool)));
-    let app: axum::Router = build_router(state).into();
+    let app: axum::Router = build_router(state);
     let server = axum::serve(listener, app);
 
     let handle = tokio::spawn(async move {
@@ -8248,4 +8248,108 @@ async fn sdk_reactive_jwt_refresh_across_expiry(pool: PgPool) {
         1,
         "should still see the seeded guide after transparent refresh"
     );
+}
+
+// =============================================================================
+// Trailing slashes (issue #41): every route answers the same either way
+// =============================================================================
+
+/// Send `method path` with and without a trailing slash and return both
+/// `(status, raw body)` pairs.
+async fn both_slash_forms(
+    http: &reqwest::Client,
+    base_url: &str,
+    method: reqwest::Method,
+    path: &str,
+    jwt: &str,
+    body: Option<&Value>,
+) -> [(StatusCode, String); 2] {
+    let (path, query) = match path.split_once('?') {
+        Some((p, q)) => (p, format!("?{q}")),
+        None => (path, String::new()),
+    };
+    let mut out = Vec::with_capacity(2);
+    for form in [format!("{path}{query}"), format!("{path}/{query}")] {
+        let mut req = http
+            .request(method.clone(), format!("{base_url}{form}"))
+            .bearer_auth(jwt);
+        if let Some(b) = body {
+            req = req.json(b);
+        }
+        let resp = req.send().await.expect("request");
+        let status = resp.status();
+        out.push((status, resp.text().await.unwrap_or_default()));
+    }
+    [out[0].clone(), out[1].clone()]
+}
+
+/// Collection routes used to match only WITH a trailing slash and sub-routes
+/// only WITHOUT one; an unmatched route is axum's empty-body 404. Every
+/// route below must reach its handler in both forms with the same answer.
+#[sqlx::test(migrations = "./../dapple-data/migrations")]
+#[serial_test::serial(external_signing_key)]
+async fn trailing_slash_is_optional_on_every_route(pool: PgPool) {
+    unsafe {
+        std::env::set_var(EXTERNAL_JWT_SIGNING_KEY_ENV, EXTERNAL_TEST_KEY);
+    }
+    let (base_url, _server) = spawn_external_server(pool.clone()).await;
+    let http = reqwest::Client::new();
+    let (customer, jwt, playbook_id) =
+        onboard_with_playbook(&pool, &http, &base_url, "slashcorp", "slashcorp_prod").await;
+    let journey_id = seed_external_journey(&pool, &customer, playbook_id).await;
+    let dispatch_id = seed_external_dispatch(&pool, &customer, journey_id).await;
+
+    let gets = [
+        "/api/guides?query=all".to_string(),
+        "/api/journeys".to_string(),
+        "/api/journeys/chains".to_string(),
+        "/api/playbooks".to_string(),
+        "/api/stages".to_string(),
+        "/api/steps".to_string(),
+        "/api/tasks".to_string(),
+        "/api/categories".to_string(),
+        "/api/prompts".to_string(),
+        "/api/directives".to_string(),
+        "/api/value-slots".to_string(),
+        "/api/fluent-messages".to_string(),
+        format!("/api/playbooks/{playbook_id}"),
+        format!("/api/journeys/{journey_id}"),
+        format!("/api/journeys/{journey_id}/steps"),
+        format!("/api/journeys/{journey_id}/stages"),
+        format!("/api/journeys/{journey_id}/briefs"),
+        format!("/api/dispatches/{dispatch_id}"),
+        format!("/api/dispatches/{dispatch_id}/task_attempts"),
+    ];
+    for path in &gets {
+        let [plain, slashed] =
+            both_slash_forms(&http, &base_url, reqwest::Method::GET, path, &jwt, None).await;
+        assert!(
+            !(plain.0 == StatusCode::NOT_FOUND && plain.1.is_empty()),
+            "GET {path} did not match a route: {plain:?}"
+        );
+        assert_eq!(plain, slashed, "GET {path} differs with a trailing slash");
+    }
+
+    // POST collections with an invalid body: both forms must reach the
+    // handler's body validation (never a route-miss 404) and nothing is
+    // created.
+    let empty = serde_json::json!({});
+    for path in [
+        "/api/journeys",
+        "/api/dispatches",
+        "/api/dispatch-intent-bindings",
+    ] {
+        let [plain, slashed] = both_slash_forms(
+            &http,
+            &base_url,
+            reqwest::Method::POST,
+            path,
+            &jwt,
+            Some(&empty),
+        )
+        .await;
+        assert_ne!(plain.0, StatusCode::NOT_FOUND, "POST {path}: {plain:?}");
+        assert!(plain.0.is_client_error(), "POST {path}: {plain:?}");
+        assert_eq!(plain, slashed, "POST {path} differs with a trailing slash");
+    }
 }

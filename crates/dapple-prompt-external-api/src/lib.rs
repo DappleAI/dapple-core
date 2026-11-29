@@ -28,6 +28,7 @@ pub use extractor::{ExternalAuthRejection, ExternalCaller};
 
 use dapple_data::DbPool;
 use std::sync::Arc;
+use tower_http::normalize_path::NormalizePath;
 
 /// Application state shared across external-API handlers.
 pub struct ExternalAppState {
@@ -57,7 +58,19 @@ pub const EXTERNAL_TOKEN_USE: &str = "external_service";
 /// Build the external-surface router. Pattern B: a separate
 /// `dapple-prompt-server` binary mounts this when launched with
 /// `--surface=external`.
-pub fn build_router(state: Arc<ExternalAppState>) -> aide::axum::ApiRouter {
+///
+/// Every route answers the same with and without a trailing slash: the
+/// router is wrapped so a trailing slash is trimmed BEFORE routing (routes
+/// are declared without one). A `NormalizePathLayer` added with
+/// `Router::layer` would run only after a route matched, so it has to wrap
+/// the whole router instead; hosting it as the fallback of an empty outer
+/// `Router` keeps the `axum::Router` return type.
+pub fn build_router(state: Arc<ExternalAppState>) -> axum::Router {
+    let router: axum::Router = build_api_router(state).into();
+    axum::Router::new().fallback_service(NormalizePath::trim_trailing_slash(router))
+}
+
+fn build_api_router(state: Arc<ExternalAppState>) -> aide::axum::ApiRouter {
     use aide::axum::ApiRouter;
     ApiRouter::new()
         .nest("/api/get-service-token", route::service_token::router())

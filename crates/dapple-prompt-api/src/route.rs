@@ -74,7 +74,8 @@ async fn auth_middleware(
     let path_normalized = path.trim_end_matches('/');
 
     // Only allow public access for safe GET requests to the docs/api.json and health check
-    // Normalize path to handle trailing slashes added by NormalizePathLayer
+    // Trailing slashes are already trimmed before routing (see
+    // `trim_trailing_slash` in lib.rs); trimming again here is defensive.
     if req.method() == Method::GET
         && (path_normalized == "/api/health_check"
             || path.starts_with("/api.json")
@@ -295,68 +296,65 @@ pub fn build_api_router(app_state: Arc<AppState>) -> ApiRouter {
         .api_route("/api/health_check", get(health_checker_handler))
         .route("/api.json", get(serve_api_json))
         .route("/docs", Redoc::new("/api.json").axum_route())
-        .nest("/api/playbooks/", playbooks::router())
-        .nest("/api/hats/", hats::router())
-        .nest("/api/steps/", steps::router())
-        .nest("/api/tasks/", tasks::router())
-        .nest("/api/categories/", categories::router())
-        .nest("/api/stages/", stages::router())
-        .nest("/api/journeys/", journeys::router())
-        .nest("/api/dispatches/", dispatches::router())
+        .nest("/api/playbooks", playbooks::router())
+        .nest("/api/hats", hats::router())
+        .nest("/api/steps", steps::router())
+        .nest("/api/tasks", tasks::router())
+        .nest("/api/categories", categories::router())
+        .nest("/api/stages", stages::router())
+        .nest("/api/journeys", journeys::router())
+        .nest("/api/dispatches", dispatches::router())
         .nest(
-            "/api/fluent-message-paths/",
+            "/api/fluent-message-paths",
             fluent_messages::fluent_message_paths_router(),
         )
         .nest(
-            "/api/fluent-messages/",
+            "/api/fluent-messages",
             fluent_messages::fluent_messages_router(),
         )
         .nest(
-            "/api/value-slot-paths/",
+            "/api/value-slot-paths",
             value_slots::value_slot_paths_router(),
         )
-        .nest("/api/value-slots/", value_slots::value_slots_router())
-        .nest("/api/asset-paths/", assets::asset_paths_router())
-        .nest("/api/assets/", assets::assets_router())
-        .nest("/api/drafts/", drafts::drafts_router())
-        .nest("/api/brief-paths/", briefs::brief_paths_router())
-        .nest("/api/briefs/", briefs::briefs_router())
+        .nest("/api/value-slots", value_slots::value_slots_router())
+        .nest("/api/asset-paths", assets::asset_paths_router())
+        .nest("/api/assets", assets::assets_router())
+        .nest("/api/drafts", drafts::drafts_router())
+        .nest("/api/brief-paths", briefs::brief_paths_router())
+        .nest("/api/briefs", briefs::briefs_router())
         .nest(
-            "/api/brief-group-paths/",
+            "/api/brief-group-paths",
             brief_groups::brief_group_paths_router(),
         )
-        .nest("/api/brief-groups/", brief_groups::brief_groups_router())
+        .nest("/api/brief-groups", brief_groups::brief_groups_router())
         .nest(
-            "/api/brief-pack-paths/",
+            "/api/brief-pack-paths",
             brief_packs::brief_pack_paths_router(),
         )
-        .nest("/api/brief-packs/", brief_packs::brief_packs_router())
+        .nest("/api/brief-packs", brief_packs::brief_packs_router())
         .nest(
-            "/api/dispatch-intent-bindings/",
+            "/api/dispatch-intent-bindings",
             dispatch_intent_bindings::dispatch_intent_bindings_router(),
         )
-        .nest("/api/prompt-paths/", prompts::prompt_paths_router())
-        .nest("/api/prompts/", prompts::prompts_router())
-        .nest(
-            "/api/directive-paths/",
-            directives::directive_paths_router(),
-        )
-        .nest("/api/directives/", directives::directives_router())
-        .nest("/api/guides/", guides::router())
-        .nest("/api/guide-search/", guide_search::router())
-        .nest("/api/canonical/", canonical::router())
-        .nest("/api/deprecations/", deprecations::router())
-        .nest("/api/inference-profiles/", inference_profiles::router())
-        .nest("/api/versioned-objects/", versioned_objects::router())
-        .nest("/api/get-auth-token/", auth_token::router())
+        .nest("/api/prompt-paths", prompts::prompt_paths_router())
+        .nest("/api/prompts", prompts::prompts_router())
+        .nest("/api/directive-paths", directives::directive_paths_router())
+        .nest("/api/directives", directives::directives_router())
+        .nest("/api/guides", guides::router())
+        .nest("/api/guide-search", guide_search::router())
+        .nest("/api/canonical", canonical::router())
+        .nest("/api/deprecations", deprecations::router())
+        .nest("/api/inference-profiles", inference_profiles::router())
+        .nest("/api/versioned-objects", versioned_objects::router())
+        .nest("/api/get-auth-token", auth_token::router())
         .nest("/api/get-service-token", service_token::router())
-        .nest("/api/api-tokens/", api_tokens::router())
-        .nest("/api/companies/", companies::router())
+        .nest("/api/api-tokens", api_tokens::router())
+        .nest("/api/companies", companies::router())
         .nest(
-            "/api/external-service-tokens/",
+            "/api/external-service-tokens",
             external_service_tokens::router(),
         )
-        .nest("/api/user-details/", user_details::router())
+        .nest("/api/user-details", user_details::router())
         // apply auth middleware by capturing the state in a closure (avoids from_fn_with_state inference issues)
         .layer(from_fn({
             let value = app_state.clone();
@@ -373,66 +371,63 @@ pub fn build_api_router(app_state: Arc<AppState>) -> ApiRouter {
 pub fn build_spec_router() -> ApiRouter<Arc<AppState>> {
     ApiRouter::new()
         .api_route("/api/health_check", get(health_checker_handler))
-        .nest("/api/playbooks/", playbooks::router())
-        .nest("/api/hats/", hats::router())
-        .nest("/api/steps/", steps::router())
-        .nest("/api/tasks/", tasks::router())
-        .nest("/api/categories/", categories::router())
-        .nest("/api/stages/", stages::router())
-        .nest("/api/journeys/", journeys::router())
-        .nest("/api/dispatches/", dispatches::router())
+        .nest("/api/playbooks", playbooks::router())
+        .nest("/api/hats", hats::router())
+        .nest("/api/steps", steps::router())
+        .nest("/api/tasks", tasks::router())
+        .nest("/api/categories", categories::router())
+        .nest("/api/stages", stages::router())
+        .nest("/api/journeys", journeys::router())
+        .nest("/api/dispatches", dispatches::router())
         .nest(
-            "/api/fluent-message-paths/",
+            "/api/fluent-message-paths",
             fluent_messages::fluent_message_paths_router(),
         )
         .nest(
-            "/api/fluent-messages/",
+            "/api/fluent-messages",
             fluent_messages::fluent_messages_router(),
         )
         .nest(
-            "/api/value-slot-paths/",
+            "/api/value-slot-paths",
             value_slots::value_slot_paths_router(),
         )
-        .nest("/api/value-slots/", value_slots::value_slots_router())
-        .nest("/api/asset-paths/", assets::asset_paths_router())
-        .nest("/api/assets/", assets::assets_router())
-        .nest("/api/drafts/", drafts::drafts_router())
-        .nest("/api/brief-paths/", briefs::brief_paths_router())
-        .nest("/api/briefs/", briefs::briefs_router())
+        .nest("/api/value-slots", value_slots::value_slots_router())
+        .nest("/api/asset-paths", assets::asset_paths_router())
+        .nest("/api/assets", assets::assets_router())
+        .nest("/api/drafts", drafts::drafts_router())
+        .nest("/api/brief-paths", briefs::brief_paths_router())
+        .nest("/api/briefs", briefs::briefs_router())
         .nest(
-            "/api/brief-group-paths/",
+            "/api/brief-group-paths",
             brief_groups::brief_group_paths_router(),
         )
-        .nest("/api/brief-groups/", brief_groups::brief_groups_router())
+        .nest("/api/brief-groups", brief_groups::brief_groups_router())
         .nest(
-            "/api/brief-pack-paths/",
+            "/api/brief-pack-paths",
             brief_packs::brief_pack_paths_router(),
         )
-        .nest("/api/brief-packs/", brief_packs::brief_packs_router())
+        .nest("/api/brief-packs", brief_packs::brief_packs_router())
         .nest(
-            "/api/dispatch-intent-bindings/",
+            "/api/dispatch-intent-bindings",
             dispatch_intent_bindings::dispatch_intent_bindings_router(),
         )
-        .nest("/api/prompt-paths/", prompts::prompt_paths_router())
-        .nest("/api/prompts/", prompts::prompts_router())
-        .nest(
-            "/api/directive-paths/",
-            directives::directive_paths_router(),
-        )
-        .nest("/api/directives/", directives::directives_router())
-        .nest("/api/guides/", guides::router())
-        .nest("/api/guide-search/", guide_search::router())
-        .nest("/api/canonical/", canonical::router())
-        .nest("/api/deprecations/", deprecations::router())
-        .nest("/api/inference-profiles/", inference_profiles::router())
-        .nest("/api/versioned-objects/", versioned_objects::router())
-        .nest("/api/get-auth-token/", auth_token::router())
+        .nest("/api/prompt-paths", prompts::prompt_paths_router())
+        .nest("/api/prompts", prompts::prompts_router())
+        .nest("/api/directive-paths", directives::directive_paths_router())
+        .nest("/api/directives", directives::directives_router())
+        .nest("/api/guides", guides::router())
+        .nest("/api/guide-search", guide_search::router())
+        .nest("/api/canonical", canonical::router())
+        .nest("/api/deprecations", deprecations::router())
+        .nest("/api/inference-profiles", inference_profiles::router())
+        .nest("/api/versioned-objects", versioned_objects::router())
+        .nest("/api/get-auth-token", auth_token::router())
         .nest("/api/get-service-token", service_token::router())
-        .nest("/api/api-tokens/", api_tokens::router())
-        .nest("/api/companies/", companies::router())
+        .nest("/api/api-tokens", api_tokens::router())
+        .nest("/api/companies", companies::router())
         .nest(
-            "/api/external-service-tokens/",
+            "/api/external-service-tokens",
             external_service_tokens::router(),
         )
-        .nest("/api/user-details/", user_details::router())
+        .nest("/api/user-details", user_details::router())
 }

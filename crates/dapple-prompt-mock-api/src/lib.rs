@@ -20,7 +20,7 @@ use axum::{Extension, Router};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower_http::cors::{AllowOrigin, CorsLayer};
-use tower_http::normalize_path::NormalizePathLayer;
+use tower_http::normalize_path::NormalizePath;
 use tower_http::trace::TraceLayer;
 
 /// Build the mock API application
@@ -43,11 +43,16 @@ pub fn build_app(state: Arc<MockState>) -> Router {
         .allow_credentials(true)
         .allow_headers([AUTHORIZATION, ACCEPT, CONTENT_TYPE]);
 
-    router
+    let router = router
         .layer(Extension(api))
         .layer(TraceLayer::new_for_http())
-        .layer(cors)
-        .layer(NormalizePathLayer::append_trailing_slash())
+        .layer(cors);
+
+    // Trim a trailing slash BEFORE routing so `/api/journeys` and
+    // `/api/journeys/` reach the same handler, matching the real API. A
+    // `NormalizePathLayer` added with `Router::layer` runs only after a route
+    // has matched, so it must wrap the whole router instead.
+    Router::new().fallback_service(NormalizePath::trim_trailing_slash(router))
 }
 
 /// Spawn a mock API server on an ephemeral port

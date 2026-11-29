@@ -83,7 +83,7 @@ impl<'a> {Entity}Client<'a> {
 - The struct borrows `DappleClient` with lifetime `'a` -- resource clients are transient handles, not owned objects.
 - The constructor is `pub(crate)` -- only `DappleClient` creates resource clients.
 - Public methods take owned values (not references) for IDs and schemas to match the ergonomics of the generated types.
-- Path strings use `api/{entities}/` (with trailing slash for list endpoints, no trailing slash for single-object endpoints with `{id}`).
+- Path strings use `api/{entities}` for list endpoints and `api/{entities}/{id}` for single objects. Both API surfaces trim a trailing slash before routing, so `api/{entities}/` reaches the same handler; existing clients that keep the slash still work.
 
 ## Step 2: Choose the Right Client Methods
 
@@ -240,7 +240,6 @@ This pattern is appropriate when:
 ## Common Mistakes
 
 - **Using `&str` instead of owned values** -- Generated types use `String` and `Vec<Uuid>`, not references. Match the generated signatures.
-- **Forgetting the trailing slash** -- List endpoints need `api/{entities}/` with a trailing slash for query parameter serialization to work correctly.
 - **Importing from `generated` directly** -- Always import from `crate::types`, which re-exports generated types and includes manual additions.
 - **Adding `pub` to the constructor** -- The `new()` constructor must be `pub(crate)` so only `DappleClient` creates resource clients. External code accesses clients through accessor methods.
 - **Feature-gating the entire module** -- Only feature-gate individual methods that require optional dependencies (e.g., `ingest_from_dir`), not the whole module.
