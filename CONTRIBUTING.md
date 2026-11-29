@@ -35,13 +35,23 @@ You don't need Kubernetes or Nushell to contribute. A Rust toolchain and Postgre
    export DAPPLE_PROMPT_DATABASE_URL=$DATABASE_URL                      # the services
    ```
 
-3. Build and lint against the committed query cache, so builds don't need the database:
+3. Create a user and an API token. Every endpoint except health and docs needs one, and a fresh database has no users. This prints only the token:
+
+   ```bash
+   export DAPPLE_TOKEN=$(cargo run -q -p dapple-prompt-api --bin dapple-admin -- \
+     create-token --email you@example.com --user-name "Your Name" --token-name quickstart)
+   curl -s -H "Authorization: Bearer $DAPPLE_TOKEN" "http://localhost:8001/api/guides/?query=all"
+   ```
+
+   It talks to the database directly (there's no HTTP route for it), reuses the user if the email already exists, and accepts `--expires-in-secs <N>`.
+
+4. Build and lint against the committed query cache, so builds don't need the database:
 
    ```bash
    export SQLX_OFFLINE=true
    ```
 
-4. If you'll change SQL, install the composer the repo uses. Pin this version: newer releases generate a different layout (upgrade tracked in [#37](https://github.com/DappleAI/dapple-core/issues/37)).
+5. If you'll change SQL, install the composer the repo uses. Pin this version: newer releases generate a different layout (upgrade tracked in [#37](https://github.com/DappleAI/dapple-core/issues/37)).
 
    ```bash
    cargo install cargo-sqlc --version 0.0.3 --locked

@@ -81,6 +81,37 @@ impl FlatApiTokenModel {
     }
 }
 
+/// Arguments for [`crate::query::api_tokens::bootstrap_user_api_token`]:
+/// find-or-create a user by email and mint one API token for them.
+///
+/// The caller generates the token; only its hash and display prefix reach
+/// the database.
+#[derive(Clone, Debug)]
+pub struct BootstrapApiTokenArgs {
+    pub email: String,
+    /// Display name for the user, used only when the user is created.
+    pub user_name: Option<String>,
+    pub token_name: String,
+    pub token_hash: Vec<u8>,
+    pub token_prefix: String,
+    pub expires_at: Option<OffsetDateTime>,
+}
+
+/// Row returned by [`crate::query::api_tokens::bootstrap_user_api_token`].
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct BootstrappedApiTokenModel {
+    /// The new token's id.
+    pub id: Uuid,
+    /// `rev.user_details.object_id` of the token's user.
+    pub user_id: Uuid,
+    /// True when this call created the user, false when it reused one.
+    pub user_created: bool,
+    pub name: String,
+    pub token_prefix: String,
+    pub expires_at: Option<OffsetDateTime>,
+    pub created_at: OffsetDateTime,
+}
+
 /// Model returned from INSERT...RETURNING.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct InsertedApiTokenModel {
