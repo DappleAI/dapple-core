@@ -2412,6 +2412,7 @@ dependencies = [
 name = "dapple-parser"
 version = "0.1.0"
 dependencies = [
+ "dapple-hash",
  "fluent-syntax-unicode",
  "log",
  "serde",

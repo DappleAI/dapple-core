@@ -11,6 +11,9 @@ toml = "0.8"
 thiserror = "2.0.17"
 log = "0.4.27"
 fluent-syntax-unicode = { path = "../fluent-syntax-unicode" }
+# Shared guide-content exclusion rule (`is_excluded_path`), so the parser
+# ignores exactly the files the content hasher ignores.
+dapple-hash = { path = "../dapple-hash" }
 
 
 [dev-dependencies]

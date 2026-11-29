@@ -571,8 +571,21 @@ pub fn hash_guide_with_derived(
 }
 
 /// Returns true if the given path should be excluded from guide directory hashing.
+///
+/// This is the single exclusion rule for guide content: tarball extraction in
+/// guide ingest and every directory walk in `dapple-parser` apply it, so a file
+/// that is excluded here is neither hashed nor parsed. Besides editor/VCS
+/// noise it covers macOS archive metadata:
+///
+/// - AppleDouble `._*` files, which macOS `tar` adds next to every file
+///   unless `COPYFILE_DISABLE=1` is set, at any depth.
+/// - `__MACOSX/` resource-fork directories (from Finder-made archives), at
+///   any depth, so `./__MACOSX/...` and `guide/__MACOSX/...` match too.
+///
+/// Paths use `/` separators and may carry a `./` or top-level-directory
+/// prefix, as tarball entry paths do.
 pub fn is_excluded_path(relative_path: &str) -> bool {
-    let excluded_prefixes = [".git/", "__MACOSX/"];
+    let excluded_prefixes = [".git/"];
     let excluded_names = [".DS_Store", ".gitignore"];
     let excluded_extensions = [".swp", ".swo"];
 
@@ -580,6 +593,17 @@ pub fn is_excluded_path(relative_path: &str) -> bool {
         if relative_path.starts_with(prefix) {
             return true;
         }
+    }
+    if relative_path.split('/').any(|c| c == "__MACOSX") {
+        return true;
+    }
+    let file_name = relative_path
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("");
+    if file_name.starts_with("._") {
+        return true;
     }
     for name in &excluded_names {
         if relative_path == *name || relative_path.ends_with(&format!("/{name}")) {
@@ -1119,6 +1143,48 @@ mod tests {
         assert!(is_excluded_path("file.swo"));
         assert!(!is_excluded_path("guide.toml"));
         assert!(!is_excluded_path("locales/en.ftl"));
+    }
+
+    /// macOS archive metadata (#42): AppleDouble `._*` files and `__MACOSX/`
+    /// directories are excluded at any depth and with any tarball prefix.
+    #[test]
+    fn test_is_excluded_path_macos_metadata() {
+        assert!(is_excluded_path("._guide.toml"));
+        assert!(is_excluded_path("./._guide.toml"));
+        assert!(is_excluded_path("locales/._en.ftl"));
+        assert!(is_excluded_path("./my-guide/locales/._en.ftl"));
+        assert!(is_excluded_path("./__MACOSX/my-guide/._SUMMARY.md"));
+        assert!(is_excluded_path("my-guide/__MACOSX/anything"));
+        assert!(is_excluded_path("./__MACOSX/"));
+        assert!(!is_excluded_path("./my-guide/locales/en.ftl"));
+        assert!(!is_excluded_path("./my-guide/chapter_.md"));
+        assert!(!is_excluded_path("./my-guide/.well-known/x"));
+        assert!(!is_excluded_path("./my-guide/MACOSX/x"));
+    }
+
+    /// `._*` files and `__MACOSX/` entries never change the guide content hash
+    /// when filtered with `is_excluded_path`, as ingest does.
+    #[test]
+    fn test_macos_metadata_does_not_change_guide_hash() {
+        let clean: BTreeMap<String, Vec<u8>> = BTreeMap::from([
+            ("./guide.toml".to_string(), b"title = \"T\"\n".to_vec()),
+            (
+                "./locales/en.ftl".to_string(),
+                b"greeting = Hello\n".to_vec(),
+            ),
+        ]);
+        let mut noisy = clean.clone();
+        noisy.insert("./._guide.toml".to_string(), vec![0x00, 0x05, 0x16, 0x07]);
+        noisy.insert("./locales/._en.ftl".to_string(), vec![0xff, 0xfe]);
+        noisy.insert("./__MACOSX/locales/._en.ftl".to_string(), vec![0xff]);
+        let filtered: BTreeMap<String, Vec<u8>> = noisy
+            .into_iter()
+            .filter(|(p, _)| !is_excluded_path(p))
+            .collect();
+        assert_eq!(
+            hash_guide_directory(&filtered),
+            hash_guide_directory(&clean)
+        );
     }
 
     #[test]

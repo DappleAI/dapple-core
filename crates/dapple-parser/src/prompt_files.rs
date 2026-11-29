@@ -118,7 +118,7 @@ pub fn discover_prompt_files(guide_dir: &Path) -> Vec<PromptFileDef> {
 
         for file_entry in files.flatten() {
             let file_path = file_entry.path();
-            if !file_path.is_file() {
+            if !file_path.is_file() || crate::is_excluded_entry(guide_dir, &file_path) {
                 continue;
             }
             let Some(filename) = file_path.file_name().and_then(|n| n.to_str()) else {

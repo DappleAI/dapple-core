@@ -36,6 +36,11 @@ pub fn discover_and_parse_ftl_files(
             continue;
         }
 
+        // macOS AppleDouble `._en.ftl` etc. are binary metadata, not Fluent.
+        if crate::is_excluded_entry(guide_dir, &path) {
+            continue;
+        }
+
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
 
         if ext != "ftl" {

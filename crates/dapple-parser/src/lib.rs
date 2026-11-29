@@ -18,6 +18,23 @@ pub use types::*;
 use std::collections::HashMap;
 use std::path::Path;
 
+/// True if `path` (inside `guide_dir`) is excluded guide content: macOS
+/// AppleDouble `._*` files, `__MACOSX/` directories, `.DS_Store`, editor swap
+/// files, and the like.
+///
+/// Delegates to [`dapple_hash::is_excluded_path`], the same rule the guide
+/// content hasher and tarball ingest use, so a file the hash ignores is never
+/// parsed either. Every directory walk in this crate must check it.
+pub(crate) fn is_excluded_entry(guide_dir: &Path, path: &Path) -> bool {
+    let relative = path.strip_prefix(guide_dir).unwrap_or(path);
+    let relative = relative
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    dapple_hash::is_excluded_path(&relative)
+}
+
 /// Known directive types that the parser recognizes.
 pub const KNOWN_DIRECTIVES: &[&str] = &[
     "prose",
@@ -294,6 +311,11 @@ fn discover_assets_recursive(root: &Path, current: &Path, assets: &mut Vec<Strin
 
         // Skip hidden files/directories
         if name.starts_with('.') {
+            continue;
+        }
+
+        // Skip excluded content (e.g. `__MACOSX/`), same rule as the hasher
+        if is_excluded_entry(root, &path) {
             continue;
         }
 
@@ -620,5 +642,60 @@ brainstorm = Generate topic ideas.
             brainstorm.attributes.get("description"),
             Some(&"Extended brainstorm description".to_string())
         );
+    }
+
+    /// macOS `tar` adds AppleDouble `._*` files next to every file, and Finder
+    /// archives add `__MACOSX/`. Both are binary metadata and must be ignored
+    /// by every directory walk, not read as Fluent, scripts, or assets (#42).
+    #[test]
+    fn test_parse_guide_ignores_macos_metadata() {
+        let dir = TempDir::new().unwrap();
+        let guide_dir = dir.path();
+        // Not valid UTF-8, like a real AppleDouble header.
+        let apple_double: &[u8] = &[0x00, 0x05, 0x16, 0x07, 0xff, 0xfe, 0x00];
+
+        fs::write(guide_dir.join("guide.toml"), "title = \"Mac Test\"\n").unwrap();
+        fs::write(guide_dir.join("SUMMARY.md"), "- [Ch](./ch.md)\n").unwrap();
+        fs::write(guide_dir.join("CONDUITS.md"), "# Conduit Context\n").unwrap();
+        fs::write(guide_dir.join("ch.md"), "Content.").unwrap();
+        fs::write(guide_dir.join("photo.jpg"), b"fake").unwrap();
+        fs::create_dir(guide_dir.join("locales")).unwrap();
+        fs::write(guide_dir.join("locales/en.ftl"), "hello = Hello\n").unwrap();
+        fs::create_dir(guide_dir.join("scripts")).unwrap();
+        fs::write(
+            guide_dir.join("scripts/my-task.nu"),
+            "{ payload: {}, signals: {} }",
+        )
+        .unwrap();
+
+        for f in [
+            "._guide.toml",
+            "._SUMMARY.md",
+            "._photo.jpg",
+            "locales/._en.ftl",
+            "scripts/._my-task.nu",
+        ] {
+            fs::write(guide_dir.join(f), apple_double).unwrap();
+        }
+        fs::create_dir_all(guide_dir.join("__MACOSX/locales")).unwrap();
+        fs::write(guide_dir.join("__MACOSX/locales/._en.ftl"), apple_double).unwrap();
+        fs::write(guide_dir.join("__MACOSX/resource.bin"), apple_double).unwrap();
+
+        let result = parse_guide(guide_dir).unwrap();
+        assert_eq!(result.locales.len(), 1);
+        assert!(result.locales.contains_key("en"));
+        assert!(result.asset_paths.contains(&"photo.jpg".to_string()));
+        assert!(
+            result
+                .asset_paths
+                .iter()
+                .all(|p| !p.contains("__MACOSX") && !p.contains("._")),
+            "macOS metadata leaked into assets: {:?}",
+            result.asset_paths
+        );
+
+        let scripts = script_files::discover_script_files(guide_dir);
+        assert_eq!(scripts.len(), 1);
+        assert!(scripts.contains_key("my-task"));
     }
 }
