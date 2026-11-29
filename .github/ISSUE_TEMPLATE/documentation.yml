@@ -1,0 +1,22 @@
+name: Documentation
+description: Something in the docs is missing, wrong or unclear.
+labels: ["documentation"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      description: A link or file path.
+      placeholder: e.g. README.md#quick-start
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix

@@ -1,0 +1,33 @@
+name: New LLM backend or provider
+description: Propose support for another model provider or local runtime.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Backends implement the `LlmBackend` trait in `crates/dapple-prompt-conduit/src/service/llm/`. `anthropic.rs` and `mistral.rs` are good references.
+  - type: input
+    id: provider
+    attributes:
+      label: Provider or runtime
+      placeholder: e.g. OpenAI-compatible endpoint, Ollama, vLLM
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this backend?
+      description: Who would use it, and what it offers that the existing backends don't.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: API and capabilities
+      description: Links to its API docs, and whether it supports streaming, tool use and the sampling parameters (temperature, top_p, max tokens).
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to implement this myself.
