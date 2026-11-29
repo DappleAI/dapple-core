@@ -1,0 +1,61 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Questions go to [Discussions](https://github.com/DappleAI/dapple-core/discussions/categories/q-a), and security problems to [private reporting](https://github.com/DappleAI/dapple-core/security/advisories/new).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of commands, requests or guide content that shows the problem.
+      placeholder: |
+        1. Run `...`
+        2. POST `/api/...` with `...`
+        3. See error
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - API (dapple-prompt-api)
+        - External API (dapple-prompt-external-api)
+        - Flow engine (dapple-prompt-flow)
+        - Conduit / LLM backends (dapple-prompt-conduit)
+        - Data layer / migrations (dapple-data)
+        - Guide parser (dapple-parser)
+        - Rendering (dapple-render)
+        - SDK (dapple-sdk)
+        - Docs or quick start
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Paste relevant output. Remove any secrets first.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: A release tag, or the output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Rust version (`rustc --version`) and Postgres version.
