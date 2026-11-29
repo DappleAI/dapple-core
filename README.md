@@ -306,4 +306,4 @@ Copyright 2025-2026 DappleAI Co. Third-party notices are in [NOTICE](NOTICE).
 
 ## Support
 
-For issues or questions, refer to the comprehensive guide in [CLAUDE.md](CLAUDE.md) or the crate-specific documentation.
+Questions go to [Discussions](https://github.com/DappleAI/dapple-core/discussions), bugs to [issues](https://github.com/DappleAI/dapple-core/issues), and security reports to the private channel in [SECURITY.md](SECURITY.md). See [SUPPORT.md](SUPPORT.md) for which channel fits, and what to include. A maintainer replies within one week.
