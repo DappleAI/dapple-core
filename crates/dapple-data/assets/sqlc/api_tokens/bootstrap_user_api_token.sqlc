@@ -1,0 +1,76 @@
+# Bootstrap a user and mint an API token for them in ONE statement.
+#
+# Backs the `dapple-admin create-token` CLI (dapple-prompt-api). It is the
+# operator's way in on a fresh database, where no user exists yet and every
+# endpoint needs auth. Reachable only by something already holding database
+# credentials: there is deliberately no HTTP route to this query.
+#
+# Finds the user by email (lowest auth.users.id wins, since auth.users.email is
+# not UNIQUE), creating auth.users if none matches, then ensures the
+# rev.user_details bridge row (whose INSERT trigger creates the
+# rev.human_principals row), then inserts the web.api_tokens row.
+#
+# CTE snapshot note: `details` unions the freshly inserted bridge row with a
+# pre-existing one. Exactly one side is non-empty: ON CONFLICT DO NOTHING
+# returns nothing when the row already existed, and the SELECT cannot see a row
+# inserted by this same statement.
+WITH args AS (
+    SELECT
+        :bind(email)::TEXT AS email,
+        :bind(user_name)::TEXT AS user_name
+),
+existing_user AS (
+    SELECT u.id
+    FROM auth.users u
+    JOIN args ON u.email = args.email
+    ORDER BY u.id
+    LIMIT 1
+),
+new_user AS (
+    INSERT INTO auth.users (name, email)
+    SELECT args.user_name, args.email
+    FROM args
+    WHERE NOT EXISTS (SELECT 1 FROM existing_user)
+    RETURNING id
+),
+target_user AS (
+    SELECT id FROM existing_user
+    UNION ALL
+    SELECT id FROM new_user
+),
+new_details AS (
+    INSERT INTO rev.user_details (user_id)
+    SELECT id FROM target_user
+    ON CONFLICT (user_id) DO NOTHING
+    RETURNING user_id, object_id
+),
+details AS (
+    SELECT user_id, object_id FROM new_details
+    UNION ALL
+    SELECT ud.user_id, ud.object_id
+    FROM rev.user_details ud
+    JOIN target_user tu ON tu.id = ud.user_id
+),
+objs AS (
+    INSERT INTO web.api_tokens (user_id, name, token_hash, token_prefix, expires_at)
+    SELECT
+        d.user_id,
+        :bind(token_name)::TEXT,
+        :bind(token_hash)::BYTEA,
+        :bind(token_prefix)::TEXT,
+        :bind(expires_at)::TIMESTAMPTZ
+    FROM details d
+    RETURNING id, user_id, name, token_prefix, expires_at, created_at
+)
+# sqlx cannot infer NOT NULL through CTEs, so the `!` aliases assert it; every
+# one of these columns is NOT NULL in its table.
+SELECT
+    objs.id AS "id!",
+    d.object_id AS "user_id!",
+    EXISTS (SELECT 1 FROM new_user) AS "user_created!",
+    objs.name AS "name!",
+    objs.token_prefix AS "token_prefix!",
+    objs.expires_at,
+    objs.created_at AS "created_at!"
+FROM objs
+JOIN details d ON d.user_id = objs.user_id;

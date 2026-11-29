@@ -2,8 +2,9 @@
 
 use crate::error::DataError;
 use crate::model::api_tokens::{
-    ApiToken, ApiTokenModel, ApiTokenValidationModel, FlatApiTokenModel, InsertApiTokenArgs,
-    InsertedApiTokenModel, InsertedApiTokenRevocationModel,
+    ApiToken, ApiTokenModel, ApiTokenValidationModel, BootstrapApiTokenArgs,
+    BootstrappedApiTokenModel, FlatApiTokenModel, InsertApiTokenArgs, InsertedApiTokenModel,
+    InsertedApiTokenRevocationModel,
 };
 use crate::{DbPool, FilterOptions, InsertColumnArgs};
 use log::debug;
@@ -33,6 +34,38 @@ pub async fn insert_api_tokens(
     debug!("Inserted api_tokens: {:?}", rows);
 
     Ok(rows)
+}
+
+/// Find-or-create a user by email and mint an API token for them, in one
+/// statement.
+///
+/// This is the operator bootstrap path (the `dapple-admin create-token` CLI):
+/// it needs only database access and is never exposed over HTTP. When several
+/// `auth.users` rows share the email, the oldest one is used.
+pub async fn bootstrap_user_api_token(
+    pool: &DbPool,
+    args: BootstrapApiTokenArgs,
+) -> Result<BootstrappedApiTokenModel, DataError> {
+    debug!(
+        "Bootstrapping api_token '{}' for user email={}",
+        args.token_name, args.email
+    );
+
+    // Parameters in alphabetical order of the :bind() names.
+    let row = sqlx::query_file_as!(
+        BootstrappedApiTokenModel,
+        "assets/.sql/api_tokens/bootstrap_user_api_token.sql",
+        args.email,
+        args.expires_at,
+        args.token_hash,
+        args.token_name,
+        args.token_prefix,
+        args.user_name,
+    )
+    .fetch_one(pool.get_pool())
+    .await?;
+
+    Ok(row)
 }
 
 /// Select all API tokens for a user.

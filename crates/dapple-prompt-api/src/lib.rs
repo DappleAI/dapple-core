@@ -1,3 +1,4 @@
+pub mod bootstrap;
 mod config;
 pub mod extract_path_uuid;
 pub mod extract_qs;

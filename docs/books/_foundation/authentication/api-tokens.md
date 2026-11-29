@@ -70,6 +70,24 @@ Content-Type: application/json
 
 ---
 
+<!-- ANCHOR: bootstrap -->
+## Your First Token (Fresh Database)
+
+`POST /api/api-tokens/` needs an existing session, so a freshly migrated database, which has no users, can't use it. Operators bootstrap the first user and token with the `dapple-admin` CLI, which talks to the database directly:
+
+```bash
+export DAPPLE_TOKEN=$(cargo run -q -p dapple-prompt-api --bin dapple-admin -- \
+  create-token --email you@example.com --user-name "Your Name" --token-name quickstart)
+```
+
+- It reuses the user with that email if one exists and creates it otherwise, so running it again just adds another token.
+- Only the token goes to stdout; the summary goes to stderr.
+- It reads `DAPPLE_PROMPT_DATABASE_URL`, falling back to `DATABASE_URL`. `--expires-in-secs <N>` sets a lifetime; the default is no expiry.
+- There is no HTTP equivalent by design. Minting a token this way requires database credentials, so an unauthenticated caller of a running server can't do it.
+<!-- ANCHOR_END: bootstrap -->
+
+---
+
 <!-- ANCHOR: managing -->
 ## Managing API Tokens
 
