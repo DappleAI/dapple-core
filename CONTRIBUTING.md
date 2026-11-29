@@ -197,7 +197,7 @@ The license covers the code, not the Dapple names and logos. See [TRADEMARK.md](
 
 ## Becoming a maintainer
 
-The project is maintained by the DappleAI Co. team, and we want community maintainers too. The path is:
+The project is maintained by the DappleAI Co. team (see [MAINTAINERS.md](MAINTAINERS.md)), and we want community maintainers too. The path is:
 
 1. **Contributor:** you've had pull requests merged.
 2. **Triager:** after several good contributions and helpful participation in issues and reviews, a maintainer may invite you to the triage role. Triagers label, close and reproduce issues, and review pull requests.
