@@ -1,0 +1,8 @@
+title = "Hello Dapple"
+description = "The smallest useful guide: ask the user for their name, run one Nushell task, and hand back a greeting."
+author = "Dapple Team"
+classification = "workflow"
+source_path = "hello-dapple"
+
+[chapters."hello.md"]
+subtitle = "One stage, one step: a question, a task, and a computed answer."
