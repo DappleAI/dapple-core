@@ -1,28 +1,64 @@
-# Contributing to Dapple Prompt
+# Contributing to Dapple Core
 
-Thanks for your interest in improving Dapple Prompt. Bug reports, fixes, documentation and new features are all welcome. This guide explains how to report issues, how to send a pull request, how contributions are licensed, and how to become a maintainer.
+Thanks for your interest in improving Dapple Core. (The crates still carry their historical `dapple-prompt-*` names.) Bug reports, fixes, documentation and new features are all welcome. This guide explains how to report issues, how to send a pull request, how contributions are licensed, and how to become a maintainer.
 
 Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+**What to expect from us:** a maintainer replies to every new issue, pull request and discussion within **one week**, usually sooner. If you've heard nothing after a week, a polite ping on the thread is welcome.
 
 ## Reporting issues
 
 - **Security vulnerabilities:** don't open a public issue. Follow [SECURITY.md](SECURITY.md).
-- **Bugs:** open a GitHub issue with what you did, what you expected, what happened instead, and the relevant logs or error output. Include the commit you're on (`git rev-parse --short HEAD`), your OS, and which service (api, conduit, flow, …) is involved. A minimal guide or request that reproduces the problem helps most.
-- **Feature ideas:** open an issue describing the problem you want solved before writing a large change, so we can agree on the approach first. Small fixes can go straight to a pull request.
+- **Questions:** ask in [Discussions › Q&A](https://github.com/DappleAI/dapple-core/discussions/categories/q-a), not in an issue.
+- **Bugs:** open an issue with the bug report form. Include what you did, what you expected, what happened instead, and the relevant logs or error output. Include the commit you're on (`git rev-parse --short HEAD`), your OS, and which service (api, conduit, flow, …) is involved. A minimal guide or request that reproduces the problem helps most.
+- **Feature ideas:** talk them through in [Discussions › Ideas](https://github.com/DappleAI/dapple-core/discussions/categories/ideas), or open an issue with the feature request form once the idea is concrete.
+
+### Before you start work
+
+- **Small fixes** (typos, docs, a clear bug with an obvious fix) can go straight to a pull request.
+- **Anything larger:** comment on the issue first, or open one, and say you'd like to take it. A maintainer will confirm the approach, and assign it to you so nobody duplicates the work. This saves you from writing a change we can't merge.
+- Issues labelled [`good first issue`](https://github.com/DappleAI/dapple-core/issues?q=is%3Aopen+label%3A%22good+first+issue%22) are scoped for a first contribution, and a maintainer will help you through them.
 
 Search existing issues first; adding detail to an existing one is better than a duplicate.
 
 ## Development setup
 
-- [ONBOARDING.md](ONBOARDING.md) sets up the full local stack (microk8s, Postgres, the services). On macOS, microk8s runs in an OrbStack VM; see `docs/books/journey-builder-guide/development/orbstack-setup.md`.
-- [README.md](README.md) gives an overview of the workspace, and [docs/books/](docs/books/README.md) has the long-form documentation.
-- Every crate has an `AGENTS.md` describing its conventions. [CLAUDE.md](CLAUDE.md) collects the cross-cutting rules. They're written for coding agents, and they're the most precise statement of the project's conventions for humans too.
+You don't need Kubernetes or Nushell to contribute. A Rust toolchain and Postgres in Docker are enough to build, lint and test almost everything.
 
-The tooling runs through Nushell (`nu -c '...'`); the environment variables, kubectl context and helper commands are set up by the Nushell profiles.
+### The no-cluster path
+
+1. Follow the [quick start](README.md#quick-start). It installs sqlx-cli, starts Postgres 18 with pgvector in Docker, runs the migrations and starts the API.
+2. Keep both database variables set in your shell:
+
+   ```bash
+   export DATABASE_URL=postgres://dapple:dapple@localhost:5432/dapple   # sqlx-cli and #[sqlx::test]
+   export DAPPLE_PROMPT_DATABASE_URL=$DATABASE_URL                      # the services
+   ```
+
+3. Build and lint against the committed query cache, so builds don't need the database:
+
+   ```bash
+   export SQLX_OFFLINE=true
+   ```
+
+4. If you'll change SQL, install the composer the repo uses. Pin this version: newer releases generate a different layout (upgrade tracked in [#37](https://github.com/DappleAI/dapple-core/issues/37)).
+
+   ```bash
+   cargo install cargo-sqlc --version 0.0.3 --locked
+   ```
+
+### The full stack (maintainers)
+
+The maintainers run every service in a local microk8s cluster driven by Nushell. [ONBOARDING.md](ONBOARDING.md) covers it. On macOS, microk8s runs in an OrbStack VM: see `docs/books/journey-builder-guide/development/orbstack-setup.md`. You only need this to work on the deployment tooling in `assets/`.
+
+### Where to read more
+
+- [README.md](README.md) gives an overview of the workspace, and [docs/books/](docs/books/README.md) has the long-form documentation.
+- Every crate has an `AGENTS.md` describing its conventions. [CLAUDE.md](CLAUDE.md) collects the cross-cutting rules. They're written for coding agents, and they're also the most precise statement of the project's conventions for humans.
 
 ### Before you open a pull request
 
-Most crates can be checked without the cluster:
+These are the checks CI runs, and none of them needs the database:
 
 ```bash
 cargo fmt --all
@@ -31,9 +67,13 @@ cargo test -p dapple-data --locked
 cargo test -p dapple-render --locked
 ```
 
-Integration tests for the API crates need the local Postgres (`DAPPLE_PROMPT_DATABASE_URL`). Run the ones covering the code you changed.
+Integration tests for the API crates need the Postgres from the quick start (`DATABASE_URL`). Each `#[sqlx::test]` creates its own throwaway database, so they won't touch your data. Run the ones covering the code you changed, for example:
 
-Install the repo's pre-commit hook to run the formatting and SQL checks automatically:
+```bash
+cargo test -p dapple-prompt-api --test guide_ingest_test
+```
+
+If you have [Nushell](https://www.nushell.sh) installed, the repo's pre-commit hook runs the format, SQL-drift and clippy checks before each commit:
 
 ```bash
 git config core.hooksPath assets/git-hooks
@@ -41,7 +81,14 @@ git config core.hooksPath assets/git-hooks
 
 Things reviewers will check:
 
-- **SQL:** edit the `.sqlc` sources in `crates/dapple-data/assets/sqlc/`, never the generated `assets/.sql/`. Afterwards run `dapple sqlc compose`, which also refreshes the `.sqlx/` offline cache, and commit the regenerated `.sql` and `.sqlx/` files together.
+- **SQL:** edit the `.sqlc` sources in `crates/dapple-data/assets/sqlc/`, never the generated `assets/.sql/`. Then regenerate both the SQL and the offline query cache, and commit the `.sql` and `.sqlx/` changes together:
+
+  ```bash
+  (cd crates/dapple-data && cargo sqlc compose --skip-prepare --source assets/sqlc/ --target assets/.sql/)
+  cargo sqlx prepare --workspace -- --all-targets
+  ```
+
+  The maintainers' `dapple sqlc compose` Nushell command runs the same two steps.
 - **Migrations** are append-only. Never edit a migration that has already merged; add a new one.
 - **Tests:** new behaviour comes with a test. Tests for repair or backfill endpoints must corrupt the database state first and verify the repair with a query (see "Testing Repair Operations" in `crates/dapple-prompt-api/AGENTS.md`).
 - **No secrets:** CI scans the full history with gitleaks. Use obviously fake placeholder values in docs and tests.
@@ -55,7 +102,20 @@ Things reviewers will check:
 5. Open the PR against `main`. Describe the change, why it's needed, and how you tested it, and link the issue it addresses.
 6. CI must pass: Rust tests and clippy, the secrets scan, the dependency license check and the DCO check. A maintainer will review; please respond to feedback by pushing new commits rather than force-pushing over review history, until the reviewer asks you to squash.
 
-Maintainers merge PRs once they're approved and green. Workflows on PRs from first-time contributors need a maintainer's approval before they run, so don't worry if CI doesn't start immediately.
+Maintainers merge PRs once they're approved and green. Every PR needs one maintainer approval. Workflows on PRs from first-time contributors need a maintainer's approval before they run, so don't worry if CI doesn't start immediately.
+
+## Pull requests we're likely to decline
+
+To save you time, these usually don't get merged:
+
+- Large changes, new features or new dependencies that weren't discussed in an issue first.
+- Changes that edit an already-merged migration, or the generated `assets/.sql/` files directly.
+- Pure reformatting, renames or style changes across files you aren't otherwise changing.
+- Behaviour changes without tests.
+- Changes that weaken tenant isolation between companies, or the Nushell task sandbox.
+- Code that wasn't reviewed by its author, including AI-generated code the submitter can't explain.
+
+If yours is declined, we'll say why, and often suggest a version we would take.
 
 ## Licensing of contributions
 
@@ -69,12 +129,24 @@ We use the [Developer Certificate of Origin](https://developercertificate.org/) 
 Signed-off-by: Jane Developer <jane@example.com>
 ```
 
-`git commit -s` adds it for you. To sign off commits you've already made on your branch:
+`git commit -s` adds it for you. If the DCO check fails on your pull request, fix it like this.
+
+For the most recent commit only:
 
 ```bash
-git rebase --signoff main
+git commit --amend --signoff --no-edit
 git push --force-with-lease
 ```
+
+For every commit on your branch:
+
+```bash
+git fetch origin
+git rebase --signoff origin/main
+git push --force-with-lease
+```
+
+Use the same name and email as the commit author. A force-push is fine here: it only rewrites your own branch.
 
 The sign-off means you certify the following:
 
@@ -137,4 +209,4 @@ Maintainers are expected to follow the Code of Conduct, review promptly and kind
 
 ## Questions
 
-Open a GitHub issue labelled `question`. Thanks for contributing!
+Ask in [Discussions](https://github.com/DappleAI/dapple-core/discussions), and see [SUPPORT.md](SUPPORT.md) for the other channels. Thanks for contributing!
