@@ -6,6 +6,16 @@ This chapter helps human readers understand what changed between versions so you
 
 ---
 
+## Unreleased
+
+Task ids on `/steps`. Additive — existing clients that ignore the new field keep working.
+
+### Changed
+
+- **[Endpoint Reference](./endpoint-reference.md)** — each `GET /api/journeys/{id}/steps` entry now carries **`tasks`**: the step's tasks (`step_task_id`, `task_id`, `name`, `slug`) in authored order, pinned to the journey's playbook version. A dispatch body (`steps[].stage_step_id` + `steps[].tasks[].step_task_id`) can be built from `/steps` alone; the `GET /api/playbooks/?query=by_object_ids` walk is no longer needed. Absent in older payloads ⇒ treat as empty.
+
+---
+
 ## [Version 0.4.1](#version-041) (Current)
 
 **Released:** 2026-08-03

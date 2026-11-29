@@ -156,11 +156,24 @@ endpoint alone, without a second join to `/brief-form`.
           "bound": false,
           "producer": "computed"
         }
+      ],
+      "tasks": [
+        {
+          "step_task_id": "step-task-uuid",
+          "task_id": "task-uuid",
+          "name": "summarize-menu",
+          "slug": "summarize-menu"
+        }
       ]
     }
   ]
 }
 ```
+
+**`tasks`** lists the step's tasks in authored order (the order they run),
+pinned to the journey's playbook version. `stage_step_id` plus each
+`tasks[].step_task_id` is everything a `POST /api/dispatches` step entry needs —
+no playbook lookup required.
 
 **`producer` is the field you branch on:**
 
@@ -240,7 +253,7 @@ Create a dispatch — a batch of one-or-more steps. There is no top-level `stage
 }
 ```
 
-To fire a whole stage in one dispatch, include all of that stage's steps in `steps[]`. The dispatch executes automatically once every value slot its steps expose is bound.
+Take `stage_step_id` and each `tasks[].step_task_id` straight from [`GET /api/journeys/{id}/steps`](#get-apijourneysidsteps). To fire a whole stage in one dispatch, include all of that stage's steps in `steps[]`. The dispatch executes automatically once every value slot its steps expose is bound.
 
 ### `GET /api/dispatches/{id}`
 

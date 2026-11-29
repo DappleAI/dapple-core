@@ -1629,6 +1629,176 @@ async fn happy_path_full_dispatch_execution(pool: PgPool) {
     assert_eq!(fetched.id, playbook_id);
 }
 
+/// `/steps` on the EXTERNAL surface carries each step's tasks (issue #44): the
+/// ids are the journey-pinned playbook's `step_tasks` in authored order, and a
+/// dispatch built ONLY from the `/steps` payload (no playbook lookup) is
+/// accepted and runs every task to `ok`.
+#[sqlx::test(migrations = "./../dapple-data/migrations")]
+#[serial_test::serial(external_signing_key)]
+async fn steps_tasks_build_a_runnable_dispatch(pool: PgPool) {
+    unsafe {
+        std::env::set_var(EXTERNAL_JWT_SIGNING_KEY_ENV, EXTERNAL_TEST_KEY);
+    }
+
+    let (base_url, _server) = spawn_external_server(pool.clone()).await;
+    let http = reqwest::Client::new();
+
+    let customer = setup_customer(&pool, "taskco", "taskco_prod").await;
+    let signed = sign_test_token(&customer, 60, 0);
+    let (status, body) = exchange_token(&http, &base_url, &signed, &customer.service_id).await;
+    assert_eq!(status, StatusCode::OK, "exchange");
+    let jwt = body["jwt"].as_str().expect("jwt").to_string();
+
+    let internal_state = std::sync::Arc::new(dapple_prompt_api::AppState {
+        db: std::sync::Arc::new(DbPool::from_pool(pool.clone())),
+        conduit_url: None,
+        flow_url: None,
+    });
+    let suffix = Uuid::now_v7().to_string();
+    let tmp = make_multitask_step_guide_dir(&suffix);
+    let guide_dir = tmp.path().join(format!("multitask-guide-{suffix}"));
+    let ingest = dapple_prompt_api::test_utils::ingest_guide_directory(&internal_state, &guide_dir)
+        .await
+        .expect("ingest multitask guide");
+    let playbook_id = ingest
+        .derived_objects
+        .playbook_ids
+        .first()
+        .copied()
+        .expect("derived playbook");
+    relocate_dapple_paths_to(&pool, customer.company_id).await;
+
+    let guide_id = guide_for_playbook(&pool, playbook_id).await;
+    let (status, body) = post_json(
+        &http,
+        &base_url,
+        "/api/journeys",
+        &jwt,
+        serde_json::json!({
+            "objs": [{
+                "name": "multitask journey",
+                "playbook_id": playbook_id,
+                "guide_id": guide_id,
+            }],
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "journey: {}", body);
+    let journey_id: Uuid = serde_json::from_value(body["objs"][0]["id"].clone()).unwrap();
+
+    let (status, steps) = get_authed(
+        &http,
+        &base_url,
+        &format!("/api/journeys/{}/steps", journey_id),
+        &jwt,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "steps: {}", steps);
+    let step_objs = steps["objs"].as_array().expect("steps objs");
+    assert_eq!(step_objs.len(), 1, "one step: {}", steps);
+    let step = &step_objs[0];
+
+    // The reference: the pinned playbook's step_tasks in authored order.
+    let expected: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT stk.id, stk.task_id
+         FROM rev.playbook_stages ps
+         JOIN rev.stage_steps ss ON ss.stage_id = ps.stage_id
+         JOIN rev.step_tasks stk ON stk.step_id = ss.step_id
+         WHERE ps.playbook_id = $1
+         ORDER BY ps.ord, ss.ord, stk.ord",
+    )
+    .bind(playbook_id)
+    .fetch_all(&pool)
+    .await
+    .expect("expected step_tasks");
+    assert_eq!(expected.len(), 3, "fixture step has three tasks");
+
+    let tasks = step["tasks"]
+        .as_array()
+        .expect("/steps entry carries tasks");
+    let got: Vec<(Uuid, Uuid)> = tasks
+        .iter()
+        .map(|t| {
+            (
+                serde_json::from_value(t["step_task_id"].clone()).unwrap(),
+                serde_json::from_value(t["task_id"].clone()).unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(got, expected, "/steps tasks = pinned step_tasks, in order");
+    let names: Vec<&str> = tasks.iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(
+        names,
+        vec![
+            format!("first-{suffix}"),
+            format!("second-{suffix}"),
+            format!("third-{suffix}"),
+        ],
+        "task names in authored order"
+    );
+
+    // Build the dispatch from the /steps payload alone.
+    let dispatch_steps: Vec<Value> = step_objs
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "stage_step_id": s["stage_step_id"],
+                "params": {},
+                "tasks": s["tasks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|t| serde_json::json!({ "step_task_id": t["step_task_id"] }))
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let (status, body) = post_json(
+        &http,
+        &base_url,
+        "/api/dispatches",
+        &jwt,
+        serde_json::json!({
+            "objs": [{ "journey_id": journey_id, "intent": {}, "steps": dispatch_steps }],
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "dispatch: {}", body);
+    let dispatch_id: Uuid = serde_json::from_value(body["objs"][0]["id"].clone()).unwrap();
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        let (status, body) = get_authed(
+            &http,
+            &base_url,
+            &format!("/api/dispatches/{}", dispatch_id),
+            &jwt,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "poll: {}", body);
+        let statuses: Vec<String> = body["obj"]["stages"][0]["steps"][0]["tasks"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(|t| t["status"].as_str().unwrap_or("").to_string())
+            .collect();
+        if statuses.len() == 3 && statuses.iter().all(|s| s == "ok") {
+            break;
+        }
+        if statuses.iter().any(|s| s == "failed" || s == "canceled") {
+            panic!("a task failed: {}", body);
+        }
+        if std::time::Instant::now() > deadline {
+            panic!(
+                "dispatch never ran all three tasks to ok; last body={}",
+                body
+            );
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+}
+
 /// Computed-output completion on the EXTERNAL surface (acme's path): ingest
 /// a guide whose single-step stage exposes a computed `:::brief-output`, run the
 /// dispatch through the SHARED runner, and assert the journey's `/stages` and
@@ -7120,6 +7290,71 @@ step-{suffix} = The step
 "#,
             suffix = suffix
         ),
+    )
+    .expect("write en.ftl");
+
+    tmp
+}
+
+/// A single-stage / single-step guide whose step runs THREE ordered tasks
+/// (`tasks: [first, second, third]`) and exposes nothing, so a dispatch of it is
+/// start-ready on creation. Used to prove `/steps` carries the step's tasks in
+/// authored order and that a dispatch built purely from them runs.
+fn make_multitask_step_guide_dir(suffix: &str) -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let guide_dir = tmp.path().join(format!("multitask-guide-{}", suffix));
+    std::fs::create_dir_all(guide_dir.join("locales")).expect("mkdir locales");
+
+    std::fs::write(
+        guide_dir.join("guide.toml"),
+        format!(
+            r#"title = "Multitask Guide {suffix}"
+description = "One step, three ordered tasks."
+author = ""
+classification = "workflow"
+source_path = "multitask-guide-{suffix}"
+"#
+        ),
+    )
+    .expect("write guide.toml");
+    std::fs::write(
+        guide_dir.join("SUMMARY.md"),
+        "# Summary\n\n- [Introduction](intro.md)\n",
+    )
+    .expect("write SUMMARY.md");
+    std::fs::write(guide_dir.join("CONDUITS.md"), "# Conduit Context\n").unwrap();
+
+    std::fs::write(
+        guide_dir.join("intro.md"),
+        format!(
+            r#"# Introduction
+
+:::stage {{ name: "stage-{suffix}" }}
+
+:::step {{ name: "step-{suffix}", tasks: ["first-{suffix}", "second-{suffix}", "third-{suffix}"] }}
+:::
+
+:::
+
+:::nushell {{ name: "first-{suffix}" }}
+{{ payload: {{ n: 1 }}, signals: {{}} }}
+:::
+
+:::nushell {{ name: "second-{suffix}" }}
+{{ payload: {{ n: 2 }}, signals: {{}} }}
+:::
+
+:::nushell {{ name: "third-{suffix}" }}
+{{ payload: {{ n: 3 }}, signals: {{}} }}
+:::
+"#
+        ),
+    )
+    .expect("write intro.md");
+
+    std::fs::write(
+        guide_dir.join("locales/en.ftl"),
+        format!("stage-{suffix} = The stage\nstep-{suffix} = The step\n"),
     )
     .expect("write en.ftl");
 

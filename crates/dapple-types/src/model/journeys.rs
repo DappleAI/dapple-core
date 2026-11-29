@@ -287,6 +287,28 @@ pub struct JourneyStepStatus {
     #[serde(default)]
     pub blocked: bool,
     pub exposed_slots: Vec<ExposedSlot>,
+    /// The step's tasks in authored (`step_tasks.ord`) order — the order the
+    /// dispatch runner executes them. Pinned to the journey's playbook
+    /// version, so `step_task_id` is exactly what a dispatch body's
+    /// `steps[].tasks[].step_task_id` takes; no playbook lookup is needed.
+    /// Absent in older payloads ⇒ empty.
+    #[serde(default)]
+    pub tasks: Vec<JourneyStepTask>,
+}
+
+/// One task of a [`JourneyStepStatus`] step, pinned to the journey's playbook
+/// version. Use `step_task_id` when building a dispatch
+/// (`steps[].tasks[].step_task_id`).
+#[derive(Clone, Debug, Eq, PartialEq, JsonSchema, Deserialize, Serialize)]
+pub struct JourneyStepTask {
+    /// The `step_tasks` link id — the dispatch target for this task.
+    pub step_task_id: Uuid,
+    /// The exact task version the journey's playbook pins.
+    pub task_id: Uuid,
+    /// Authored task name (path-level, version-independent).
+    pub name: String,
+    /// URL-safe slug of [`Self::name`].
+    pub slug: String,
 }
 
 /// Reference to a brief pack attached to a journey
