@@ -80,6 +80,13 @@ impl<'a> ExternalGuidesClient<'a> {
     /// `scope = 'external'` via the per-transaction GUC pattern; this
     /// SDK doesn't need to specify the namespace explicitly — it's
     /// derived from the JWT.
+    ///
+    /// This creates a NEW guide. If a guide with the same title (or slug)
+    /// already exists in the namespace, the server returns
+    /// [`SdkError::Api`] with `status: 409`; its `message` names the existing
+    /// guide's `path_id` and the `PATCH /api/guides/{path_id}/ingest`
+    /// endpoint. Use [`ingest_version`](Self::ingest_version) for that, or
+    /// [`upsert_from_dir`](Self::upsert_from_dir) to choose automatically.
     pub async fn ingest(&self, tarball_bytes: Vec<u8>) -> Result<IngestGuideResponse, SdkError> {
         let part = Part::bytes(tarball_bytes)
             .file_name("guide.tar.gz")

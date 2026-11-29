@@ -275,6 +275,122 @@ async fn test_guide_ingest_full() {
     );
 }
 
+/// POST a tarball to `/api/guides/ingest` (optionally with `?source_path=`)
+/// and return the raw status + JSON body, without asserting success.
+async fn post_ingest_raw(
+    base_url: &str,
+    tarball_bytes: Vec<u8>,
+    source_path: Option<&str>,
+) -> (reqwest::StatusCode, serde_json::Value) {
+    let form = reqwest::multipart::Form::new().part(
+        "file",
+        reqwest::multipart::Part::bytes(tarball_bytes)
+            .file_name("guide.tar.gz")
+            .mime_str("application/gzip")
+            .unwrap(),
+    );
+    let mut request = reqwest::Client::new()
+        .post(format!("{}/api/guides/ingest", base_url))
+        .header("Authorization", test_auth_header())
+        .multipart(form);
+    if let Some(sp) = source_path {
+        request = request.query(&[("source_path", sp)]);
+    }
+    let response = request.send().await.expect("request failed");
+    let status = response.status();
+    let json: serde_json::Value = response.json().await.expect("invalid json");
+    (status, json)
+}
+
+/// Assert `json` is the 409 `GUIDE_ALREADY_EXISTS` body naming `path_id`.
+fn assert_guide_already_exists(
+    status: reqwest::StatusCode,
+    json: &serde_json::Value,
+    path_id: &str,
+) {
+    assert_eq!(status, 409, "duplicate POST should be 409: {json}");
+    assert_eq!(json["error"], "GUIDE_ALREADY_EXISTS", "{json}");
+    assert_eq!(
+        json["path_id"], path_id,
+        "409 must name the existing guide: {json}"
+    );
+    let expected_patch = format!("/api/guides/{path_id}/ingest");
+    assert_eq!(json["patch_endpoint"], expected_patch.as_str(), "{json}");
+    let message = json["message"].as_str().expect("message");
+    assert!(
+        message.contains(path_id) && message.contains("PATCH"),
+        "message should name the path_id and the PATCH endpoint: {message}"
+    );
+}
+
+/// POSTing a guide whose title already exists returns 409 with the existing
+/// guide's `path_id` (not a 500 unique violation), creates nothing, and the
+/// PATCH endpoint it points at accepts the same tarball.
+#[tokio::test]
+async fn test_guide_ingest_duplicate_title_returns_409() {
+    let (base_url, _handle) = spawn_app().await;
+    let suffix = uuid::Uuid::now_v7().to_string();
+
+    let (path_id, _guide_id) =
+        initial_ingest(&base_url, create_minimal_test_tarball(&suffix)).await;
+
+    let (status, json) =
+        post_ingest_raw(&base_url, create_minimal_test_tarball(&suffix), None).await;
+    assert_guide_already_exists(status, &json, &path_id);
+
+    // Nothing new was materialized: still exactly one guide path with this title.
+    let pool = get_db_pool().await;
+    let title = format!("Test Guide {suffix}");
+    let paths: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM rev.guide_path_details WHERE title = $1")
+            .bind(&title)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(paths, 1, "a rejected POST must not create a guide path");
+
+    // The hint is actionable: PATCH to the named path succeeds.
+    let (status, json) = ingest_tarball_patch(
+        &base_url,
+        &path_id,
+        create_minimal_test_tarball(&suffix),
+        false,
+    )
+    .await;
+    assert!(
+        status == 200 || status == 201,
+        "PATCH to the hinted endpoint should succeed: {status} {json}"
+    );
+}
+
+/// The slug is unique per namespace too. A POST with a different title but
+/// the same `source_path` basename (hence the same slug) is the same 409.
+#[tokio::test]
+async fn test_guide_ingest_duplicate_slug_returns_409() {
+    let (base_url, _handle) = spawn_app().await;
+    let source_path = format!("public/test/dup-slug-{}", uuid::Uuid::now_v7());
+
+    let (status, json) = post_ingest_raw(
+        &base_url,
+        create_minimal_test_tarball(&uuid::Uuid::now_v7().to_string()),
+        Some(&source_path),
+    )
+    .await;
+    assert_eq!(status, 201, "first ingest: {json}");
+    let path_id = json["guide"]["path_id"]
+        .as_str()
+        .expect("path_id")
+        .to_string();
+
+    let (status, json) = post_ingest_raw(
+        &base_url,
+        create_minimal_test_tarball(&uuid::Uuid::now_v7().to_string()),
+        Some(&source_path),
+    )
+    .await;
+    assert_guide_already_exists(status, &json, &path_id);
+}
+
 /// Test that ingesting a guide with stages and steps materializes a single playbook
 /// with the correct structure: 2 stages, 2+3 steps, correct step names.
 #[tokio::test]

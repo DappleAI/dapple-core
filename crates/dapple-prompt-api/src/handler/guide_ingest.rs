@@ -67,7 +67,8 @@ use dapple_data::query::guides::{
     InsertGuideBlockWithTagsArgs, InsertGuideChapterWithBlocksArgs, InsertGuideWithChildrenArgs,
     insert_blocks_for_chapter, insert_guide_assets_in_tx, insert_guide_cards_in_tx,
     insert_guide_models_in_tx, load_directive_type_lookup, load_tag_lookup,
-    patch_guide_models_in_tx, select_guide_by_object_id, select_guide_version_exists,
+    patch_guide_models_in_tx, select_conflicting_guide_path, select_guide_by_object_id,
+    select_guide_version_exists,
 };
 use dapple_data::query::inference_profiles::{
     insert_inference_profile_configs_in_tx, insert_inference_profile_models_in_tx,
@@ -154,7 +155,7 @@ pub async fn guide_ingest_post_handler(
     //    scope (the GUC defaults).
     match materialize_guide_with_hash(&data, &plan, &guide_content_hash, None).await {
         Ok(response) => Ok((StatusCode::CREATED, ingest_response_json(response, &plan))),
-        Err((status, msg)) => ingest_error(status, &msg),
+        Err(e) => Err((e.status, Json(e.to_json()))),
     }
 }
 
@@ -1721,19 +1722,21 @@ async fn apply_namespace_override_in_tx(
 /// materializes. The external surface wraps this with namespace_override
 /// set to the calling customer; the internal handler passes None.
 ///
-/// Returns the materialized guide response on success, or a `(StatusCode,
-/// message)` pair that maps to the HTTP error the caller should surface.
+/// Returns the materialized guide response on success, or an [`IngestError`]
+/// that maps to the HTTP error the caller should surface. A guide that
+/// already exists in the target namespace comes back as a 409 with
+/// [`IngestError::existing_path_id`] set.
 pub async fn ingest_guide_tarball(
     data: &Arc<AppState>,
     tarball_bytes: &[u8],
     source_path_override: Option<&str>,
     namespace_override: Option<NamespaceOverride>,
-) -> Result<IngestGuideResponse, (StatusCode, String)> {
+) -> Result<IngestGuideResponse, IngestError> {
     let (plan, guide_content_hash) = decompress_and_plan(tarball_bytes, source_path_override)
         .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e))?;
 
     if let Err(msg) = validate_ingest_plan(&plan) {
-        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg));
+        return Err((StatusCode::UNPROCESSABLE_ENTITY, msg).into());
     }
 
     for w in collect_all_ingest_warnings(&plan) {
@@ -1828,6 +1831,118 @@ pub enum IngestVersionOutcome {
 }
 
 // ============================================================================
+// POST ingest errors (409 when the guide already exists)
+// ============================================================================
+
+/// Machine-readable error code for a POST ingest whose guide already exists
+/// in the caller's namespace. Shared by the internal and external surfaces.
+pub const GUIDE_ALREADY_EXISTS: &str = "GUIDE_ALREADY_EXISTS";
+
+/// Error from the POST ingest pipeline ([`ingest_guide_tarball`] /
+/// [`materialize_guide_with_hash`]).
+///
+/// Most failures are a plain status + message. The one structured case is a
+/// POST whose title (or derived slug) matches a guide that already exists
+/// in the target namespace: that is a client error the caller recovers from
+/// by re-ingesting with `PATCH /api/guides/{path_id}/ingest`, so it carries
+/// the existing guide's `path_id`.
+#[derive(Debug)]
+pub struct IngestError {
+    pub status: StatusCode,
+    pub message: String,
+    /// `Some` only for a 409 `GUIDE_ALREADY_EXISTS`. Always a path in the
+    /// namespace the ingest targeted, never another company's.
+    pub existing_path_id: Option<Uuid>,
+}
+
+impl IngestError {
+    /// 409 for a POST that collides with an existing guide.
+    pub fn guide_already_exists(path_id: Uuid) -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            message: format!(
+                "A guide with this title or slug already exists in this namespace \
+                 (path_id {path_id}). To publish a new version of it, re-ingest with \
+                 PATCH /api/guides/{path_id}/ingest."
+            ),
+            existing_path_id: Some(path_id),
+        }
+    }
+
+    /// The JSON error body. A 409 `GUIDE_ALREADY_EXISTS` adds `path_id` and
+    /// `patch_endpoint` to the usual `{ error, message }` envelope; anything
+    /// else uses the status-derived code like the rest of the ingest errors.
+    pub fn to_json(&self) -> serde_json::Value {
+        let error = match self.existing_path_id {
+            Some(_) => GUIDE_ALREADY_EXISTS,
+            None => super::status_to_error_code(self.status),
+        };
+        json!(IngestErrorResponse {
+            error: error.to_string(),
+            message: self.message.clone(),
+            path_id: self.existing_path_id,
+            patch_endpoint: self
+                .existing_path_id
+                .map(|id| format!("/api/guides/{id}/ingest")),
+        })
+    }
+}
+
+impl From<(StatusCode, String)> for IngestError {
+    fn from((status, message): (StatusCode, String)) -> Self {
+        Self {
+            status,
+            message,
+            existing_path_id: None,
+        }
+    }
+}
+
+impl std::fmt::Display for IngestError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} ({})", self.message, self.status)
+    }
+}
+
+/// True when `e` is the unique violation `rev.guide_path_details` raises for
+/// a title or slug that already exists in the namespace (migration 41).
+fn is_guide_path_unique_violation(e: &DataError) -> bool {
+    match e {
+        DataError::SqlX(sqlx::Error::Database(db)) => {
+            db.is_unique_violation()
+                && matches!(
+                    db.constraint(),
+                    Some("guide_path_details_title_namespace_key")
+                        | Some("guide_path_details_slug_namespace_key")
+                )
+        }
+        _ => false,
+    }
+}
+
+/// The path of the guide a POST of `plan` would collide with in the target
+/// namespace, if any. `None` override = the dapple namespace.
+async fn find_conflicting_guide_path(
+    data: &Arc<AppState>,
+    plan: &IngestPlan,
+    namespace_override: Option<&NamespaceOverride>,
+) -> Result<Option<Uuid>, IngestError> {
+    select_conflicting_guide_path(
+        &data.db,
+        namespace_override.map(|o| o.namespace_company_id),
+        &plan.title,
+        plan.source_path.as_deref(),
+    )
+    .await
+    .map_err(|e| {
+        IngestError::from((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Existing-guide lookup failed: {}", e),
+        ))
+    })
+}
+
+// ============================================================================
 // Helper: materialize guide (POST -- new guide)
 // ============================================================================
 
@@ -1836,7 +1951,18 @@ pub async fn materialize_guide_with_hash(
     plan: &IngestPlan,
     guide_content_hash: &str,
     namespace_override: Option<NamespaceOverride>,
-) -> Result<IngestGuideResponse, (StatusCode, String)> {
+) -> Result<IngestGuideResponse, IngestError> {
+    // 0. POST creates a NEW guide. If one with this title (or slug) already
+    //    exists in the target namespace, say so with a 409 that names it,
+    //    before uploading assets or opening the transaction. The insert
+    //    below maps the unique violation the same way as a backstop for a
+    //    concurrent POST that lands between this check and the commit.
+    if let Some(path_id) =
+        find_conflicting_guide_path(data, plan, namespace_override.as_ref()).await?
+    {
+        return Err(IngestError::guide_already_exists(path_id));
+    }
+
     // 1. Upload assets OUTSIDE the transaction (large binary data, idempotent).
     //    V1 limitation: when called with a namespace override (external
     //    ingest), the asset object_paths still land in the dapple namespace
@@ -1879,14 +2005,34 @@ pub async fn materialize_guide_with_hash(
     let guide_args = build_guide_insert_args_with_fluent(plan, &message_id_map, guide_content_hash);
 
     // 5. Insert guide (creates path + versioned object + chapters + blocks + tags)
-    let guide_models = insert_guide_models_in_tx(&mut tx, vec![guide_args])
-        .await
-        .map_err(|e| {
-            (
+    let guide_models = match insert_guide_models_in_tx(&mut tx, vec![guide_args]).await {
+        Ok(models) => models,
+        Err(e) if is_guide_path_unique_violation(&e) => {
+            // A concurrent POST created the same guide after the step-0
+            // check. Roll back, then look up the winner (now committed) so
+            // the caller still gets its path_id.
+            let _ = tx.rollback().await;
+            return Err(
+                match find_conflicting_guide_path(data, plan, namespace_override.as_ref()).await {
+                    Ok(Some(path_id)) => IngestError::guide_already_exists(path_id),
+                    _ => IngestError::from((
+                        StatusCode::CONFLICT,
+                        format!(
+                            "A guide with this title or slug already exists in this \
+                             namespace: {}. Re-ingest it with PATCH /api/guides/{{path_id}}/ingest.",
+                            e
+                        ),
+                    )),
+                },
+            );
+        }
+        Err(e) => {
+            return Err(IngestError::from((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Guide insert failed: {}", e),
-            )
-        })?;
+            )));
+        }
+    };
 
     let guide_model = guide_models.into_iter().next().ok_or_else(|| {
         (
@@ -7761,6 +7907,8 @@ fn ingest_error(
         Json(json!(IngestErrorResponse {
             error: super::status_to_error_code(status).to_string(),
             message: message.to_string(),
+            path_id: None,
+            patch_endpoint: None,
         })),
     ))
 }
@@ -8027,7 +8175,7 @@ pub async fn ingest_guide_directory(
     //    customer-owned guide UPDATE object_paths after ingest.
     materialize_guide_with_hash(state, &plan, composite_hash.as_str(), None)
         .await
-        .map_err(|(_, msg)| format!("materialize: {}", msg))
+        .map_err(|e| format!("materialize: {}", e.message))
 }
 
 #[cfg(feature = "test-helpers")]

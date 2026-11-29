@@ -107,6 +107,14 @@ pub struct DerivedObjectRefs {
 pub struct IngestErrorResponse {
     pub error: String,
     pub message: String,
+    /// Set only on a `409 GUIDE_ALREADY_EXISTS`: the `path_id` of the guide
+    /// in the caller's namespace that already has this title (or slug).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path_id: Option<Uuid>,
+    /// Set only on a `409 GUIDE_ALREADY_EXISTS`: the endpoint that publishes
+    /// a new version of that guide, `PATCH /api/guides/{path_id}/ingest`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch_endpoint: Option<String>,
 }
 
 // ============================================================================

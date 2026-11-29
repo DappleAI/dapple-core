@@ -2444,6 +2444,90 @@ async fn external_ingest_is_namespace_isolated(pool: PgPool) {
     );
 }
 
+/// POSTing a guide that already exists in the caller's namespace returns 409
+/// `GUIDE_ALREADY_EXISTS` naming the existing `path_id` and the PATCH
+/// endpoint (not a 500 unique violation). The check is per namespace: a
+/// second customer POSTing the same guide gets a 201, so the 409 never
+/// reveals another company's guide.
+#[sqlx::test(migrations = "./../dapple-data/migrations")]
+#[serial_test::serial(external_signing_key)]
+async fn external_ingest_duplicate_returns_409_in_namespace_only(pool: PgPool) {
+    unsafe {
+        std::env::set_var(EXTERNAL_JWT_SIGNING_KEY_ENV, EXTERNAL_TEST_KEY);
+    }
+    let (base_url, _server) = spawn_external_server(pool.clone()).await;
+    let http = reqwest::Client::new();
+
+    let alpha = setup_customer(&pool, "alpha", "alpha_prod").await;
+    let beta = setup_customer(&pool, "beta", "beta_prod").await;
+    let mut jwts = Vec::new();
+    for c in [&alpha, &beta] {
+        let signed = sign_test_token(c, 60, 0);
+        let (status, body) = exchange_token(&http, &base_url, &signed, &c.service_id).await;
+        assert_eq!(status, StatusCode::OK);
+        jwts.push(body["jwt"].as_str().unwrap().to_string());
+    }
+    let (alpha_jwt, beta_jwt) = (&jwts[0], &jwts[1]);
+
+    let fixture_dir =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/guides/stub-flow");
+    let tar_bytes = build_tarball(&fixture_dir);
+    let post = |jwt: String| {
+        let http = http.clone();
+        let url = format!("{}/api/guides/ingest", base_url);
+        let tar_bytes = tar_bytes.clone();
+        async move {
+            let form = reqwest::multipart::Form::new().part(
+                "file",
+                reqwest::multipart::Part::bytes(tar_bytes)
+                    .file_name("stub-flow.tar.gz")
+                    .mime_str("application/gzip")
+                    .unwrap(),
+            );
+            let resp = http
+                .post(url)
+                .bearer_auth(jwt)
+                .multipart(form)
+                .send()
+                .await
+                .unwrap();
+            let status = resp.status();
+            let body: Value = resp.json().await.unwrap();
+            (status, body)
+        }
+    };
+
+    // 1. Alpha's first POST creates the guide.
+    let (status, body) = post(alpha_jwt.clone()).await;
+    assert_eq!(status, StatusCode::CREATED, "first ingest: {body}");
+    let path_id = body["guide"]["path_id"]
+        .as_str()
+        .expect("guide.path_id")
+        .to_string();
+
+    // 2. Alpha POSTs the same guide again: 409 with the path_id + PATCH hint.
+    let (status, body) = post(alpha_jwt.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "duplicate POST: {body}");
+    assert_eq!(body["error"], "GUIDE_ALREADY_EXISTS", "{body}");
+    assert_eq!(body["path_id"], path_id.as_str(), "{body}");
+    let expected_patch = format!("/api/guides/{path_id}/ingest");
+    assert_eq!(body["patch_endpoint"], expected_patch.as_str(), "{body}");
+    let message = body["message"].as_str().unwrap();
+    assert!(
+        message.contains(&path_id) && message.contains("PATCH"),
+        "{message}"
+    );
+
+    // 3. Beta POSTs the same guide into its own namespace: no conflict.
+    let (status, body) = post(beta_jwt.clone()).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "another namespace's guide must not cause a 409: {body}"
+    );
+    assert_ne!(body["guide"]["path_id"], path_id.as_str());
+}
+
 /// Regression: when a brief-input references a value-slot name that doesn't
 /// exist in the ingest plan, the materializer used to silently insert a
 /// brief_unit_input row with an empty `control_spec`. Downstream that surfaces

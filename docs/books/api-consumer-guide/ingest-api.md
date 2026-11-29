@@ -215,6 +215,21 @@ The `h` flag follows symlinks, which is important if your guide references share
 | Invalid SUMMARY.md | Link-list parsing failed |
 | Directive parse error | Malformed `:::` directive block |
 
+### Guide Already Exists (409 Conflict)
+
+`POST /api/guides/ingest` creates a **new** guide. Guide titles and slugs are unique per namespace, so posting a guide whose title (or slug) already exists returns 409 and creates nothing. The body names the existing guide's `path_id` and the endpoint that publishes a new version of it:
+
+```json
+{
+  "error": "GUIDE_ALREADY_EXISTS",
+  "message": "A guide with this title or slug already exists in this namespace (path_id 019e...). To publish a new version of it, re-ingest with PATCH /api/guides/019e.../ingest.",
+  "path_id": "019e...",
+  "patch_endpoint": "/api/guides/019e.../ingest"
+}
+```
+
+To update the guide, send the same tarball to `PATCH /api/guides/{path_id}/ingest` (SDK: `ingest_version`, or `upsert_from_dir` to pick POST or PATCH for you). The external surface behaves the same way; there the check only covers the caller's own namespace, so another company's guide never causes a 409.
+
 ### Materialization Errors (500 Internal Server Error)
 
 | Error | Cause |
