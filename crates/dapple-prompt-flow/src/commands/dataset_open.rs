@@ -11,6 +11,7 @@ use crate::commands::dataset::{
 use crate::extractors::dataset::{CSV_TABLE_NAME, parse_dataset_tables};
 use dapple_data::query::chunks::read_asset_content;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct DatasetOpen;
@@ -94,46 +95,37 @@ Examples:
                 resolve_extraction_ok(pool.as_ref(), asset_id, wait, span).await?;
                 read_asset_content(pool.as_ref(), asset_id)
                     .await
-                    .map_err(|e| ShellError::GenericError {
-                        error: "Failed to read asset content".into(),
-                        msg: e.to_string(),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
+                    .map_err(|e| {
+                        ShellError::Generic(GenericError::new(
+                            "Failed to read asset content",
+                            e.to_string(),
+                            span,
+                        ))
                     })
             })
         })?;
 
-        let tables =
-            parse_dataset_tables(&bytes, CSV_TABLE_NAME).map_err(|e| ShellError::GenericError {
-                error: "Failed to parse dataset".into(),
-                msg: e,
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            })?;
+        let tables = parse_dataset_tables(&bytes, CSV_TABLE_NAME).map_err(|e| {
+            ShellError::Generic(GenericError::new("Failed to parse dataset", e, span))
+        })?;
 
         // Single-table request.
         if let Some(name) = table_filter {
-            let table =
-                tables
-                    .iter()
-                    .find(|t| t.name == name)
-                    .ok_or_else(|| ShellError::GenericError {
-                        error: "Table not found".into(),
-                        msg: format!(
-                            "Dataset has no table named '{}'. Available: {}",
-                            name,
-                            tables
-                                .iter()
-                                .map(|t| t.name.as_str())
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    })?;
+            let table = tables.iter().find(|t| t.name == name).ok_or_else(|| {
+                ShellError::Generic(GenericError::new(
+                    "Table not found",
+                    format!(
+                        "Dataset has no table named '{}'. Available: {}",
+                        name,
+                        tables
+                            .iter()
+                            .map(|t| t.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    span,
+                ))
+            })?;
             let rows: Vec<Value> = table
                 .rows
                 .iter()

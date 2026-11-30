@@ -2,6 +2,7 @@
 
 use crate::md;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct MdAdmonish;
@@ -104,28 +105,30 @@ Examples:
         let fence: Option<i64> = call.get_flag(engine_state, stack, "fence")?;
 
         if kind.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty admonition kind".into(),
-                msg: "The kind positional must name an admonition family".into(),
-                span: Some(span),
-                help: Some("e.g. note, warning, danger, success, orange, teal".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Empty admonition kind",
+                    "The kind positional must name an admonition family",
+                    span,
+                )
+                .with_help("e.g. note, warning, danger, success, orange, teal"),
+            ));
         }
 
         // A body that is not a string is a caller bug worth surfacing: piping a
         // record in here would otherwise render its debug shape into the report.
         let body = match input.into_value(span)? {
             Value::Nothing { .. } => String::new(),
-            other => other
-                .coerce_into_string()
-                .map_err(|_| ShellError::GenericError {
-                    error: "Invalid admonition body".into(),
-                    msg: "Pipe the callout body into `md admonish` as a string".into(),
-                    span: Some(span),
-                    help: Some(r#"e.g. $text | md admonish warning "Title""#.into()),
-                    inner: vec![],
-                })?,
+            other => other.coerce_into_string().map_err(|_| {
+                ShellError::Generic(
+                    GenericError::new(
+                        "Invalid admonition body",
+                        "Pipe the callout body into `md admonish` as a string",
+                        span,
+                    )
+                    .with_help(r#"e.g. $text | md admonish warning "Title""#),
+                )
+            })?,
         };
 
         // Clamped rather than rejected: a fence under three is not a fence at

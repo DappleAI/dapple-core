@@ -1,6 +1,7 @@
 //! The `prompt retry` command for retrying the last prompt
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct PromptRetry;
@@ -65,15 +66,7 @@ This is useful for:
 
         // Phase 4: Minimal implementation - returns error indicating retry requires state
         // Full implementation with context state tracking deferred to Phase 5
-        Err(ShellError::GenericError {
-            error: "prompt retry requires state tracking (not yet implemented)".into(),
-            msg: "Use 'prompt send' to execute the prompt again".into(),
-            span: Some(span),
-            help: Some(
-                "Full retry functionality with automatic state tracking will be available in Phase 5"
-                    .into(),
-            ),
-            inner: vec![],
-        })
+        Err(ShellError::Generic(GenericError::new("prompt retry requires state tracking (not yet implemented)", "Use 'prompt send' to execute the prompt again", span).with_help("Full retry functionality with automatic state tracking will be available in Phase 5"
+                    )))
     }
 }

@@ -33,6 +33,7 @@
 //! read `not_listed` as "has no public parent".
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_resolve::load_filers;
 use crate::edgar_identity::{NameLookup, normalize_company_name};
@@ -147,14 +148,14 @@ Examples:
         };
 
         if names.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No name to resolve".into(),
-                msg: "pass a company name as an argument, or a list of names on the pipeline"
-                    .into(),
-                span: Some(span),
-                help: Some("edgar company-cik \"Franklin Resources Inc\"".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "No name to resolve",
+                    "pass a company name as an argument, or a list of names on the pipeline",
+                    span,
+                )
+                .with_help("edgar company-cik \"Franklin Resources Inc\""),
+            ));
         }
 
         let filers = load_filers(span)?;

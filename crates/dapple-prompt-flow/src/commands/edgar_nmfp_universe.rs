@@ -14,6 +14,7 @@
 //! is not here. Pull the subject fund's current month with `edgar nmfp`, which
 //! reads the primary filing.
 
+use nu_protocol::shell_error::generic::GenericError;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -357,16 +358,16 @@ Examples:
                             .map_err(|e| edgar_error("fetch the N-MFP data-set index", &e, span))?;
                         let parsed = parse_window_index(&html);
                         if parsed.is_empty() {
-                            return Err(ShellError::GenericError {
-                                error: "The N-MFP data-set index listed no archives".into(),
-                                msg: "no `YYYYMMDD-YYYYMMDD_nmfp.zip` link was found on the page"
-                                    .into(),
-                                span: Some(span),
-                                help: Some(format!(
+                            return Err(ShellError::Generic(
+                                GenericError::new(
+                                    "The N-MFP data-set index listed no archives",
+                                    "no `YYYYMMDD-YYYYMMDD_nmfp.zip` link was found on the page",
+                                    span,
+                                )
+                                .with_help(format!(
                                     "Check {DERA_INDEX_URL} — the page layout may have changed."
                                 )),
-                                inner: vec![],
-                            });
+                            ));
                         }
                         let _ = WINDOW_INDEX.set(parsed.clone());
                         parsed
@@ -376,21 +377,21 @@ Examples:
                 let picked = windows_for_report_month(&windows, &month);
                 if picked.is_empty() {
                     let newest = windows.last().map(|w| w.end.clone()).unwrap_or_default();
-                    return Err(ShellError::GenericError {
-                        error: format!("No N-MFP data set covers report month `{month}`"),
-                        msg: format!(
-                            "{} archives are published, the newest closing {newest}",
-                            windows.len()
-                        ),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("No N-MFP data set covers report month `{month}`"),
+                            format!(
+                                "{} archives are published, the newest closing {newest}",
+                                windows.len()
+                            ),
+                            span,
+                        )
+                        .with_help(
                             "Pass a REPORT month as YYYY-MM. DERA publishes three to four weeks \
                              behind, so the current month is not here yet; use `edgar nmfp` for \
-                             the subject fund's latest filing."
-                                .into(),
+                             the subject fund's latest filing.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
                 let names: Vec<String> = picked.iter().map(|w| w.basename.clone()).collect();
 

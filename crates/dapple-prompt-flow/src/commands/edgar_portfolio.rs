@@ -6,6 +6,7 @@
 //! the same code.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error, fetch_instance, resolve_cik};
 use crate::edgar_portfolio::{PortfolioPeriod, Position, parse_portfolio};
@@ -287,18 +288,18 @@ Examples:
                 in_window.sort_by(|a, b| b.filing_date.cmp(&a.filing_date));
 
                 if in_window.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("No {form} filings for `{company}`"),
-                        msg: format!("EDGAR returned no {form} filings for CIK {cik}"),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("No {form} filings for `{company}`"),
+                            format!("EDGAR returned no {form} filings for CIK {cik}"),
+                            span,
+                        )
+                        .with_help(
                             "A schedule of investments is tagged in a 10-K or 10-Q. \
                              `edgar fund <ticker> --accept [BusinessDevelopmentCompany]` \
-                             confirms what this filer is."
-                                .into(),
+                             confirms what this filer is.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
 
                 let mut out = Vec::new();

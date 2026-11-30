@@ -17,6 +17,7 @@
 //! where a company stands right now, the arrears matter.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::db_access::get_db_pool;
 use crate::commands::edgar_common::{build_client, edgar_error, resolve_cik};
@@ -224,13 +225,11 @@ Examples:
                 .filter(|c| !c.is_empty())
                 .collect();
             if companies.is_empty() {
-                return Err(ShellError::GenericError {
-                    error: "Empty company list".into(),
-                    msg: "Pipe a list of tickers or CIKs, or pass one as the argument".into(),
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(GenericError::new(
+                    "Empty company list",
+                    "Pipe a list of tickers or CIKs, or pass one as the argument",
+                    span,
+                )));
             }
             // SEQUENTIAL, deliberately. Each issuer is its own burst of SEC
             // fetches and the per-filing cache absorbs re-runs; parallel calls
@@ -314,22 +313,21 @@ Examples:
         }
 
         let Some(company) = company_arg else {
-            return Err(ShellError::GenericError {
-                error: "No company".into(),
-                msg: "Pass a ticker or CIK, or pipe a list of them in".into(),
-                span: Some(span),
-                help: Some("edgar insiders NVDA, or [NVDA AAPL] | edgar insiders".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "No company",
+                    "Pass a ticker or CIK, or pipe a list of them in",
+                    span,
+                )
+                .with_help("edgar insiders NVDA, or [NVDA AAPL] | edgar insiders"),
+            ));
         };
         if company.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty company".into(),
-                msg: "Pass a ticker symbol or numeric CIK".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Empty company",
+                "Pass a ticker symbol or numeric CIK",
+                span,
+            )));
         }
 
         // clippy::result_large_err: the closure's Err is nu's ShellError, whose
@@ -607,13 +605,10 @@ fn window(years: i32) -> (String, String) {
 }
 
 fn db_err(msg: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: "Database unavailable".into(),
-        msg: msg.to_string(),
-        span: Some(span),
-        help: Some("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable".into()),
-        inner: vec![],
-    }
+    ShellError::Generic(
+        GenericError::new("Database unavailable", msg.to_string(), span)
+            .with_help("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"),
+    )
 }
 
 fn opt_string(v: Option<String>, span: Span) -> Value {

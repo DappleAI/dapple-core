@@ -29,6 +29,7 @@
 //! whichever trust happened to sort first.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error};
 
@@ -237,13 +238,14 @@ Examples:
         let limit: Option<i64> = call.get_flag(engine_state, stack, "limit")?;
 
         if query.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty search query".into(),
-                msg: "full-text search needs something to look for".into(),
-                span: Some(span),
-                help: Some(r#"edgar search '"portfolio manager"' --forms [497]"#.into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Empty search query",
+                    "full-text search needs something to look for",
+                    span,
+                )
+                .with_help(r#"edgar search '"portfolio manager"' --forms [497]"#),
+            ));
         }
 
         let want = limit
@@ -286,14 +288,12 @@ Examples:
             })
             .map_err(|e| edgar_error("run an EDGAR full-text search", &e, span))?;
 
-            let json: serde_json::Value =
-                serde_json::from_str(&text).map_err(|e| ShellError::GenericError {
-                    error: "EDGAR full-text response unreadable".into(),
-                    msg: e.to_string(),
-                    span: Some(span),
-                    help: Some("The search service may have changed its response shape.".into()),
-                    inner: vec![],
-                })?;
+            let json: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
+                ShellError::Generic(
+                    GenericError::new("EDGAR full-text response unreadable", e.to_string(), span)
+                        .with_help("The search service may have changed its response shape."),
+                )
+            })?;
 
             total = json
                 .pointer("/hits/total/value")

@@ -13,6 +13,7 @@
 //! from each filing's PERIODOFREPORT, not the zip's filing-window name.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::db_access::get_db_pool;
 use crate::commands::edgar_common::{build_client, edgar_error, get_edgar_user_agent, resolve_cik};
@@ -124,13 +125,11 @@ Examples:
 
         let company: String = call.req(engine_state, stack, 0)?;
         if company.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty company".into(),
-                msg: "Pass a ticker symbol or numeric CIK".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Empty company",
+                "Pass a ticker symbol or numeric CIK",
+                span,
+            )));
         }
         let years: usize = call
             .get_flag::<i64>(engine_state, stack, "years")?
@@ -276,13 +275,10 @@ fn today_iso() -> String {
 }
 
 fn db_err(msg: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: "Database unavailable".into(),
-        msg: msg.to_string(),
-        span: Some(span),
-        help: Some("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable".into()),
-        inner: vec![],
-    }
+    ShellError::Generic(
+        GenericError::new("Database unavailable", msg.to_string(), span)
+            .with_help("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"),
+    )
 }
 
 /// Resolve the security's CUSIP from the newest SC 13D / SC 13G cover pages (the

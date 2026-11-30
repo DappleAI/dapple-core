@@ -15,6 +15,7 @@
 
 use edgarkit::{Edgar, FilingOperations};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::db_access::get_db_pool;
 use crate::commands::edgar_common::{
@@ -479,13 +480,10 @@ async fn persist_quarters(
 }
 
 fn db_err(msg: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: "Database unavailable".into(),
-        msg: msg.to_string(),
-        span: Some(span),
-        help: Some("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable".into()),
-        inner: vec![],
-    }
+    ShellError::Generic(
+        GenericError::new("Database unavailable", msg.to_string(), span)
+            .with_help("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"),
+    )
 }
 
 /// What resolving the command's argument produced.
@@ -969,13 +967,11 @@ Examples:
                 let mut persisted: Option<Value> = None;
                 if persist {
                     let cik_num: i64 = cik.trim_start_matches('0').parse().map_err(|_| {
-                        ShellError::GenericError {
-                            error: "Cannot persist without a numeric CIK".into(),
-                            msg: format!("resolved CIK {cik:?} is not a number"),
-                            span: Some(span),
-                            help: None,
-                            inner: vec![],
-                        }
+                        ShellError::Generic(GenericError::new(
+                            "Cannot persist without a numeric CIK",
+                            format!("resolved CIK {cik:?} is not a number"),
+                            span,
+                        ))
                     })?;
                     let manager_name = filings
                         .first()

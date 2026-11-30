@@ -8,6 +8,7 @@
 //! knowing their vocabulary.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct SvgShapesCommand;
@@ -61,12 +62,8 @@ Example:
         let span = call.head;
         let text = input.into_value(span)?.coerce_into_string()?;
 
-        let shapes = parse_shapes(&text).map_err(|msg| ShellError::GenericError {
-            error: "svg shapes: invalid SVG".into(),
-            msg,
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let shapes = parse_shapes(&text).map_err(|msg| {
+            ShellError::Generic(GenericError::new("svg shapes: invalid SVG", msg, span))
         })?;
 
         let vals = shapes.into_iter().map(|s| s.into_value(span)).collect();

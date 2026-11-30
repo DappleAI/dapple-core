@@ -18,6 +18,7 @@
 
 use edgarkit::FilingOperations;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{
     archive_url, build_client, edgar_error, fetch_instance, locate_fund_filings,
@@ -304,16 +305,8 @@ Examples:
                 let refs =
                     locate_fund_filings(&edgar, &identifier, &form, FILING_LOOKBACK, span).await?;
                 if refs.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("No {form} filing for `{identifier}`"),
-                        msg: "EDGAR returned no such filings for this identifier".into(),
-                        span: Some(span),
-                        help: Some(
-                            "Try --form N-CSR, or pass the trust CIK rather than a series id."
-                                .into(),
-                        ),
-                        inner: vec![],
-                    });
+                    return Err(ShellError::Generic(GenericError::new(format!("No {form} filing for `{identifier}`"), "EDGAR returned no such filings for this identifier", span).with_help("Try --form N-CSR, or pass the trust CIK rather than a series id."
+                                )));
                 }
 
                 let mut tried: std::collections::BTreeSet<String> =
@@ -339,13 +332,7 @@ Examples:
                         Ok(xml) => match parse_filing_summary(&xml) {
                             Ok(p) => Some(p),
                             Err(msg) => {
-                                first_failure.get_or_insert(ShellError::GenericError {
-                                    error: "FilingSummary.xml did not parse".into(),
-                                    msg,
-                                    span: Some(span),
-                                    help: None,
-                                    inner: vec![],
-                                });
+                                first_failure.get_or_insert(ShellError::Generic(GenericError::new("FilingSummary.xml did not parse", msg, span)));
                                 sections_from_linkbase(&edgar, &r.cik, &r.accession).await
                             }
                         },
@@ -401,23 +388,15 @@ Examples:
                     // Every filing in the lookback window was unreadable. Report the first real
                     // error rather than a synthesized one, so the cause is not laundered into
                     // "nothing found".
-                    None => Err(first_failure.unwrap_or_else(|| ShellError::GenericError {
-                        error: format!(
+                    None => Err(first_failure.unwrap_or_else(|| ShellError::Generic(GenericError::new(format!(
                             "No {form} filing for `{identifier}` carries a readable prospectus"
-                        ),
-                        msg: format!(
+                        ), format!(
                             "checked the {} most recent: {}",
                             tried.len(),
                             skipped.join("; ")
-                        ),
-                        span: Some(span),
-                        help: Some(
-                            "The filings exist but are administrative (no XBRL instance). Try \
+                        ), span).with_help("The filings exist but are administrative (no XBRL instance). Try \
                              --form N-CSR, or a wider window."
-                                .into(),
-                        ),
-                        inner: vec![],
-                    })),
+                                )))),
                 }
             })
         })?;
@@ -485,17 +464,17 @@ Examples:
                 None => {
                     let known: Vec<&str> =
                         sections.fund_names.values().map(String::as_str).collect();
-                    return Err(ShellError::GenericError {
-                        error: format!("No fund matching `{name}` in this filing"),
-                        msg: format!("filing covers: {}", known.join("; ")),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("No fund matching `{name}` in this filing"),
+                            format!("filing covers: {}", known.join("; ")),
+                            span,
+                        )
+                        .with_help(
                             "Names are matched loosely on letters and digits; a name matching \
-                             two funds is rejected rather than guessed."
-                                .into(),
+                             two funds is rejected rather than guessed.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
             },
             None => None,
