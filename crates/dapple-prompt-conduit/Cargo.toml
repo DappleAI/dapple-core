@@ -51,7 +51,7 @@ tokenizers = "0.21"
 candle-core = { version = "0.8", optional = true }
 candle-nn = { version = "0.8", optional = true }
 candle-transformers = { version = "0.8", optional = true }
-hf-hub = { version = "0.4", features = ["tokio"], optional = true }
+hf-hub = { version = "0.5", features = ["tokio"], optional = true }
 rand = { version = "0.8", optional = true }
 
 # mistral.rs inference engine (GGUF local LLM)
