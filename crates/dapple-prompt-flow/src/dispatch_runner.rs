@@ -7,9 +7,7 @@ use tracing::{debug, error, info, warn};
 
 use rust_decimal::Decimal;
 
-use dataflow_rs::AsyncFunctionHandler;
-use dataflow_rs::Workflow;
-use dataflow_rs::engine::message::Message;
+use crate::func::host::{AsyncFunctionHandler, FlowMessage, HandlerMap};
 
 use dapple_data::DbPool;
 use dapple_data::FilterOptions;
@@ -138,9 +136,7 @@ pub async fn run_dispatch_from_dto(
     db: Arc<DbPool>,
     dispatch: DispatchModel,
     step: &Step,
-    functions: Option<
-        Arc<std::collections::HashMap<String, Arc<dyn AsyncFunctionHandler + Send + Sync>>>,
-    >,
+    functions: Option<Arc<HandlerMap>>,
     concurrency: usize,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let sem = Arc::new(Semaphore::new(concurrency));
@@ -244,9 +240,7 @@ pub async fn run_dispatch_from_dto_linear(
     db: &DbPool,
     dispatch: DispatchModel,
     step: &Step,
-    functions: Option<
-        Arc<std::collections::HashMap<String, Arc<dyn AsyncFunctionHandler + Send + Sync>>>,
-    >,
+    functions: Option<Arc<HandlerMap>>,
     concurrency: usize,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let sem = Arc::new(Semaphore::new(concurrency));
@@ -294,13 +288,10 @@ pub async fn run_dispatch_from_dto_linear(
                 .await?;
 
                 // Build Engine
-                let functions_clone = functions.clone();
-                let engine = if let Some(fmap) = functions_clone.as_ref() {
-                    let fm = crate::func::handler_adapter::boxed_map_from_arc_map(fmap);
-                    step.engine_with_functions(fm)
-                } else {
-                    step.engine()
-                };
+                let engine = match functions.as_deref() {
+                    Some(fmap) => step.engine_with_functions(fmap),
+                    None => step.engine(),
+                }?;
 
                 // Build payload
                 let payload_obj = serde_json::json!({
@@ -314,8 +305,7 @@ pub async fn run_dispatch_from_dto_linear(
                 // Execute synchronously
                 let _permit = sem.clone().acquire_owned().await.expect("semaphore closed");
 
-                let payload = std::sync::Arc::new(payload_obj);
-                let mut message = Message::new(payload);
+                let mut message = FlowMessage::new(payload_obj);
 
                 match engine.process_message(&mut message).await {
                     Ok(_) => {
@@ -741,30 +731,26 @@ pub async fn execute_dispatch_with_seed_cache(
                     ]
                 });
 
-                let workflow = match Workflow::from_json(&workflow_json.to_string()) {
-                    Ok(w) => w,
+                let step = Step {
+                    workflows: vec![workflow_json],
+                };
+
+                // Register NuFunction as "nushell" handler (matches task.function value in DB)
+                let functions: HandlerMap = HashMap::from([(
+                    "nushell".to_string(),
+                    Arc::new(NuFunction::default()) as Arc<dyn AsyncFunctionHandler + Send + Sync>,
+                )]);
+                let engine = match step.engine_with_functions(&functions) {
+                    Ok(engine) => engine,
                     Err(e) => {
                         error!(
                             %task_oid,
                             error = %e,
-                            "Failed to parse workflow JSON, skipping task"
+                            "Failed to compile task workflow, skipping task"
                         );
                         continue;
                     }
                 };
-
-                let step = Step {
-                    workflows: vec![workflow],
-                };
-
-                // Register NuFunction as "nushell" handler (matches task.function value in DB)
-                let functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-                    HashMap::from([(
-                        "nushell".into(),
-                        Box::new(NuFunction::default())
-                            as Box<dyn AsyncFunctionHandler + Send + Sync>,
-                    )]);
-                let engine = step.engine_with_functions(functions);
 
                 // Insert attempt row
                 let (attempt_id, attempt_dto) = insert_task_attempt_with_object_ids(
@@ -843,9 +829,7 @@ pub async fn execute_dispatch_with_seed_cache(
 
                 // Execute with semaphore
                 let _permit = sem.clone().acquire_owned().await.expect("semaphore closed");
-                let payload = Arc::new(payload_obj);
-                let mut message = Message::new(payload);
-                *message.metadata_mut() = metadata;
+                let mut message = FlowMessage::with_parts(payload_obj, json!({}), metadata);
 
                 // Merge accumulated data + stage/step params into message.data
                 // so tasks can read prior outputs and dispatch context via $in
@@ -964,18 +948,17 @@ pub async fn execute_dispatch_with_seed_cache(
                     Err(e) => {
                         error!(%task_oid, error = %e, "execute_dispatch: task failed");
                         let error_context = json!({ "error": e.to_string() });
-                        // `error_class` ("deterministic" | "transient") is set at the root
-                        // of message.metadata by NuFunction's failure arm. Copy it onto the
+                        // `error_class` ("deterministic" | "transient") rides the engine
+                        // error's code, set by NuFunction's failure arm. Copy it onto the
                         // failed event's context_metadata (root-level, sibling of `signals`)
                         // so the auto-dispatch retry gate can stop re-dispatching a step
                         // whose failure cannot succeed on retry. Absent on non-nu failure
                         // paths (and on orphan-sweep events) ⇒ NULL in SQL ⇒ retryable.
                         let failed_metadata = signals_metadata(message.metadata()).map(|mut m| {
-                            if let (Some(obj), Some(class)) = (
-                                m.as_object_mut(),
-                                message.metadata().get("error_class").cloned(),
-                            ) {
-                                obj.insert("error_class".to_string(), class);
+                            if let (Some(obj), Some(class)) =
+                                (m.as_object_mut(), crate::func::nu_handler::error_class(&e))
+                            {
+                                obj.insert("error_class".to_string(), json!(class));
                             }
                             m
                         });
@@ -1823,8 +1806,7 @@ struct StageRunHandler<'a> {
     dispatch: DispatchModel,
     stage: DispatchStageModel,
     step: &'a Step,
-    functions:
-        Option<Arc<std::collections::HashMap<String, Arc<dyn AsyncFunctionHandler + Send + Sync>>>>,
+    functions: Option<Arc<HandlerMap>>,
     sem: Arc<Semaphore>,
 }
 
@@ -1948,8 +1930,7 @@ struct StepExecutionHandler<'a> {
     stage: DispatchStageModel,
     step_dto: DispatchStepModel,
     step: &'a Step,
-    functions:
-        Option<Arc<std::collections::HashMap<String, Arc<dyn AsyncFunctionHandler + Send + Sync>>>>,
+    functions: Option<Arc<HandlerMap>>,
     sem: Arc<Semaphore>,
 }
 
@@ -2000,12 +1981,11 @@ impl<'a> crate::directives::RunHandler for StepExecutionHandler<'a> {
             .await;
 
             // Build Engine
-            let engine = if let Some(fmap) = self.functions.as_ref() {
-                let fm = crate::func::handler_adapter::boxed_map_from_arc_map(fmap);
-                self.step.engine_with_functions(fm)
-            } else {
-                self.step.engine()
-            };
+            let engine = match self.functions.as_deref() {
+                Some(fmap) => self.step.engine_with_functions(fmap),
+                None => self.step.engine(),
+            }
+            .map_err(|e| DirectiveError::ExecutionFailed(e.to_string()))?;
 
             // Build payload
             let payload_obj = json!({
@@ -2044,11 +2024,7 @@ impl<'a> crate::directives::RunHandler for StepExecutionHandler<'a> {
                 .await
                 .expect("semaphore closed");
 
-            let payload = Arc::new(payload_obj);
-            let mut message = Message::new(payload);
-
-            // Set metadata on the message
-            *message.metadata_mut() = metadata;
+            let mut message = FlowMessage::with_parts(payload_obj, json!({}), metadata);
 
             match engine.process_message(&mut message).await {
                 Ok(_) => {

@@ -38,17 +38,18 @@ The crate also uses `dataflow_rs::Engine` for workflow orchestration with built-
 
 ```rust
 use dapple_prompt_flow::Step;
-use dataflow_rs::Workflow;
 
+// Workflow definitions are dataflow-rs workflow JSON (serde_json::Value).
 let step = Step {
-    workflows: vec![workflow1, workflow2],
+    workflows: vec![workflow1_json, workflow2_json],
 };
 
-// Get a dataflow engine with default custom functions
-let engine = step.engine();
+// Compile a dataflow engine with default custom functions
+// (fails when a definition is rejected, e.g. an unregistered function)
+let engine = step.engine()?;
 
-// Or with custom function handlers
-let engine = step.engine_with_functions(custom_handlers);
+// Or with custom function handlers (a `func::host::HandlerMap`)
+let engine = step.engine_with_functions(&custom_handlers)?;
 ```
 
 ### Script Contract
@@ -204,7 +205,7 @@ src/
 ├── func/
 │   ├── mod.rs          # Function handler modules
 │   ├── prompt.rs       # PromptTextFunction (dataflow custom function)
-│   ├── handler_adapter.rs  # Adapts handlers between Arc/Box
+│   ├── host.rs         # Bridge: JSON handlers ⇄ dataflow-rs 4 `Function`, FlowEngine
 │   ├── nu_handler.rs   # Nushell-to-dataflow adapter
 │   ├── nu_pipeline.rs  # Pipeline execution helpers
 │   └── test_handler.rs # Test utilities

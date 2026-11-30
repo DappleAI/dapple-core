@@ -12,15 +12,14 @@ use dapple_data::query::{
 
 use dapple_prompt_flow::Step;
 use dapple_prompt_flow::dispatch_runner::{execute_dispatch, run_dispatch_from_dto};
-use dataflow_rs::Engine;
-use dataflow_rs::Workflow;
+use dapple_prompt_flow::func::host::{FlowEngine, FlowMessage, HandlerMap};
 use serde_json::json;
 use sqlx::types::Uuid;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use dapple_prompt_flow::func::host::AsyncFunctionHandler;
 use dapple_prompt_flow::func::nu_handler::NuFunction;
-use dataflow_rs::AsyncFunctionHandler;
 
 // These tests use full Nushell pipeline capabilities with nu-command crate.
 // Commands available: each, where, str, math, wrap, merge, filter, etc.
@@ -112,15 +111,11 @@ async fn test_nushell_multi_task_pipeline() -> Result<(), Box<dyn std::error::Er
         ]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    // Register the NuFunction handler
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
-
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     // Execute the pipeline
     engine.process_message(&mut message).await?;
@@ -197,13 +192,11 @@ async fn test_nushell_string_pipeline() -> Result<(), Box<dyn std::error::Error>
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     engine.process_message(&mut message).await?;
 
@@ -251,13 +244,11 @@ async fn test_nushell_filter_pipeline() -> Result<(), Box<dyn std::error::Error>
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     engine.process_message(&mut message).await?;
 
@@ -303,13 +294,11 @@ async fn test_nushell_math_pipeline() -> Result<(), Box<dyn std::error::Error>> 
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     engine.process_message(&mut message).await?;
 
@@ -364,13 +353,11 @@ async fn test_nushell_data_transform_pipeline() -> Result<(), Box<dyn std::error
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     engine.process_message(&mut message).await?;
 
@@ -417,13 +404,11 @@ async fn test_nushell_handles_null_input() -> Result<(), Box<dyn std::error::Err
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     engine.process_message(&mut message).await?;
 
@@ -468,13 +453,11 @@ async fn test_nushell_list_operations() -> Result<(), Box<dyn std::error::Error>
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf)?)?;
-    let mut functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>> =
-        HashMap::new();
-    functions.insert("nu".into(), Box::new(NuFunction::default()));
+    let mut functions: HandlerMap = HashMap::new();
+    functions.insert("nu".into(), Arc::new(NuFunction::default()));
 
-    let engine = Engine::new(vec![workflow], Some(functions));
-    let mut message = dataflow_rs::engine::message::Message::from_value(&json!({}));
+    let engine = FlowEngine::build(&[wf], &functions)?;
+    let mut message = FlowMessage::new(json!({}));
 
     engine.process_message(&mut message).await?;
 
@@ -643,9 +626,8 @@ async fn dispatch_nushell_pipeline_integration()
         }]
     });
 
-    let workflow = Workflow::from_json(&serde_json::to_string(&wf_value)?)?;
     let step_obj = Step {
-        workflows: vec![workflow],
+        workflows: vec![wf_value],
     };
 
     let mut fmap: HashMap<String, Arc<dyn AsyncFunctionHandler + Send + Sync>> = HashMap::new();

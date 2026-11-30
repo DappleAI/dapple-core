@@ -85,7 +85,7 @@ src/
 ├── func/
 │   ├── mod.rs          # Function handler modules
 │   ├── prompt.rs       # PromptTextFunction (dataflow custom function)
-│   ├── handler_adapter.rs  # Adapts handlers between Arc/Box
+│   ├── host.rs         # Bridge: JSON handlers ⇄ dataflow-rs 4 `Function`, FlowEngine
 │   ├── nu_handler.rs   # Nushell-to-dataflow adapter
 │   ├── nu_pipeline.rs  # Pipeline execution helpers
 │   └── test_handler.rs # Test utilities
@@ -169,17 +169,24 @@ The `run` operator is NOT a true JSONLogic custom operator. It is handled via AS
 ### Adding Custom dataflow Functions
 
 1. Create handler in `src/func/{function}.rs`
-2. Implement `dataflow_rs::AsyncFunctionHandler`:
+2. Implement the crate's `func::host::AsyncFunctionHandler` (NOT a dataflow-rs
+   trait — dataflow-rs 4 replaced its handler API with `Function` over
+   `OwnedDataValue`; `func/host.rs` bridges our JSON-shaped handlers onto it):
    ```rust
    #[async_trait]
    impl AsyncFunctionHandler for MyFunction {
-       async fn execute(&self, message: &mut Message, config: &FunctionConfig, datalogic: Arc<DataLogic>) -> Result<(usize, Vec<Change>)> { ... }
+       async fn execute(&self, message: &mut FlowMessage, input: &Value) -> Result<u16> { ... }
    }
    ```
+   `input` is the task's raw `function.input` JSON; return `Ok(200)` (or a
+   4xx/5xx status), or `Err(Error::service(code, msg))`. A failed call's
+   writes to `message` are dropped by dataflow-rs, so anything the caller
+   must see about a failure belongs in the error's code (see
+   `nu_handler::error_class`).
 3. Register in `lib.rs` Step::engine():
    ```rust
-   let functions = HashMap::from([
-       ("my_function".into(), Box::new(MyFunction::default()) as Box<dyn AsyncFunctionHandler + Send + Sync>),
+   let functions: HandlerMap = HashMap::from([
+       ("my_function".into(), Arc::new(MyFunction::default()) as Arc<dyn AsyncFunctionHandler + Send + Sync>),
    ]);
    ```
 
@@ -199,7 +206,7 @@ pub async fn run_dispatch_from_dto(
     db: &DbPool,
     dispatch: Dispatch,
     step: &Step,
-    functions: Option<Arc<HashMap<String, Arc<dyn AsyncFunctionHandler + Send + Sync>>>>,
+    functions: Option<Arc<HandlerMap>>,
     concurrency: usize,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
 ```
