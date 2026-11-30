@@ -3367,9 +3367,9 @@ dependencies = [
 
 [[package]]
 name = "edgarkit"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a0fd8bfc84667a313a6360cf3ae3ed8cb1de0722256a6ab269adc3c0c0bbc5f"
+checksum = "a5e5274fa352b19127aebd90a6a164e6d735b024ca80c4c3ff456b52fc996cf9"
 dependencies = [
  "async-trait",
  "chrono",
