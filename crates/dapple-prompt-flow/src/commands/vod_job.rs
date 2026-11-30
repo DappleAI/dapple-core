@@ -1,6 +1,7 @@
 //! `vod job` — poll a media-gateway job by id (for `--async` follow-up).
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 use crate::commands::media_gateway::{poll_job, to_pipeline};
@@ -33,12 +34,12 @@ impl Command for VodJobCommand {
     ) -> Result<PipelineData, ShellError> {
         let span = call.head;
         let id_str: String = call.req(engine_state, stack, 0)?;
-        let job_id = Uuid::parse_str(id_str.trim()).map_err(|e| ShellError::GenericError {
-            error: "Invalid job id".into(),
-            msg: format!("'{id_str}' is not a valid UUID: {e}"),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let job_id = Uuid::parse_str(id_str.trim()).map_err(|e| {
+            ShellError::Generic(GenericError::new(
+                "Invalid job id",
+                format!("'{id_str}' is not a valid UUID: {e}"),
+                span,
+            ))
         })?;
         let result = poll_job(job_id, span)?;
         Ok(to_pipeline(&result))

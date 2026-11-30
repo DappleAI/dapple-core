@@ -23,6 +23,7 @@
 
 use edgarkit::{FilingOperations, FilingOptions};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error, locate_fund_filings, resolve_cik};
 use crate::edgar_sections::{
@@ -203,13 +204,11 @@ Examples:
 
         let company: String = call.req(engine_state, stack, 0)?;
         if company.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty company".into(),
-                msg: "Pass a ticker symbol or numeric CIK".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Empty company",
+                "Pass a ticker symbol or numeric CIK",
+                span,
+            )));
         }
 
         let requested_years = call.get_flag::<i64>(engine_state, stack, "years")?;
@@ -240,17 +239,17 @@ Examples:
         if let Some(s) = &series
             && !is_series_id(s)
         {
-            return Err(ShellError::GenericError {
-                error: "Malformed --series".into(),
-                msg: format!("`{s}` is not a series id"),
-                span: Some(span),
-                help: Some(
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Malformed --series",
+                    format!("`{s}` is not a series id"),
+                    span,
+                )
+                .with_help(
                     "A series id is `S` followed by nine digits, e.g. S000061203. `edgar fund` \
-                     resolves one from a ticker."
-                        .into(),
+                     resolves one from a ticker.",
                 ),
-                inner: vec![],
-            });
+            ));
         }
 
         // Say so when the window asked for is not the window used. A silent clamp let a
@@ -291,21 +290,9 @@ Examples:
                     .await
                     .map_err(|e| edgar_error(&format!("list filings for CIK {cik}"), &e, span))?;
                 let root: serde_json::Value =
-                    serde_json::from_str(&root_text).map_err(|e| ShellError::GenericError {
-                        error: "Malformed EDGAR submissions payload".into(),
-                        msg: format!("CIK {cik}: {e}"),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    })?;
+                    serde_json::from_str(&root_text).map_err(|e| ShellError::Generic(GenericError::new("Malformed EDGAR submissions payload", format!("CIK {cik}: {e}"), span)))?;
                 let submission: edgarkit::Submission = serde_json::from_value(root.clone())
-                    .map_err(|e| ShellError::GenericError {
-                        error: "Unexpected EDGAR submissions shape".into(),
-                        msg: format!("CIK {cik}: {e}"),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    })?;
+                    .map_err(|e| ShellError::Generic(GenericError::new("Unexpected EDGAR submissions shape", format!("CIK {cik}: {e}"), span)))?;
 
                 let filing_opts = || {
                     FilingOptions::new()
@@ -393,21 +380,13 @@ Examples:
                     // a fact about the fund, and it is the exact shape that returns a confident
                     // empty list. Said out loud rather than reported as "this fund filed none".
                     if filings.is_empty() && before > 0 && !allowed.is_empty() {
-                        return Err(ShellError::GenericError {
-                            error: format!("No {form} filing matched series {series_id}"),
-                            msg: format!(
+                        return Err(ShellError::Generic(GenericError::new(format!("No {form} filing matched series {series_id}"), format!(
                                 "the trust filed {before}, and the browse feed lists {} for this \
                                  series, but no accession appears in both",
                                 allowed.len()
-                            ),
-                            span: Some(span),
-                            help: Some(
-                                "The two EDGAR feeds disagree on accession format; this is a \
+                            ), span).with_help("The two EDGAR feeds disagree on accession format; this is a \
                                  defect, not an empty result."
-                                    .into(),
-                            ),
-                            inner: vec![],
-                        });
+                                    )));
                     }
                     log::info!(
                         "edgar filings {company} --form {form} --series {series_id}: {} of {before} \
@@ -417,22 +396,14 @@ Examples:
                 }
 
                 if filings.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("No {form} filings"),
-                        msg: match &series {
+                    return Err(ShellError::Generic(GenericError::new(format!("No {form} filings"), match &series {
                             Some(s) => format!("series {s} of CIK {cik} has no {form} filings"),
                             None => format!("CIK {cik} has no {form} filings on EDGAR"),
-                        },
-                        span: Some(span),
-                        help: Some(
-                            "Check the --form spelling against the company's EDGAR filing \
+                        }, span).with_help("Check the --form spelling against the company's EDGAR filing \
                              index (foreign private issuers file 20-F/40-F instead of 10-K; \
                              newly listed companies may not have annual reports yet). \
                              `edgar facts` may still return XBRL data."
-                                .into(),
-                        ),
-                        inner: vec![],
-                    });
+                                )));
                 }
 
                 let views: Vec<(&str, Option<&str>)> = filings

@@ -81,8 +81,10 @@ impl From<SecurityError> for NuError {
 
 /// Classify a `ShellError` by variant. Language-semantics failures (the script disagrees
 /// with its input's shape) are deterministic; everything a custom command raises is
-/// `GenericError` (all 146 construction sites in `commands/`), which covers conduit, EDGAR,
-/// and network failures and therefore stays transient. `EvalBlockWithInput` is a wrapper
+/// `ShellError::Generic` (every construction site in `commands/`; the struct-variant
+/// `GenericError` it replaced in nushell 0.111 is deprecated but still raised by some
+/// built-ins), which covers conduit, EDGAR, and network failures and therefore stays
+/// transient — both shapes fall through to the TRANSIENT default below. `EvalBlockWithInput` is a wrapper
 /// (e.g. a failure inside an `each` closure): any deterministic source makes the whole
 /// error deterministic.
 fn classify_shell_error(e: &ShellError) -> NuErrorClass {
@@ -412,6 +414,7 @@ pub fn nu_value_to_json(value: &NuValue) -> JsonValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nu_protocol::shell_error::generic::GenericError;
 
     #[test]
     fn test_step_engine_creation() {
@@ -661,9 +664,20 @@ let rows = ([{n: 1} {n: 2}] | where {|r| $r.n > 1 } | each {|r| { label: $"row (
 
     #[test]
     fn generic_error_is_transient() {
-        // Every custom command (prompt send, edgar, …) raises GenericError — 146
-        // construction sites — covering conduit/EDGAR/network failures. Those must
-        // keep their retry budget.
+        // Every custom command (prompt send, edgar, …) raises ShellError::Generic,
+        // covering conduit/EDGAR/network failures. Those must keep their retry budget.
+        let e = ShellError::Generic(GenericError::new_internal(
+            "conduit unreachable",
+            "connection refused",
+        ));
+        assert_eq!(classify_shell_error(&e), NuErrorClass::Transient);
+    }
+
+    #[test]
+    #[allow(deprecated)]
+    fn legacy_generic_error_is_transient() {
+        // The pre-0.111 struct variant is deprecated but nushell built-ins can still
+        // raise it; it must classify exactly like `ShellError::Generic`.
         let e = ShellError::GenericError {
             error: "conduit unreachable".into(),
             msg: "connection refused".into(),
@@ -705,13 +719,7 @@ let rows = ([{n: 1} {n: 2}] | where {|r| $r.n > 1 } | each {|r| { label: $"row (
         // closure) stays transient.
         let trans = ShellError::EvalBlockWithInput {
             span: Span::unknown(),
-            sources: vec![ShellError::GenericError {
-                error: "e".into(),
-                msg: "m".into(),
-                span: None,
-                help: None,
-                inner: vec![],
-            }],
+            sources: vec![ShellError::Generic(GenericError::new_internal("e", "m"))],
         };
         assert_eq!(classify_shell_error(&trans), NuErrorClass::Transient);
     }

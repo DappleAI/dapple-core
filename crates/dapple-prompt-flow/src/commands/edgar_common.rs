@@ -7,6 +7,7 @@
 
 use edgarkit::{CompanyOperations, Edgar, EdgarError, FilingOperations};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 /// Env var carrying the SEC-mandated User-Agent, e.g. `"dapple ops@dapple.ai"`.
 pub const EDGAR_USER_AGENT_ENV: &str = "DAPPLE_EDGAR_USER_AGENT";
@@ -26,16 +27,12 @@ pub fn get_edgar_user_agent() -> Result<String, String> {
 }
 
 pub fn not_configured(msg: String, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: "EDGAR not configured".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!(
+    ShellError::Generic(
+        GenericError::new("EDGAR not configured", msg, span).with_help(format!(
             "Set {EDGAR_USER_AGENT_ENV} to a declared User-Agent with contact info, e.g. \
              \"dapple ops@example.com\" — the SEC fair-access policy requires it"
         )),
-        inner: vec![],
-    }
+    )
 }
 
 /// Build the rate-limited EDGAR client from the declared User-Agent.
@@ -110,12 +107,12 @@ pub async fn fetch_filing_feed(
         .await
         .map_err(|e| edgar_error(context, &e, span))?;
 
-    let doc = roxmltree::Document::parse(&xml).map_err(|e| ShellError::GenericError {
-        error: "Unreadable EDGAR filing index".into(),
-        msg: format!("{context}: {e}"),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    let doc = roxmltree::Document::parse(&xml).map_err(|e| {
+        ShellError::Generic(GenericError::new(
+            "Unreadable EDGAR filing index",
+            format!("{context}: {e}"),
+            span,
+        ))
     })?;
 
     let text_of = |node: roxmltree::Node, tag: &str| -> Option<String> {
@@ -293,13 +290,13 @@ pub fn edgar_error(context: &str, e: &EdgarError, span: Span) -> ShellError {
         ),
         _ => (format!("EDGAR request failed: {e}"), None),
     };
-    ShellError::GenericError {
-        error,
-        msg: format!("Could not {context}"),
-        span: Some(span),
-        help,
-        inner: vec![],
-    }
+    ShellError::Generic({
+        let e = GenericError::new(error, format!("Could not {context}"), span);
+        match help {
+            Some(h) => e.with_help(h),
+            None => e,
+        }
+    })
 }
 
 #[cfg(test)]

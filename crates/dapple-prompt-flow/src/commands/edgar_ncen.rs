@@ -6,6 +6,7 @@
 //! registrant-level flags the fund filed about itself.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{archive_url, build_client, edgar_error, locate_fund_filings};
 use crate::edgar_ncen::{NcenFiling, parse_ncen};
@@ -239,28 +240,14 @@ Examples:
             tokio::runtime::Handle::current().block_on(async {
                 let refs = locate_fund_filings(&edgar, &identifier, "N-CEN", 1, span).await?;
                 let Some(r) = refs.first() else {
-                    return Err(ShellError::GenericError {
-                        error: format!("No N-CEN filing for `{identifier}`"),
-                        msg: "EDGAR returned no N-CEN filings for this identifier".into(),
-                        span: Some(span),
-                        help: Some(
-                            "N-CEN is filed per trust; pass the trust CIK or any of its series ids."
-                                .into(),
-                        ),
-                        inner: vec![],
-                    });
+                    return Err(ShellError::Generic(GenericError::new(format!("No N-CEN filing for `{identifier}`"), "EDGAR returned no N-CEN filings for this identifier", span).with_help("N-CEN is filed per trust; pass the trust CIK or any of its series ids."
+                                )));
                 };
                 let xml = edgar
                     .get(&archive_url(&r.cik, &r.accession, "primary_doc.xml"))
                     .await
                     .map_err(|e| edgar_error(&format!("fetch N-CEN {}", r.accession), &e, span))?;
-                let parsed = parse_ncen(&xml).map_err(|msg| ShellError::GenericError {
-                    error: "N-CEN did not parse".into(),
-                    msg,
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
-                })?;
+                let parsed = parse_ncen(&xml).map_err(|msg| ShellError::Generic(GenericError::new("N-CEN did not parse", msg, span)))?;
                 Ok::<_, ShellError>(filing_value(&parsed, &r.accession, &r.filing_date, span))
             })
         })?;

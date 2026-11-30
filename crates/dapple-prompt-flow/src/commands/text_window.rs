@@ -2,6 +2,7 @@
 
 use crate::text;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct TextWindow;
@@ -121,18 +122,18 @@ Example:
 
         let source = match input.into_value(span)? {
             Value::Nothing { .. } => String::new(),
-            other => other
-                .coerce_into_string()
-                .map_err(|_| ShellError::GenericError {
-                    error: "Invalid document text".into(),
-                    msg: "Pipe the document text into `text window` as a string".into(),
-                    span: Some(span),
-                    help: Some(
-                        r#"e.g. $filing.unsectioned | text window --markers ["taxable event"]"#
-                            .into(),
+            other => other.coerce_into_string().map_err(|_| {
+                ShellError::Generic(
+                    GenericError::new(
+                        "Invalid document text",
+                        "Pipe the document text into `text window` as a string",
+                        span,
+                    )
+                    .with_help(
+                        r#"e.g. $filing.unsectioned | text window --markers ["taxable event"]"#,
                     ),
-                    inner: vec![],
-                })?,
+                )
+            })?,
         };
 
         let markers: Vec<String> = call

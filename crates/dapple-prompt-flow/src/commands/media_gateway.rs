@@ -5,6 +5,7 @@
 //! result into a nushell value.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use serde_json::Value as JsonValue;
 use uuid::Uuid;
 
@@ -70,13 +71,10 @@ pub fn piped_string(input: PipelineData, what: &str, span: Span) -> Result<Strin
 }
 
 pub fn not_configured(msg: String, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: "Media gateway not configured".into(),
-        msg,
-        span: Some(span),
-        help: Some("Set DAPPLE_MEDIA_GATEWAY_URL to the conduit-media-gateway service URL".into()),
-        inner: vec![],
-    }
+    ShellError::Generic(
+        GenericError::new("Media gateway not configured", msg, span)
+            .with_help("Set DAPPLE_MEDIA_GATEWAY_URL to the conduit-media-gateway service URL"),
+    )
 }
 
 /// Extract a required string field from a JSON job result.
@@ -90,31 +88,25 @@ pub fn json_get_str(value: &JsonValue, field: &str, span: Span) -> Result<String
 }
 
 pub fn missing_field(field: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Missing field `{field}`"),
-        msg: format!("The piped record needs `{field}`"),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Missing field `{field}`"),
+        format!("The piped record needs `{field}`"),
+        span,
+    ))
 }
 
 pub fn missing_input(what: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Expected {what}"),
-        msg: format!("Provide {what} as an argument or via the pipe"),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Expected {what}"),
+        format!("Provide {what} as an argument or via the pipe"),
+        span,
+    ))
 }
 
 fn job_error(path: &str, error: &MediaGatewayError, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Media gateway {path} failed: {error}"),
-        msg: "The conduit-media-gateway request did not succeed".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Media gateway {path} failed: {error}"),
+        "The conduit-media-gateway request did not succeed",
+        span,
+    ))
 }

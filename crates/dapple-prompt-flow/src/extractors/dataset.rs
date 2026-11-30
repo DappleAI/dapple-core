@@ -89,7 +89,9 @@ pub fn parse_dataset_tables(
         let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
         let script = r#"
             let src = $in
-            let sheets = ($src.b64 | decode base64 | from xlsx)
+            # `--noheaders`: as of nushell 0.114 `from xlsx` promotes row 1 to headers
+            # itself; keep raw rows so `headers` below stays the single header rule.
+            let sheets = ($src.b64 | decode base64 | from xlsx --noheaders)
             let tables = ($sheets | transpose name sheet | each {|t|
                 { name: $t.name, rows: (if ($t.sheet | is-empty) { [] } else { $t.sheet | headers }) }
             })

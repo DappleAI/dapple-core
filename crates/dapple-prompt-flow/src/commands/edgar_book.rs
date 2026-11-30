@@ -11,6 +11,7 @@
 //! ~10 req/s, each a multi-MB parse. A large book is MINUTES, not seconds. A per-company
 //! fetch failure is a COVERAGE BUCKET (`fetch_failed`), never a task failure.
 
+use nu_protocol::shell_error::generic::GenericError;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use edgarkit::CompanyOperations;
@@ -75,36 +76,27 @@ fn get_u64(v: &Value, key: &str) -> Option<u64> {
 /// spellings (the dropped-field seam wears a friendly face).
 #[allow(clippy::result_large_err)]
 fn parse_row(v: &Value, idx: usize, span: Span) -> Result<BookRow, ShellError> {
-    let period_end = get_str(v, "period_end").ok_or_else(|| ShellError::GenericError {
-        error: format!("input row {idx}: missing 'period_end'"),
-        msg: "each row needs period_end (ISO date), name, weight_pct; optional period, cik, value_usd, reason".into(),
-        span: Some(span),
-        help: Some("reshape source rows to {period, period_end, cik, name, weight_pct, value_usd?, reason?}".into()),
-        inner: vec![],
-    })?;
+    let period_end = get_str(v, "period_end").ok_or_else(|| ShellError::Generic(GenericError::new(format!("input row {idx}: missing 'period_end'"), "each row needs period_end (ISO date), name, weight_pct; optional period, cik, value_usd, reason", span).with_help("reshape source rows to {period, period_end, cik, name, weight_pct, value_usd?, reason?}")))?;
     if iso_to_date(&period_end).is_none() {
-        return Err(ShellError::GenericError {
-            error: format!("input row {idx}: period_end '{period_end}' is not an ISO date"),
-            msg: "alignment runs against a date, not a label".into(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
-        });
+        return Err(ShellError::Generic(GenericError::new(
+            format!("input row {idx}: period_end '{period_end}' is not an ISO date"),
+            "alignment runs against a date, not a label",
+            span,
+        )));
     }
-    let name = get_str(v, "name").ok_or_else(|| ShellError::GenericError {
-        error: format!("input row {idx}: missing 'name'"),
-        msg: "every holding row carries the filer-written name".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    let name = get_str(v, "name").ok_or_else(|| {
+        ShellError::Generic(GenericError::new(
+            format!("input row {idx}: missing 'name'"),
+            "every holding row carries the filer-written name",
+            span,
+        ))
     })?;
-    let weight_pct = get_f64(v, "weight_pct").ok_or_else(|| ShellError::GenericError {
-        error: format!("input row {idx}: missing 'weight_pct'"),
-        msg: "0-100 share of the period's reported value, exactly as the source form emits it"
-            .into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    let weight_pct = get_f64(v, "weight_pct").ok_or_else(|| {
+        ShellError::Generic(GenericError::new(
+            format!("input row {idx}: missing 'weight_pct'"),
+            "0-100 share of the period's reported value, exactly as the source form emits it",
+            span,
+        ))
     })?;
     Ok(BookRow {
         period: get_str(v, "period").unwrap_or_else(|| period_end.clone()),
@@ -452,13 +444,14 @@ Examples:
             rows.push(parse_row(&v, idx, span)?);
         }
         if rows.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No holdings rows on the pipeline".into(),
-                msg: "pass a table of {period_end, cik, name, weight_pct, ...} rows".into(),
-                span: Some(span),
-                help: Some("see `edgar book --help` for the input contract".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "No holdings rows on the pipeline",
+                    "pass a table of {period_end, cik, name, weight_pct, ...} rows",
+                    span,
+                )
+                .with_help("see `edgar book --help` for the input contract"),
+            ));
         }
 
         // ---- cost gates (stated, never silent) ------------------------------

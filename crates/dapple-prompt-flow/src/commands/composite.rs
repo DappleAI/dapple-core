@@ -12,6 +12,7 @@ use crate::conduit_client::{
     CompositeBlock, ConduitClient, ConduitClientError, ImageCompositeRequest,
 };
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -104,14 +105,16 @@ Environment:
         let span = call.head;
 
         let bg_str: String = call.req(engine_state, stack, 0)?;
-        let background_asset_id =
-            Uuid::parse_str(bg_str.trim()).map_err(|e| ShellError::GenericError {
-                error: "Invalid background asset id".into(),
-                msg: format!("'{}' is not a valid UUID: {}", bg_str, e),
-                span: Some(span),
-                help: Some("Pass the asset_id returned by `imagine`".into()),
-                inner: vec![],
-            })?;
+        let background_asset_id = Uuid::parse_str(bg_str.trim()).map_err(|e| {
+            ShellError::Generic(
+                GenericError::new(
+                    "Invalid background asset id",
+                    format!("'{}' is not a valid UUID: {}", bg_str, e),
+                    span,
+                )
+                .with_help("Pass the asset_id returned by `imagine`"),
+            )
+        })?;
 
         let no_color_match = call.has_flag(engine_state, stack, "no-color-match")?;
         let shadow = call.has_flag(engine_state, stack, "shadow")?;
@@ -124,13 +127,11 @@ Environment:
 
         let blocks = parse_blocks(input.into_value(span)?, span)?;
         if blocks.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No blocks to composite".into(),
-                msg: "Pipe a list of { asset_id, x, y, w, h } records into `composite`".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "No blocks to composite",
+                "Pipe a list of { asset_id, x, y, w, h } records into `composite`",
+                span,
+            )));
         }
 
         let metadata = get_dapple_metadata(engine_state, stack);
@@ -172,12 +173,15 @@ Environment:
 /// Look up a required field on a block record.
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn field<'a>(rec: &'a nu_protocol::Record, key: &str, span: Span) -> Result<&'a Value, ShellError> {
-    rec.get(key).ok_or_else(|| ShellError::GenericError {
-        error: format!("Missing block field `{key}`"),
-        msg: format!("Each composite block needs `{key}`"),
-        span: Some(span),
-        help: Some("Block record shape: { asset_id, x, y, w, h }".into()),
-        inner: vec![],
+    rec.get(key).ok_or_else(|| {
+        ShellError::Generic(
+            GenericError::new(
+                format!("Missing block field `{key}`"),
+                format!("Each composite block needs `{key}`"),
+                span,
+            )
+            .with_help("Block record shape: { asset_id, x, y, w, h }"),
+        )
     })
 }
 
@@ -189,13 +193,14 @@ fn parse_blocks(value: Value, span: Span) -> Result<Vec<CompositeBlock>, ShellEr
         Value::List { vals, .. } => vals,
         Value::Nothing { .. } => vec![],
         other => {
-            return Err(ShellError::GenericError {
-                error: "Invalid composite input".into(),
-                msg: format!("Expected a list of block records, got {}", other.get_type()),
-                span: Some(span),
-                help: Some("Pipe a list of { asset_id, x, y, w, h } records".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Invalid composite input",
+                    format!("Expected a list of block records, got {}", other.get_type()),
+                    span,
+                )
+                .with_help("Pipe a list of { asset_id, x, y, w, h } records"),
+            ));
         }
     };
 
@@ -203,14 +208,13 @@ fn parse_blocks(value: Value, span: Span) -> Result<Vec<CompositeBlock>, ShellEr
     for item in items {
         let rec = item.as_record()?;
         let asset_id_str = field(rec, "asset_id", span)?.as_str()?;
-        let asset_id =
-            Uuid::parse_str(asset_id_str.trim()).map_err(|e| ShellError::GenericError {
-                error: "Invalid block asset_id".into(),
-                msg: format!("'{}' is not a valid UUID: {}", asset_id_str, e),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            })?;
+        let asset_id = Uuid::parse_str(asset_id_str.trim()).map_err(|e| {
+            ShellError::Generic(GenericError::new(
+                "Invalid block asset_id",
+                format!("'{}' is not a valid UUID: {}", asset_id_str, e),
+                span,
+            ))
+        })?;
         let u32_field = |key: &str| -> Result<u32, ShellError> {
             Ok(field(rec, key, span)?.as_int()?.max(0) as u32)
         };
@@ -226,13 +230,11 @@ fn parse_blocks(value: Value, span: Span) -> Result<Vec<CompositeBlock>, ShellEr
 }
 
 fn composite_error_to_shell_error(e: ConduitClientError, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Image composite failed: {}", e),
-        msg: "The conduit /composite request did not succeed".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Image composite failed: {}", e),
+        "The conduit /composite request did not succeed",
+        span,
+    ))
 }
 
 #[cfg(test)]

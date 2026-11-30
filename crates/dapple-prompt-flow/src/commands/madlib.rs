@@ -7,6 +7,7 @@ use crate::commands::prompt_send::{
     execute_prompt_with_context, get_dapple_metadata, lookup_prompt, validate_prompt_maker_key,
 };
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use serde_json::json;
 
 #[derive(Clone)]
@@ -121,13 +122,10 @@ Environment:
 
         // Validate input
         if text.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty input".into(),
-                msg: "Cannot fill masks in empty text".into(),
-                span: Some(span),
-                help: Some("Provide text with [MASK] tokens via pipeline".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new("Empty input", "Cannot fill masks in empty text", span)
+                    .with_help("Provide text with [MASK] tokens via pipeline"),
+            ));
         }
 
         // Build context_data with text and parameters

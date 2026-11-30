@@ -5,6 +5,7 @@
 use crate::commands::prompt_send::{get_conduit_url, get_dapple_metadata};
 use crate::conduit_client::{ConduitClient, SearchRequest};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -117,13 +118,10 @@ Examples:
         let query: String = call.req(engine_state, stack, 0)?;
 
         if query.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty search query".into(),
-                msg: "Query must not be empty".into(),
-                span: Some(span),
-                help: Some("Provide a non-empty search query string".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new("Empty search query", "Query must not be empty", span)
+                    .with_help("Provide a non-empty search query string"),
+            ));
         }
 
         // Optional flags
@@ -154,21 +152,18 @@ Examples:
         let guide_ids: Vec<Uuid> = if let Some(vals) = guide_id_values {
             let mut ids = Vec::with_capacity(vals.len());
             for v in vals {
-                let s = v
-                    .coerce_into_string()
-                    .map_err(|_| ShellError::GenericError {
-                        error: "Invalid guide ID".into(),
-                        msg: "Expected a UUID string".into(),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    })?;
-                let id = Uuid::parse_str(&s).map_err(|e| ShellError::GenericError {
-                    error: format!("Invalid UUID: {}", s),
-                    msg: e.to_string(),
-                    span: Some(span),
-                    help: Some("Guide IDs must be valid UUIDs".into()),
-                    inner: vec![],
+                let s = v.coerce_into_string().map_err(|_| {
+                    ShellError::Generic(GenericError::new(
+                        "Invalid guide ID",
+                        "Expected a UUID string",
+                        span,
+                    ))
+                })?;
+                let id = Uuid::parse_str(&s).map_err(|e| {
+                    ShellError::Generic(
+                        GenericError::new(format!("Invalid UUID: {}", s), e.to_string(), span)
+                            .with_help("Guide IDs must be valid UUIDs"),
+                    )
                 })?;
                 ids.push(id);
             }
@@ -236,13 +231,14 @@ Examples:
 
                 Ok(Value::list(records, span).into_pipeline_data())
             }
-            Err(e) => Err(ShellError::GenericError {
-                error: format!("Guide search failed: {}", e),
-                msg: "Search request to conduit failed".into(),
-                span: Some(span),
-                help: Some("Ensure DAPPLE_PROMPT_CONDUIT_URL is set and conduit is running".into()),
-                inner: vec![],
-            }),
+            Err(e) => Err(ShellError::Generic(
+                GenericError::new(
+                    format!("Guide search failed: {}", e),
+                    "Search request to conduit failed",
+                    span,
+                )
+                .with_help("Ensure DAPPLE_PROMPT_CONDUIT_URL is set and conduit is running"),
+            )),
         }
     }
 }

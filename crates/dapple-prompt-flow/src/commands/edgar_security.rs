@@ -14,6 +14,7 @@
 
 use edgarkit::Edgar;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error};
 use crate::edgar_nport::{SecurityId, parse_nport};
@@ -72,14 +73,16 @@ async fn search_nports(edgar: &Edgar, cusip: &str, span: Span) -> Result<Vec<Hit
         .get(&url)
         .await
         .map_err(|e| edgar_error(&format!("search N-PORT filings for {cusip}"), &e, span))?;
-    let json: serde_json::Value =
-        serde_json::from_str(&body).map_err(|e| ShellError::GenericError {
-            error: "Unreadable EDGAR full-text search response".into(),
-            msg: e.to_string(),
-            span: Some(span),
-            help: Some(format!("Source: {EFTS_URL}")),
-            inner: vec![],
-        })?;
+    let json: serde_json::Value = serde_json::from_str(&body).map_err(|e| {
+        ShellError::Generic(
+            GenericError::new(
+                "Unreadable EDGAR full-text search response",
+                e.to_string(),
+                span,
+            )
+            .with_help(format!("Source: {EFTS_URL}")),
+        )
+    })?;
 
     let hits = json
         .get("hits")
@@ -371,13 +374,14 @@ Examples:
         };
 
         if cusips.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No CUSIP to look up".into(),
-                msg: "pass a CUSIP as an argument, or a list on the pipeline".into(),
-                span: Some(span),
-                help: Some("edgar security 25861R303".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "No CUSIP to look up",
+                    "pass a CUSIP as an argument, or a list on the pipeline",
+                    span,
+                )
+                .with_help("edgar security 25861R303"),
+            ));
         }
 
         let edgar = build_client(span)?;

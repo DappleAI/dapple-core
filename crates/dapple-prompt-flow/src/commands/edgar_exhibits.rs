@@ -23,6 +23,7 @@
 
 use edgarkit::{FilingOperations, FilingOptions};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error, resolve_cik};
 use crate::edgar_sections::{html_to_text, strip_ix_header, truncate_chars};
@@ -145,13 +146,11 @@ Examples:
 
         let company: String = call.req(engine_state, stack, 0)?;
         if company.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty company".into(),
-                msg: "Pass a ticker symbol or numeric CIK".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Empty company",
+                "Pass a ticker symbol or numeric CIK",
+                span,
+            )));
         }
 
         let years: usize = call
@@ -199,16 +198,16 @@ Examples:
                         .with_include_amendments(false),
                 ));
                 if filings.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("No {form} filings"),
-                        msg: format!("CIK {cik} has no {form} filings on EDGAR"),
-                        span: Some(span),
-                        help: Some(
-                            "Check the --form spelling against the company's EDGAR filing index."
-                                .into(),
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("No {form} filings"),
+                            format!("CIK {cik} has no {form} filings on EDGAR"),
+                            span,
+                        )
+                        .with_help(
+                            "Check the --form spelling against the company's EDGAR filing index.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
 
                 let mut records: Vec<Value> = Vec::new();

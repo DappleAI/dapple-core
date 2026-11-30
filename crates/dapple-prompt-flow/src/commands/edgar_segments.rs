@@ -11,6 +11,7 @@
 //! `edgar_form345`.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use std::collections::{HashMap, HashSet};
 
 use crate::commands::edgar_common::{build_client, edgar_error, fetch_instance, resolve_cik};
@@ -171,13 +172,11 @@ Examples:
 
         let company: String = call.req(engine_state, stack, 0)?;
         if company.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty company".into(),
-                msg: "Pass a ticker symbol or numeric CIK".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Empty company",
+                "Pass a ticker symbol or numeric CIK",
+                span,
+            )));
         }
 
         let years: i32 = call

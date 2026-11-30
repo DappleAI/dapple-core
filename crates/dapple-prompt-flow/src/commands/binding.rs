@@ -16,6 +16,7 @@
 use crate::commands::dataset::{json_to_nu_value, pool_or_error};
 use dapple_data::query::briefs::{BindingValueRow, select_binding_value_by_id};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -120,26 +121,28 @@ Any binding id works, so a task may also re-read a slot it already holds.
                 let pool = pool_or_error(span).await?;
                 select_binding_value_by_id(pool.as_ref(), binding_id)
                     .await
-                    .map_err(|e| ShellError::GenericError {
-                        error: "Failed to read binding".into(),
-                        msg: e.to_string(),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
+                    .map_err(|e| {
+                        ShellError::Generic(GenericError::new(
+                            "Failed to read binding",
+                            e.to_string(),
+                            span,
+                        ))
                     })
             })
         })?;
 
-        let row = row.ok_or_else(|| ShellError::GenericError {
-            error: "Binding not found".into(),
-            msg: format!("No dispatch_intent_binding with id '{}'", binding_id),
-            span: Some(span),
-            help: Some(
-                "Pass the binding_id from an envelope-delivery slot's handle \
-                 ($in.bindings.<slot>.binding_id)"
-                    .into(),
-            ),
-            inner: vec![],
+        let row = row.ok_or_else(|| {
+            ShellError::Generic(
+                GenericError::new(
+                    "Binding not found",
+                    format!("No dispatch_intent_binding with id '{}'", binding_id),
+                    span,
+                )
+                .with_help(
+                    "Pass the binding_id from an envelope-delivery slot's handle \
+                 ($in.bindings.<slot>.binding_id)",
+                ),
+            )
         })?;
 
         Ok(PipelineData::Value(
@@ -194,25 +197,24 @@ fn resolve_binding_id(
         match input_value {
             Value::String { val, .. } => val,
             _ => {
-                return Err(ShellError::GenericError {
-                    error: "Missing binding ID".into(),
-                    msg: "Provide a binding ID as an argument or via pipeline".into(),
-                    span: Some(span),
-                    help: Some(
-                        "Example: $in.bindings.fn_holdings.binding_id | binding open".into(),
-                    ),
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(
+                    GenericError::new(
+                        "Missing binding ID",
+                        "Provide a binding ID as an argument or via pipeline",
+                        span,
+                    )
+                    .with_help("Example: $in.bindings.fn_holdings.binding_id | binding open"),
+                ));
             }
         }
     };
 
-    id_str.parse().map_err(|_| ShellError::GenericError {
-        error: "Invalid binding ID".into(),
-        msg: format!("'{}' is not a valid UUID", id_str),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    id_str.parse().map_err(|_| {
+        ShellError::Generic(GenericError::new(
+            "Invalid binding ID",
+            format!("'{}' is not a valid UUID", id_str),
+            span,
+        ))
     })
 }
 

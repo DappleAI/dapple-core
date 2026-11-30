@@ -16,6 +16,7 @@
 //! percentage. **Nothing downstream multiplies by 100.**
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{archive_url, build_client, locate_fund_filings};
 use crate::edgar_deadlines::lag_days;
@@ -576,18 +577,18 @@ Examples:
                 let refs =
                     locate_fund_filings(&edgar, &identifier, "N-MFP3", periods, span).await?;
                 if refs.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("No N-MFP3 filings for `{identifier}`"),
-                        msg: "EDGAR returned no N-MFP3 filings for this identifier".into(),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("No N-MFP3 filings for `{identifier}`"),
+                            "EDGAR returned no N-MFP3 filings for this identifier",
+                            span,
+                        )
+                        .with_help(
                             "Pass a money market series id (S000######), or the trust CIK. \
                              `edgar fund <ticker>` resolves either and says whether the fund \
-                             is a money market fund at all."
-                                .into(),
+                             is a money market fund at all.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
 
                 let mut out = Vec::new();
@@ -624,20 +625,20 @@ Examples:
                 // return an empty table, which reads as "this fund files
                 // nothing" rather than "we could not read what it filed".
                 if out.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("Could not read any N-MFP3 filing for `{identifier}`"),
-                        msg: format!(
-                            "{} filing(s) were located and every one failed to fetch or parse",
-                            refs.len()
-                        ),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("Could not read any N-MFP3 filing for `{identifier}`"),
+                            format!(
+                                "{} filing(s) were located and every one failed to fetch or parse",
+                                refs.len()
+                            ),
+                            span,
+                        )
+                        .with_help(
                             "Check DAPPLE_EDGAR_USER_AGENT and retry; EDGAR rate-limits at \
-                             ~10 requests/second."
-                                .into(),
+                             ~10 requests/second.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
                 Ok::<_, ShellError>(out)
             })

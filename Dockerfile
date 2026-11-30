@@ -4,8 +4,8 @@ ARG GPU_TYPE=none
 
 # GPU-specific base images (only need runtime libs, not full dev)
 # All images use glibc 2.39+ to match the builder (Debian Trixie / Ubuntu 24.04)
-FROM rocm/dev-ubuntu-24.04:6.3 AS base-amd
-FROM nvidia/cuda:12.6.0-runtime-ubuntu24.04 AS base-nvidia
+FROM rocm/dev-ubuntu-24.04:7.2 AS base-amd
+FROM nvidia/cuda:13.5.0-runtime-ubuntu24.04 AS base-nvidia
 FROM debian:trixie-slim AS base-none
 FROM debian:trixie-slim AS base-apple
 

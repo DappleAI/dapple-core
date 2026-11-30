@@ -2,6 +2,7 @@
 
 use crate::md;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct MdTable;
@@ -96,19 +97,11 @@ Examples:
             // "the filter left exactly one" case a caller's problem.
             other @ Value::Record { .. } => vec![row_cells(&other, &headers)],
             other => {
-                return Err(ShellError::GenericError {
-                    error: "Invalid table rows".into(),
-                    msg: format!(
+                return Err(ShellError::Generic(GenericError::new("Invalid table rows", format!(
                         "`md table` takes a list of records or a list of lists, got {}",
                         other.get_type()
-                    ),
-                    span: Some(span),
-                    help: Some(
-                        r#"e.g. $rows | md table ["Year" "Filing"] where each row is {Year: …, Filing: …}"#
-                            .into(),
-                    ),
-                    inner: vec![],
-                });
+                    ), span).with_help(r#"e.g. $rows | md table ["Year" "Filing"] where each row is {Year: …, Filing: …}"#
+                            )));
             }
         };
 
