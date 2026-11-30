@@ -328,11 +328,15 @@ fn decompress_and_plan(
             }
         }
 
-        // Collect file contents for hashing (before unpacking moves the entry)
+        // Excluded entries (macOS `._*` / `__MACOSX/`, `.DS_Store`, ...) are
+        // neither hashed nor written to disk, so the parser never sees them.
         let relative_path = path.to_string_lossy().to_string();
-        if entry_type == tar::EntryType::Regular
-            && !dapple_data::hash::is_excluded_path(&relative_path)
-        {
+        if dapple_data::hash::is_excluded_path(&relative_path) {
+            continue;
+        }
+
+        // Collect file contents for hashing (before unpacking moves the entry)
+        if entry_type == tar::EntryType::Regular {
             let mut contents = Vec::new();
             std::io::Read::read_to_end(&mut entry, &mut contents)
                 .map_err(|e| format!("Failed to read entry contents: {}", e))?;
@@ -8047,6 +8051,9 @@ fn collect_dir_files(
                 .map_err(|e| format!("strip_prefix: {}", e))?
                 .to_string_lossy()
                 .into_owned();
+            if dapple_data::hash::is_excluded_path(&rel) {
+                continue;
+            }
             let bytes = std::fs::read(&path).map_err(|e| format!("read {:?}: {}", path, e))?;
             out.insert(rel, bytes);
         }

@@ -26,7 +26,7 @@ pub fn discover_script_files(guide_dir: &Path) -> HashMap<String, String> {
 
     for entry in entries.flatten() {
         let file_path = entry.path();
-        if !file_path.is_file() {
+        if !file_path.is_file() || crate::is_excluded_entry(guide_dir, &file_path) {
             continue;
         }
         let Some(filename) = file_path.file_name().and_then(|n| n.to_str()) else {

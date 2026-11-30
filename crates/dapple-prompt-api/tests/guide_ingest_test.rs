@@ -6,6 +6,12 @@ use consumer::{spawn_app, test_auth_header, test_auth_user_id, test_db_pool};
 /// Create a minimal test tarball in memory with a unique suffix to avoid
 /// unique-constraint collisions across test runs and concurrent tests.
 fn create_minimal_test_tarball(suffix: &str) -> Vec<u8> {
+    create_minimal_test_tarball_with_extras(suffix, &[])
+}
+
+/// [`create_minimal_test_tarball`] with `extras` (path, bytes) entries written
+/// first, the way macOS `tar` writes each AppleDouble `._x` before `x`.
+fn create_minimal_test_tarball_with_extras(suffix: &str, extras: &[(&str, &[u8])]) -> Vec<u8> {
     use flate2::Compression;
     use flate2::write::GzEncoder;
     use tar::Builder;
@@ -13,6 +19,15 @@ fn create_minimal_test_tarball(suffix: &str) -> Vec<u8> {
     let mut tarball = Vec::new();
     let encoder = GzEncoder::new(&mut tarball, Compression::default());
     let mut archive = Builder::new(encoder);
+
+    for (path, bytes) in extras {
+        let mut header = tar::Header::new_gnu();
+        header.set_path(path).unwrap();
+        header.set_size(bytes.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        archive.append(&header, *bytes).unwrap();
+    }
 
     // Add guide.toml
     let guide_toml = format!(
@@ -12615,5 +12630,59 @@ async fn test_deprecated_guide_excluded_from_browse_list() {
         a_after[0].deprecation_level.as_deref(),
         Some("deprecated"),
         "ByIds must project the deprecation level"
+    );
+}
+
+/// Issue #42: a tarball made with macOS `tar` carries AppleDouble `._*` files
+/// (binary, not UTF-8) next to every file, and Finder archives add `__MACOSX/`.
+/// Ingest must ignore them: the POST succeeds (it used to 422 reading
+/// `locales/._en.ftl`), and they don't change the guide content hash, so
+/// re-ingesting the same guide without them is a same-hash refresh.
+#[tokio::test]
+async fn test_guide_ingest_ignores_macos_metadata() {
+    let (base_url, _handle) = spawn_app().await;
+    let suffix = uuid::Uuid::now_v7().to_string();
+
+    // A real AppleDouble header starts 00 05 16 07; 0xff makes it invalid UTF-8.
+    let apple_double: &[u8] = &[0x00, 0x05, 0x16, 0x07, 0xff, 0xfe, 0x00, 0x02];
+    let noisy = create_minimal_test_tarball_with_extras(
+        &suffix,
+        &[
+            ("guide/._guide.toml", apple_double),
+            ("guide/._SUMMARY.md", apple_double),
+            ("guide/locales/._en.ftl", apple_double),
+            ("guide/.DS_Store", apple_double),
+            ("__MACOSX/guide/._ch1.md", apple_double),
+            ("__MACOSX/guide/locales/._en.ftl", apple_double),
+        ],
+    );
+
+    let json = ingest_tarball(&base_url, noisy).await;
+    let path_id = json["guide"]["path_id"]
+        .as_str()
+        .expect("guide.path_id")
+        .to_string();
+
+    // Same guide without the metadata: identical content hash => refresh.
+    let clean = create_minimal_test_tarball(&suffix);
+    let (status, json_clean) = ingest_tarball_patch(&base_url, &path_id, clean, false).await;
+    assert_eq!(
+        status.as_u16(),
+        200,
+        "clean re-ingest should hit the same content hash: {json_clean}"
+    );
+    assert_eq!(json_clean["status"], "refreshed", "{json_clean}");
+
+    // Only one guide version exists for the path.
+    let pool = test_db_pool();
+    let versions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM rev.versioned_objects WHERE path_id = $1::uuid")
+            .bind(&path_id)
+            .fetch_one(pool.get_pool())
+            .await
+            .expect("count guide versions");
+    assert_eq!(
+        versions, 1,
+        "macOS metadata must not mint a new guide version"
     );
 }
