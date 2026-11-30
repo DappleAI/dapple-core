@@ -27,7 +27,7 @@ Before reading any chapter, hold these in your head. The terse versions live in 
 - **Token detection by prefix.** `dpl_` → opaque PAT; `dps_` → service JWT; no prefix → NextAuth web session JWT.
 - **Versioned objects are content-addressable.** When you re-ingest a Guide whose hash matches the latest version, the API returns the existing version — there is no duplicate. Plan your "did anything change?" logic around this.
 - **`query=all` returns 10 by default.** Pass `options={"limit":N}` for more. Prefer `by_slugs` for name lookups.
-- **Embedding generation is async.** `POST /api/guides/ingest` returns before embeddings are written. `GET /api/guide-search` may briefly return zero hits for a brand-new guide while the conduit catches up.
+- **Check `embeddings_generated` after ingest.** `POST /api/guides/ingest` writes embeddings before it responds, so a guide is searchable as soon as the call returns. If embedding failed, the ingest still succeeds (the guide is saved) but the response has `embeddings_generated: false` and an `embeddings_error`, and `GET /api/guide-search` will not find the guide until a re-ingest succeeds.
 
 If any of those bullets surprise you, read `_foundation/glossary.md` and `_foundation/authentication/overview.md` before continuing.
 

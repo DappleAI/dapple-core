@@ -147,7 +147,7 @@ Use dry runs in CI pipelines to catch errors before deployment.
 
 ## Ingest Response
 
-A successful (non-dry-run) ingest returns the created guide and all derived objects. Embedding generation runs asynchronously after the response is sent — the HTTP call does not wait for embeddings to finish writing to `rev.guide_content_embeddings`. If you intend to immediately query `GET /api/guide-search`, expect a brief window where the new guide is not yet searchable. If `DAPPLE_PROMPT_CONDUIT_URL` is unset on the server or the conduit's embedding service is unavailable, ingest still succeeds; only embedding generation is skipped (a warning is logged).
+A successful (non-dry-run) ingest returns the created guide and all derived objects. The call also generates the guide's embeddings before it responds, so the guide is searchable through `GET /api/guide-search` as soon as it returns. For a large guide this can take a minute or more. Embeddings are generated after the guide is committed, so a failure there does not fail the ingest: the response carries `embeddings_generated: false` and an `embeddings_error` saying why (for example `conduit is not configured` when `DAPPLE_PROMPT_CONDUIT_URL` is unset on the server). Re-ingest the guide to retry.
 
 Re-ingesting a guide whose canonical content hash matches the latest version short-circuits and returns the existing version — no duplicate is created.
 

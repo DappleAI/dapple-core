@@ -353,22 +353,22 @@ The `rev.versioned_objects` table includes a `content_hash` column (text, 40-cha
 
 ## Embedding Lifecycle
 
-Embeddings are generated **asynchronously** after successful guide ingest via `tokio::spawn`. Failure is logged as a warning and never propagates to the ingest response.
+Embeddings are generated **synchronously** inside the ingest request, after the ingest transaction commits. Because the guide is already committed, a failure does not fail the ingest: it is logged and reported in the response as `embeddings_generated: false` (with an `embeddings_error` on create and new-version ingests).
 
 ### Pipeline
 
 1. Load guide with full chapter/block hierarchy
 2. Resolve Fluent message bodies (prefer `"en"` locale)
 3. Filter blocks by embeddable directive types: `prose`, `stage`, `step`, `block`, `ref`
-4. Call Conduit `POST /embed` to generate 768-dim vectors
-5. Delete existing embeddings for the guide (cascades to junction tables)
-6. Insert new embeddings with metadata (guide slug, chapter title, block name, etc.)
+4. Call Conduit `POST /embed` to generate 768-dim vectors, in batches of 8
+5. Create a new embedding generation row for the guide
+6. Insert the new embeddings into that generation, with metadata (guide slug, chapter title, block name, etc.)
 7. Insert tag associations (untagged blocks receive the `"universal"` tag)
 8. Insert locale associations
 
 ### Regeneration
 
-Embeddings follow the **delete-then-reinsert** pattern — not UPDATE. Each ingest version replaces all embeddings for that guide atomically.
+Embeddings are **append-only**: each run adds a new generation in `rev.guide_embedding_generations` and never deletes or updates earlier ones. Search reads only each guide's latest generation, so a failed run leaves the previous complete generation in use.
 
 ## Search & RAG
 
