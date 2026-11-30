@@ -23,7 +23,8 @@ pub const EXPECTED_TOKEN_LEN: usize = 129;
 /// Signature length in bytes (r: 32, s: 32, v: 1)
 const SIGNATURE_LEN: usize = 65;
 
-/// Message length in bytes
+/// Message length in bytes (only the test-helpers signer pads to it)
+#[cfg(feature = "test-helpers")]
 const MESSAGE_LEN: usize = 64;
 
 /// Errors that can occur during auth token verification
