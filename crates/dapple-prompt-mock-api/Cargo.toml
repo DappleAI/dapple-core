@@ -20,7 +20,7 @@ schemars = { version = "0.9.0", features = ["uuid1"] }
 # Auth token verification and JWT
 alloy-primitives = "0.8"
 k256 = { version = "0.13", features = ["ecdsa", "ecdsa-core"] }
-sha3 = "0.10"
+sha3 = "0.12"
 base64 = "0.22.1"
 rand = "0.8.5"
 jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
