@@ -26,7 +26,7 @@ uuid = { version = "1.18", features = ["v4", "v7", "serde"] }
 thiserror = "2.0"
 log = "0.4"
 env_logger = "0.11"
-tower-http = { version = "0.6", features = ["cors"] }
+tower-http = { version = "0.7", features = ["cors"] }
 
 # WAV decode for audio-analysis input. Optional — only under `oximedia`.
 hound = { version = "3.5", optional = true }

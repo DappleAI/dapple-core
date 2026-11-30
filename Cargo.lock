@@ -1911,7 +1911,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
 ]
 
 [[package]]
@@ -1930,7 +1930,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.7.1",
  "twitch_api",
  "uuid 1.29.3",
  "whisper-rs",
@@ -1953,7 +1953,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokenizers",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
 ]
 
 [[package]]
@@ -1975,7 +1975,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.7.1",
  "uuid 1.29.3",
 ]
 
@@ -2514,7 +2514,7 @@ dependencies = [
  "thiserror 2.0.18",
  "time",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
  "url",
  "uuid 1.29.3",
 ]
@@ -2557,7 +2557,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.7.1",
  "uuid 1.29.3",
  "zune-core 0.5.1",
  "zune-image",
@@ -2593,7 +2593,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
  "uuid 1.29.3",
 ]
 
@@ -2659,7 +2659,7 @@ dependencies = [
  "sha3 0.12.0",
  "thiserror 2.0.18",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
  "uuid 1.29.3",
@@ -10509,7 +10509,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.6.11",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -10555,7 +10555,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.6.11",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -13356,8 +13356,24 @@ dependencies = [
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
- "tracing",
  "url",
+]
+
+[[package]]
+name = "tower-http"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c"
+dependencies = [
+ "bitflags 2.13.0",
+ "bytes",
+ "http",
+ "http-body",
+ "percent-encoding",
+ "pin-project-lite",
+ "tower-layer",
+ "tower-service",
+ "tracing",
 ]
 
 [[package]]
