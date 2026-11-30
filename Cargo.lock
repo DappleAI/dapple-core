@@ -1967,7 +1967,7 @@ dependencies = [
  "http-body-util",
  "log",
  "oximedia-analysis",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-mir",
  "oximedia-timeline",
  "serde",
@@ -8663,9 +8663,26 @@ dependencies = [
  "libm",
  "num-complex",
  "num-traits",
- "oxifft-codegen",
+ "oxifft-codegen 0.3.2",
  "rayon",
  "seahash",
+ "serde",
+ "serde_json",
+ "spin 0.12.1",
+]
+
+[[package]]
+name = "oxifft"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d47858f0ced62828f8e665439079356e975cc0cc40c41d2202aeebd05a4b915"
+dependencies = [
+ "hashbrown 0.17.1",
+ "libm",
+ "num-complex",
+ "num-traits",
+ "oxifft-codegen 0.4.2",
+ "rayon",
  "serde",
  "serde_json",
  "spin 0.12.1",
@@ -8677,7 +8694,19 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b6627e29854ccb428fbf56e95c1970882096a53dae8954759ab09eb5d62f8d5"
 dependencies = [
- "oxifft-codegen-impl",
+ "oxifft-codegen-impl 0.3.2",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "oxifft-codegen"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3737a4347877da5f55154b93e892f924f90f0779b202453006e383ab444af7be"
+dependencies = [
+ "oxifft-codegen-impl 0.4.2",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -8695,6 +8724,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxifft-codegen-impl"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ffadf182af87eba316b6761993d74072a6e54ff86efa9611fb0712ea619045cb"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "oximedia-aaf"
 version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8704,7 +8744,7 @@ dependencies = [
  "byteorder",
  "bytes",
  "chrono",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-timecode",
  "serde",
  "thiserror 2.0.18",
@@ -8717,9 +8757,9 @@ version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6763bc1263ab7bdcab50cf0bb9ab72887c5013ad94d080203ce43397c18f7f2c"
 dependencies = [
- "oxifft",
- "oximedia-audio",
- "oximedia-core",
+ "oxifft 0.3.2",
+ "oximedia-audio 0.1.8",
+ "oximedia-core 0.1.8",
  "oximedia-graph",
  "oximedia-metering",
  "rayon",
@@ -8737,9 +8777,21 @@ dependencies = [
  "audioadapter",
  "audioadapter-buffers",
  "bytes",
- "oxifft",
- "oximedia-core",
+ "oxifft 0.3.2",
+ "oximedia-core 0.1.8",
  "rubato 2.0.0",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "oximedia-audio"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "840c0117bc15e9ffab8baed84bd82b5328528ff7ea517ea110fe71927dbeb533"
+dependencies = [
+ "bytes",
+ "oxifft 0.4.2",
+ "oximedia-core 0.2.1",
  "thiserror 2.0.18",
 ]
 
@@ -8752,7 +8804,7 @@ dependencies = [
  "bytes",
  "jpeg-decoder",
  "oxiarc-deflate",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-io",
  "png 0.18.1",
  "rayon",
@@ -8771,7 +8823,7 @@ dependencies = [
  "bytes",
  "md-5 0.11.0",
  "nom 8.0.0",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-io",
  "thiserror 2.0.18",
  "tokio",
@@ -8790,6 +8842,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oximedia-core"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f2d8bde14f183cb87532586e5302646c0ba4ae9e6cb5cc49cb48a565d18f832"
+dependencies = [
+ "bitflags 2.13.0",
+ "crossbeam-deque",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "oximedia-edl"
 version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8797,7 +8861,7 @@ checksum = "afd5b58c8e5129001cf5039247086318899e95f6e9fa502c5485697e6b9a7914"
 dependencies = [
  "bitflags 2.13.0",
  "nom 8.0.0",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-timecode",
  "rayon",
  "serde",
@@ -8813,9 +8877,9 @@ checksum = "59dbc8e296eebba6a6963e56be7691add23a94fd3c24eecb4e8180956b7e0d31"
 dependencies = [
  "bytes",
  "fontdue",
- "oximedia-audio",
+ "oximedia-audio 0.1.8",
  "oximedia-codec",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "thiserror 2.0.18",
  "tokio",
 ]
@@ -8828,7 +8892,7 @@ checksum = "1a1082ae39aec72edfc49cca943b9378ea96250846af3f74251dcecd4187d6f2"
 dependencies = [
  "async-trait",
  "bytes",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "tokio",
 ]
 
@@ -8838,23 +8902,23 @@ version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27e17b4a5c764597411382e5a2dc9784d74e1da0aebaa1d7dc09d602b66c7b3b"
 dependencies = [
- "oxifft",
- "oximedia-audio",
- "oximedia-core",
+ "oxifft 0.3.2",
+ "oximedia-audio 0.1.8",
+ "oximedia-core 0.1.8",
  "rayon",
  "thiserror 2.0.18",
 ]
 
 [[package]]
 name = "oximedia-mir"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b5a2118d87020bde4504836e42f9dbd8d16b88176934989a650a51522769c99"
+checksum = "30730f01388870c7694b578273396f1c4ec4a331245eabe4ca1ea4d40bf4888e"
 dependencies = [
  "bitflags 2.13.0",
- "oxifft",
- "oximedia-audio",
- "oximedia-core",
+ "oxifft 0.4.2",
+ "oximedia-audio 0.2.1",
+ "oximedia-core 0.2.1",
  "rayon",
  "serde",
  "thiserror 2.0.18",
@@ -8866,8 +8930,8 @@ version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "884ca7419528798241c7b2c09264c70092ddda94bbbf984e7b2d6be5e6bc15d9"
 dependencies = [
- "oximedia-audio",
- "oximedia-core",
+ "oximedia-audio 0.1.8",
+ "oximedia-core 0.1.8",
  "serde",
 ]
 
@@ -8881,9 +8945,9 @@ dependencies = [
  "chrono",
  "dashmap",
  "oximedia-aaf",
- "oximedia-audio",
+ "oximedia-audio 0.1.8",
  "oximedia-container",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-edl",
  "oximedia-graph",
  "parking_lot",
