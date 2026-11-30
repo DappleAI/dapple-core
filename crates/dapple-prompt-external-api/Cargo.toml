@@ -28,6 +28,7 @@ aide = { version = "0.15.1", features = ["axum", "axum-json", "axum-query", "axu
 schemars = { version = "0.9.0", features = ["uuid1"] }
 jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
 indexmap = { version = "2", features = ["serde"] }
+tower-http = { version = "0.6.6", features = ["normalize-path"] }
 
 # Workspace deps
 dapple-data = { path = "../dapple-data" }

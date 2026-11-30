@@ -109,7 +109,7 @@ pub fn briefs_router() -> ApiRouter<Arc<AppState>> {
             }),
         )
         // Nested router for brief units
-        .nest("/{id}/units/", brief_units::router())
+        .nest("/{id}/units", brief_units::router())
 }
 
 fn briefs_index_docs(op: TransformOperation) -> TransformOperation {

@@ -46,7 +46,7 @@ pub use service::service_token::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
-use tower_http::normalize_path::NormalizePathLayer;
+use tower_http::normalize_path::NormalizePath;
 use uuid::Uuid;
 
 pub struct AppState {
@@ -420,7 +420,7 @@ pub async fn build_app(_listener: &TcpListener, pool: DbPool) -> Router {
     // Post-process: inject OpenAPI discriminator for tagged union schemas
     openapi_fixups::add_discriminators(&mut api);
 
-    router
+    let router = router
         // Expose the documentation to the handlers. Wrap in Arc so the
         // Extension layer's per-request clone is a refcount bump rather than
         // a deep copy of the entire schema graph — the latter was adding
@@ -428,8 +428,26 @@ pub async fn build_app(_listener: &TcpListener, pool: DbPool) -> Router {
         // on localhost), and the per-request allocation churn was the main
         // contributor to the runaway memory growth under bursty BFF traffic.
         .layer(Extension(Arc::new(api)))
-        .layer(cors)
-        .layer(NormalizePathLayer::append_trailing_slash())
+        .layer(cors);
+
+    trim_trailing_slash(router)
+}
+
+/// Make `/api/journeys` and `/api/journeys/` (and every other route) reach
+/// the same handler by trimming a trailing slash BEFORE routing.
+///
+/// Routes are declared without a trailing slash (`.nest("/api/journeys", ..)`
+/// with an inner `"/"` route resolves to `/api/journeys`), so the trimmed
+/// path is the canonical one.
+///
+/// The normalization must wrap the whole router: a `NormalizePathLayer` added
+/// with `Router::layer` only runs after a route has already matched, so it
+/// never changes which route is picked (see the axum `Router::layer` docs).
+/// Hosting the wrapped router as the fallback of an empty outer `Router`
+/// keeps the `Router` return type, so callers can keep handing it straight
+/// to `axum::serve`.
+pub fn trim_trailing_slash(router: Router) -> Router {
+    Router::new().fallback_service(NormalizePath::trim_trailing_slash(router))
 }
 
 /// Generate the OpenAPI specification without requiring runtime state.

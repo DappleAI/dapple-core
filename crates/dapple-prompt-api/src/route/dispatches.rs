@@ -78,7 +78,7 @@ pub fn router() -> ApiRouter<Arc<AppState>> {
                 .response::<500, Json<IndexErrorResponse>>()
             }),
         )
-        .nest("/{id}/task_attempt/", dispatch_task_attempts::router())
+        .nest("/{id}/task_attempt", dispatch_task_attempts::router())
 }
 
 fn index_docs(op: TransformOperation) -> TransformOperation {
