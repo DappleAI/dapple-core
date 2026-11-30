@@ -372,7 +372,7 @@ Embeddings follow the **delete-then-reinsert** pattern — not UPDATE. Each inge
 
 ## Search & RAG
 
-### Guide Search (`GET /api/guides/search`)
+### Guide Search (`GET /api/guide-search`)
 
 Natural language search over guide content. The API embeds the query text via Conduit, then queries pgvector for cosine similarity matches filtered by audience tags and locale.
 
