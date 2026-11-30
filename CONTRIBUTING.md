@@ -68,7 +68,7 @@ The maintainers run every service in a local microk8s cluster driven by Nushell.
 
 ### Before you open a pull request
 
-These are the checks CI runs, and none of them needs the database:
+CI runs these, none of which needs a database:
 
 ```bash
 cargo fmt --all
@@ -77,11 +77,19 @@ cargo test -p dapple-data --locked
 cargo test -p dapple-render --locked
 ```
 
-Integration tests for the API crates need the Postgres from the quick start (`DATABASE_URL`). Each `#[sqlx::test]` creates its own throwaway database, so they won't touch your data. Run the ones covering the code you changed, for example:
+CI also runs the `dapple-prompt-api` tests against a fresh Postgres. They need the project's database image (it adds pgvector and PostGIS), with the migrations applied. Some tests create their own throwaway database, but others write to the one you point them at, so use a scratch database, not one holding data you care about. To run them the way CI does:
 
 ```bash
-cargo test -p dapple-prompt-api --test guide_ingest_test
+docker build -t dapple-test-db assets/docker/prompt-db
+docker run -d --rm --name dapple-test-db -p 127.0.0.1:55432:5432 -e POSTGRES_USER=dapple -e POSTGRES_PASSWORD=dapple -e POSTGRES_DB=dapple dapple-test-db
+export DATABASE_URL=postgres://dapple:dapple@127.0.0.1:55432/dapple
+export DAPPLE_PROMPT_DATABASE_URL=$DATABASE_URL SQLX_OFFLINE=true DAPPLE_PROMPT_API_SIGNING_KEY=local-test-key DAPPLE_REDIS_HOST=redis://127.0.0.1:1
+cargo run -p dapple-prompt-api --bin dapple-admin -- migrate
+cargo test -p dapple-prompt-api
+docker stop dapple-test-db
 ```
+
+While you work, run just the test file covering your change, for example `cargo test -p dapple-prompt-api --test guide_ingest_test`.
 
 If you have [Nushell](https://www.nushell.sh) installed, the repo's pre-commit hook runs the format, SQL-drift and clippy checks before each commit:
 
