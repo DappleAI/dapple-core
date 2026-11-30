@@ -732,7 +732,7 @@ Guide content embeddings use the `pgvector` extension for vector similarity sear
 
 1. **`pgvector` crate required** -- Add `pgvector = { version = "0.4", features = ["sqlx"] }` to Cargo.toml. Use `pgvector::Vector` for binding vector parameters.
 2. **`sqlx::query_as()` may be needed** -- `query_file_as!` may not handle `vector(768)` parameters at compile time. Using runtime `sqlx::query_as()` is the accepted exception for vector operations.
-3. **Delete-then-reinsert pattern** -- Embeddings are regenerated atomically: `DELETE WHERE guide_id = $1` (cascades to junction tables), then batch `INSERT`. This is NOT an UPDATE -- it is a delete + append.
+3. **Append-only generations** -- Each regeneration inserts a new `rev.guide_embedding_generations` row and batch-`INSERT`s its embeddings; nothing is deleted or updated. Search queries read only each guide's latest generation, so a failed run leaves the previous complete generation in use.
 4. **Junction tables for tags and locales** -- Mirror the `rev.guide_block_tags` pattern. Tags are copied from the source block. Locales are derived from the guide's `authoring_locale` in `rev.guide_path_details`.
 5. **Locale references** -- Use the existing `rev.fluent_message_locales` table (not a new `rev.locales` table). Locale tags are auto-populated by Fluent message ingestion.
 
@@ -746,4 +746,4 @@ The default embedding dimension is **768** (ModernBERT with Matryoshka truncatio
 
 See `docs/plans/pg-vector-phase2-implementation.md` for the full implementation specification.
 
-**SQL sources:** `assets/sqlc/guide_content_embeddings/` (7 `.sqlc` files: insert, delete, 3 search variants, 2 junction inserts) → generated to `assets/.sql/guide_content_embeddings/`
+**SQL sources:** `assets/sqlc/guide_content_embeddings/` (8 `.sqlc` files: 2 inserts (generation, embeddings), 2 junction inserts, a count, 3 search variants) → generated to `assets/.sql/guide_content_embeddings/`

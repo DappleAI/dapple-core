@@ -282,6 +282,7 @@ order. All rendered messages (frames included) persist to
 | `EMBEDDING_MODEL_ID` | `lightonai/modernbert-embed-large` | HuggingFace model ID |
 | `EMBEDDING_DIMENSION` | `768` | Vector dimension (Matryoshka truncation) |
 | `EMBEDDING_REQUIRED` | `false` | Panic on init failure |
+| `EMBEDDING_BACKEND` | — | `stub` serves deterministic hash-based vectors with no model files (Docker quick start); overrides the settings above |
 | `HF_TOKEN` | — | HuggingFace token for gated models |
 | `CONDUIT_HOST` | `0.0.0.0` | Server bind host |
 | `CONDUIT_PORT` | `8081` | Server bind port |

@@ -40,3 +40,8 @@
 
 # SQLx offline cache is needed (the Dockerfile sets SQLX_OFFLINE=true) so
 # we DO ship .sqlx/ — do not exclude it.
+
+# Local secrets (e.g. the quick start's .env with ANTHROPIC_API_KEY) must not
+# reach the build context, where they would sit in the builder's layers.
+.env
+.env.*

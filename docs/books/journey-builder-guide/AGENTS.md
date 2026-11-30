@@ -36,7 +36,7 @@ The terse versions live in `docs/books/README.md` ("Start here, agent"); the can
 - **Journey-centric vocabulary.** Internal types are still named `Brief`/`BriefPack`/`BriefGroup`; user-facing surfaces and most prose say *Debrief*. Don't fix this in code as a side-effect.
 - **Default deploy mode is hostPath, not Docker.** `nu assets/nu/k8s/deploy_dapple_core.nu --svc api` mounts your local `target/debug/` binary into the pod. `--docker dev` is opt-in and refuses to run on a dirty git tree.
 - **`assets/.sqlx/` is the offline metadata cache.** Set `SQLX_OFFLINE=true` for CI. Run `dapple sqlx prepare` (raw: `cargo sqlx prepare --workspace -- --all-targets`) after editing `.sqlc` and re-running `cargo sqlc compose` — `--all-targets` keeps the cache covering test-target inline queries, which CI's offline build needs.
-- **Embedding generation is async.** The API ingest handler spawns a background task to call the conduit's `POST /embed` and write `rev.guide_content_embeddings`. Failures log a warning and never fail the ingest.
+- **Embedding generation is synchronous but cannot fail the ingest.** After the ingest transaction commits, the handler calls the conduit's `POST /embed` and writes `rev.guide_content_embeddings` before responding. The guide is already committed by then, so a failure is reported in the response (`embeddings_generated: false`, plus `embeddings_error` on create and new-version ingests) and logged; re-ingesting retries.
 
 ## Quick navigation
 
@@ -56,7 +56,7 @@ The terse versions live in `docs/books/README.md` ("Start here, agent"); the can
 ## Recently added or shifted (read here before assuming chapters are current)
 
 - **`conduit-llm` and `conduit-onnx` are separate binary crates** under `crates/`, decomposed out of the monolithic conduit so model inference runs in dedicated services. The main `dapple-prompt-conduit` still hosts the public `/prompt`, `/embed`, `/summarize`, `/synthesize` endpoints; specialized inference (mistral.rs GGUF, ONNX) is delegated to those sub-services. If a conduit chapter still talks as if everything runs in one process, treat it as describing the routing layer, not the deployment topology.
-- **pgvector RAG pipeline.** `rev.guide_content_embeddings` (768-dim ModernBERT vectors) plus tag/locale junctions. `GET /api/guides/search` runs through `EmbeddingService` (in the conduit) → pgvector cosine distance. Optional `RagService` injects retrieved chunks into prompts as a system message. Chapters: `conduit/embedding-backends.md`, `guide-system/data-model.md` (search section). Embedding generation on ingest is fire-and-forget.
+- **pgvector RAG pipeline.** `rev.guide_content_embeddings` (768-dim ModernBERT vectors) plus tag/locale junctions. `GET /api/guide-search` runs through `EmbeddingService` (in the conduit) → pgvector cosine distance. Optional `RagService` injects retrieved chunks into prompts as a system message. Chapters: `conduit/embedding-backends.md`, `guide-system/data-model.md` (search section). Ingest generates embeddings before it responds.
 - **Render profiles.** Tag-based filtering is now first-class: `rev.render_profiles` rows define `tag_filter` + `style_config`. Tags include `agent`, `product`, `coder`, `auditor`, `planner`. Untagged blocks always pass through. See `guide-system/render-pipeline.md`.
 - **Content-addressable hashing.** `dapple-hash` crate is now the home of `ContentHash` and per-entity hash functions. The Merkle pattern propagates child hash changes upward.
 

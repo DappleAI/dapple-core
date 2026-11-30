@@ -42,9 +42,15 @@ updates:
     directories:
       - /
       - /assets/docker/prompt-db
+      - /assets/docker/quickstart
       - /docs/service
     schedule:
       interval: weekly
     groups:
       docker:
         patterns: ["*"]
+    ignore:
+      # A new Postgres major can't open an existing data directory without
+      # pg_upgrade, so major upgrades are done by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

@@ -4,8 +4,12 @@
 #
 #   examples/run-hello-dapple.sh [NAME]
 #
-# Needs: curl, jq, tar, and cargo (to run the dapple-admin CLI, which reads
-# DAPPLE_PROMPT_DATABASE_URL or DATABASE_URL).
+# Needs: curl, jq, tar, and the dapple-admin CLI (which reads
+# DAPPLE_PROMPT_DATABASE_URL or DATABASE_URL): either on PATH, as in the Docker
+# quick start image, or run through cargo from this checkout.
+#
+# With the Docker quick start, run it inside the stack instead:
+#   docker compose run --rm example [NAME]
 # Optional env: API (default http://localhost:8001), GUIDE_DIR (default
 # guides/hello-dapple next to this script), DAPPLE_TOKEN (skip token creation
 # and use this dpl_ token).
@@ -33,10 +37,14 @@ curl -sf "$API/api/health_check" >/dev/null || die "API not reachable at $API"
 
 # ---------------------------------------------------------------- 1. auth
 if [[ -z ${DAPPLE_TOKEN:-} ]]; then
-  command -v cargo >/dev/null || die "cargo not found (or set DAPPLE_TOKEN)"
   # dapple-admin creates the user (or reuses it) and prints only the token.
-  DAPPLE_TOKEN=$(cd "$REPO" && SQLX_OFFLINE=true cargo run -q -p dapple-prompt-api --bin dapple-admin -- \
-    create-token --email me@example.com --token-name hello-dapple)
+  ADMIN_ARGS=(create-token --email me@example.com --token-name hello-dapple)
+  if command -v dapple-admin >/dev/null; then
+    DAPPLE_TOKEN=$(dapple-admin "${ADMIN_ARGS[@]}")
+  else
+    command -v cargo >/dev/null || die "neither dapple-admin nor cargo found (or set DAPPLE_TOKEN)"
+    DAPPLE_TOKEN=$(cd "$REPO" && SQLX_OFFLINE=true cargo run -q -p dapple-prompt-api --bin dapple-admin -- "${ADMIN_ARGS[@]}")
+  fi
   [[ $DAPPLE_TOKEN == dpl_* ]] || die "dapple-admin did not print a token"
   echo "== created API token ${DAPPLE_TOKEN:0:8}..."
 fi

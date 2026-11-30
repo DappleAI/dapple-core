@@ -245,7 +245,7 @@ See `crates/dapple-data/AGENTS.md` (Multi-Tenancy Primitives) for the V1 schema 
 
 Natural language search over guide content using pgvector similarity.
 
-**Endpoint:** `GET /api/guides/search`
+**Endpoint:** `GET /api/guide-search`
 
 ### Query Parameters (`GuideSearchParams`)
 
@@ -283,28 +283,27 @@ Natural language search over guide content using pgvector similarity.
 |------|---------|
 | `src/schema/guide_search.rs` | `GuideSearchParams`, `ResolvedSearchParams` |
 | `src/handler/guide_search.rs` | Search handler |
-| `src/route/guide_search.rs` | Route registration at `/api/guides/search` |
+| `src/route/guide_search.rs` | Route registration at `/api/guide-search` |
 
 ## Embedding Generation Pipeline
 
-Embeddings are generated **synchronously, inside the ingest request**, and a
-failure **fails the ingest**. This is deliberate: a guide whose blocks aren't
-embedded has no RAG index, so it does not run properly. Returning a green
-ingest for a guide that can't work is the worse outcome — better a loud failure
-the author retries.
+Embeddings are generated **synchronously, inside the ingest request**, after
+the ingest transaction commits. There is no `tokio::spawn` in
+`guide_ingest.rs`.
 
-> **This section previously documented the opposite** (`tokio::spawn`,
-> "non-blocking", "never fail the ingest"). That was wrong, and it was wrong in
-> the exact place someone debugging a hung ingest would look. There is no
-> `tokio::spawn` in `guide_ingest.rs`.
+A failure **does not fail the ingest**, because the guide is already committed
+by then and an error response would misreport what happened. It is **reported**
+instead: the response carries `embeddings_generated: false`, and the create
+and new-version arms add `embeddings_error` with the reason (`conduit is not
+configured` when `DAPPLE_PROMPT_CONDUIT_URL` is unset). A guide without
+embeddings has no RAG index, so callers should check the flag and re-ingest.
 
 ### Trigger
 
 `generate_embeddings_for_guide_sync()` is awaited at three call sites in
 `handler/guide_ingest.rs` — the POST-ingest, new-version, and refresh arms.
-The fire-and-forget `generate_embeddings_for_guide()` wrapper is
-`#[allow(dead_code)]` and has no live caller; don't "restore" it to one of
-these call sites without reading the blocking rationale above.
+Don't move it to a background task: callers rely on a guide being searchable
+when the ingest call returns, and on the response reporting whether it is.
 
 On the refresh arm, `needs_embeddings` is effectively always true:
 `derived_objects_repaired` is set whenever the materializers run, and a guide
@@ -374,7 +373,7 @@ windows (12,000 chars, 1,500 overlap), and `extract_embeddable_blocks` emits one
   the embedding row `id` and expose only `block_id`, but pass `metadata`
   through — so this is what lets a client tell two windows of one block apart.
 
-### Truncation is a HARD ingest failure (`truncated_count`)
+### Truncation is a HARD embedding failure (`truncated_count`)
 
 Windows are sized in **chars** against a **token** cap via an estimate
 (~4 chars/token; measured 4.86 on English guide prose), so pathological content

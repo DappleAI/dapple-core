@@ -1,5 +1,7 @@
 # Dapple Prompt
 
+[![Docker quick start](https://github.com/DappleAI/dapple-core/actions/workflows/quickstart.yml/badge.svg?branch=main)](https://github.com/DappleAI/dapple-core/actions/workflows/quickstart.yml)
+
 A Rust-based monorepo for building workflow-driven prompt engineering systems with PostgreSQL persistence and Nushell-based task execution.
 
 ## Overview
@@ -33,9 +35,49 @@ This is a Cargo workspace containing the following crates:
 
 ## Quick Start
 
-This gets the API server running against a local database and answering a request. No Kubernetes or Nushell is needed.
+There are two ways to run Dapple Core locally. Neither needs Kubernetes or Nushell.
 
-### Requirements
+- **With Docker:** one command builds and starts everything. You only need Docker.
+- **From source:** build and run the API with cargo, which is the setup for working on the code.
+
+### With Docker
+
+You need [Docker](https://docs.docker.com/get-docker/) with Compose v2 (Docker Desktop includes it). From the repository root:
+
+```bash
+docker compose up -d --wait --build
+```
+
+This builds one image with every service, starts PostgreSQL with pgvector, applies the migrations, and starts the `conduit`, `flow` and `api` services. The first build compiles the whole workspace, which took about 8 minutes on a 12-core laptop and takes longer on smaller machines. Later starts take seconds. It's done when the command returns with every service `Healthy`. The API then listens on `http://localhost:8001`:
+
+```bash
+curl http://localhost:8001/api/health_check
+```
+
+Now run the [worked example](#worked-example) inside the stack. It creates an API token, ingests a guide, runs a journey and prints the result:
+
+```bash
+docker compose run --rm example Ada
+```
+
+It ends with `== greeting: Hello, Ada! Welcome to Dapple.`
+
+No API key is needed. Without one, conduit answers prompts from a stub model and serves stub embeddings, so guide ingest and search work offline, but search results aren't meaningful. To use Claude, put your key in a `.env` file next to `compose.yaml` and restart:
+
+```bash
+echo "ANTHROPIC_API_KEY=sk-ant-..." > .env
+docker compose up -d --wait --build
+```
+
+To create a token for your own requests, run `docker compose exec api dapple-admin create-token --email me@example.com`. To see what a service is doing, run `docker compose logs -f api` (or `flow`, `conduit`, `db`). To stop everything, run `docker compose down`. Add `-v` to also delete the database.
+
+The stack's database password and signing key are fixed, public values, and the API only listens on `127.0.0.1`. It's for trying Dapple Core on your own machine, not for deployment.
+
+### From source
+
+This gets the API server running against a local database and answering a request.
+
+#### Requirements
 
 - **Rust** via [rustup](https://rustup.rs). The repo pins Rust 1.98 in `rust-toolchain.toml`, and rustup installs it on the first `cargo` command.
 - **PostgreSQL 18 with the pgvector and PostGIS extensions.** The easiest way to get this is Docker, using the image defined in `assets/docker/prompt-db/Dockerfile` (step 1). To use your own server instead, install both extensions and skip to step 2.
@@ -45,7 +87,7 @@ This gets the API server running against a local database and answering a reques
   cargo install sqlx-cli --version 0.9.0 --no-default-features --features rustls,postgres
   ```
 
-### 1. Start Postgres
+#### 1. Start Postgres
 
 ```bash
 docker build -t dapple-db assets/docker/prompt-db
@@ -54,7 +96,7 @@ docker run -d --name dapple-db \
   -p 5432:5432 dapple-db
 ```
 
-### 2. Run the migrations
+#### 2. Run the migrations
 
 `sqlx` reads `DATABASE_URL`. The services read `DAPPLE_PROMPT_DATABASE_URL`. Set both to the same database:
 
@@ -65,7 +107,7 @@ export DAPPLE_PROMPT_DATABASE_URL=$DATABASE_URL
 sqlx migrate run --source crates/dapple-data/migrations
 ```
 
-### 3. Start the API server
+#### 3. Start the API server
 
 `SQLX_OFFLINE=true` compiles against the query metadata committed in `.sqlx/`, so the build doesn't need to reach the database.
 
@@ -75,7 +117,7 @@ SQLX_OFFLINE=true cargo run -p dapple-prompt-api --bin dapple-prompt-api
 
 The first build takes a few minutes. The server is up when it prints `Server started successfully`. It listens on port 8001.
 
-### 4. Check that it responds
+#### 4. Check that it responds
 
 In another terminal:
 
@@ -102,6 +144,8 @@ To run it all in one go, with the Quick Start API still running:
 ```bash
 examples/run-hello-dapple.sh Ada
 ```
+
+With the Docker quick start, run `docker compose run --rm example Ada` instead.
 
 It ends with `== greeting: Hello, Ada! Welcome to Dapple.` The steps below do the same thing by hand. They need `curl` and `jq`.
 

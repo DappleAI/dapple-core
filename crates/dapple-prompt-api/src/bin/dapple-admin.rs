@@ -1,9 +1,16 @@
 //! Operator commands that run against the database directly, not over HTTP.
 //!
 //! ```text
+//! dapple-admin migrate
 //! dapple-admin create-token --email <EMAIL> [--user-name <NAME>]
 //!                           [--token-name <NAME>] [--expires-in-secs <N>]
 //! ```
+//!
+//! `migrate` applies any pending migrations from `crates/dapple-data/migrations`,
+//! which are compiled into the binary. It records them in the same
+//! `_sqlx_migrations` table that `sqlx migrate run` uses, so the two are
+//! interchangeable on one database. The Docker quick start uses it so that the
+//! stack needs no `sqlx-cli`.
 //!
 //! `create-token` finds the user with that email (creating it on a fresh
 //! database), mints a `dpl_` API token for them, and prints ONLY the token on
@@ -26,12 +33,15 @@ use dapple_prompt_api::bootstrap::{
 use sqlx::postgres::PgPoolOptions;
 
 const USAGE: &str = "\
-usage: dapple-admin create-token --email <EMAIL> [options]
+usage: dapple-admin migrate
+       dapple-admin create-token --email <EMAIL> [options]
 
-Create (or reuse) the user with EMAIL and print a new dpl_ API token for them.
+migrate: apply any pending database migrations.
+
+create-token: create (or reuse) the user with EMAIL and print a new dpl_ API token for them.
 Only the token is printed on stdout.
 
-options:
+create-token options:
   --email <EMAIL>          user to create or reuse (required)
   --user-name <NAME>       display name, used only when the user is created
   --token-name <NAME>      label for the token (default: bootstrap)
@@ -87,13 +97,27 @@ fn parse_create_token(args: &[String]) -> Result<BootstrapTokenRequest, String> 
     })
 }
 
+/// The migrations in `crates/dapple-data/migrations`, embedded at compile time.
+static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../dapple-data/migrations");
+
+enum Command {
+    Migrate,
+    CreateToken(BootstrapTokenRequest),
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let req = match args.split_first() {
+    let command = match args.split_first() {
         Some((cmd, rest)) if cmd == "create-token" => match parse_create_token(rest) {
-            Ok(req) => req,
+            Ok(req) => Command::CreateToken(req),
             Err(e) => return usage_error(&e),
+        },
+        Some((cmd, rest)) if cmd == "migrate" => match rest.first() {
+            Some(extra) => {
+                return usage_error(&format!("migrate takes no arguments, got '{extra}'"));
+            }
+            None => Command::Migrate,
         },
         Some((cmd, _)) if cmd == "-h" || cmd == "--help" || cmd == "help" => {
             println!("{USAGE}");
@@ -125,6 +149,11 @@ async fn main() -> ExitCode {
         }
     };
 
+    let req = match command {
+        Command::Migrate => return migrate(&pool).await,
+        Command::CreateToken(req) => req,
+    };
+
     let email = req.email.clone();
     match create_bootstrap_token(&pool, req).await {
         Ok(minted) => {
@@ -147,6 +176,22 @@ async fn main() -> ExitCode {
         Err(BootstrapError::Invalid(msg)) => usage_error(&msg),
         Err(e) => {
             eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn migrate(pool: &DbPool) -> ExitCode {
+    match MIGRATOR.run(pool.get_pool()).await {
+        Ok(()) => {
+            eprintln!(
+                "database is up to date ({} migrations).",
+                MIGRATOR.iter().count()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: migration failed: {e}");
             ExitCode::FAILURE
         }
     }

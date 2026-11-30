@@ -289,6 +289,7 @@ Explore @assets/k8s/AGENTS.md
 - `EMBEDDING_MODEL_ID` — HuggingFace model ID (default: `lightonai/modernbert-embed-large`)
 - `EMBEDDING_DIMENSION` — Vector dimension (default: `768`)
 - `EMBEDDING_REQUIRED` — Panic on initialization failure (default: `false`)
+- `EMBEDDING_BACKEND` — Set to `stub` for deterministic hash-based vectors with no model files (Docker quick start; search results are not meaningful). Takes precedence over the settings above.
 
 ### API-Conduit Integration (dapple-prompt-api)
 - `DAPPLE_PROMPT_CONDUIT_URL` — Conduit service URL for embeddings and search (e.g., `http://dapple-prompt-conduit`). When unset, guide search and embedding generation are silently disabled.

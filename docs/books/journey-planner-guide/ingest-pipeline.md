@@ -322,14 +322,14 @@ Derived objects are independent entities extracted from the guide's directive bl
 **Brief Packs** (from `:::brief_pack` blocks):
 - Brief pack materialization is currently deferred. The `BriefPackDef` is extracted during planning, but the full Brief/BriefGroup/BriefPack hierarchy requires Fluent attribute mapping that is not yet fully wired. A warning is emitted during ingest.
 
-### Step 7: Embedding Generation (asynchronous)
+### Step 7: Embedding Generation
 
-After the materialization transaction commits, the API spawns a background task that asks the conduit (`POST /embed` on the `dapple-prompt-conduit` service) to generate per-block embeddings for embeddable directive types (`prose`, `stage`, `step`, `block`, `ref`). The result is written to `rev.guide_content_embeddings` along with tag and locale junctions, replacing any prior embeddings for the guide atomically.
+After the materialization transaction commits, the API asks the conduit (`POST /embed` on the `dapple-prompt-conduit` service) to generate per-block embeddings for embeddable directive types (`prose`, `stage`, `step`, `block`, `ref`), and waits for them before responding. The result is written to `rev.guide_content_embeddings` along with tag and locale junctions, as a new embedding generation; search reads only each guide's latest generation.
 
-This phase is **fire-and-forget**: the HTTP response to your ingest call returns before embedding writes complete. Failures are logged as warnings and never fail the ingest. Consequences for callers:
+Because the guide is already committed when this step runs, a failure here does not fail the ingest. Consequences for callers:
 
-- A brand-new guide is briefly invisible to `GET /api/guides/search` until embeddings finish.
-- If `DAPPLE_PROMPT_CONDUIT_URL` is unset on the API, or the conduit's embedding service is not configured, embeddings are silently skipped.
+- When the ingest call returns, the guide is already searchable through `GET /api/guide-search`. For a large guide the call can take a minute or more.
+- If embedding failed, the response says so: `embeddings_generated: false`, plus an `embeddings_error` with the reason (for example `conduit is not configured` when `DAPPLE_PROMPT_CONDUIT_URL` is unset on the API). Re-ingest the guide to retry; until then it is missing from search.
 - The 768-dimension vectors come from ModernBERT (`lightonai/modernbert-embed-large`) running via ONNX inside the conduit.
 
 ### Content-addressable deduplication

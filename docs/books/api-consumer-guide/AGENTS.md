@@ -16,7 +16,7 @@ Read this if you are calling `/api/...` from a client. Skip it if you are extend
 - …you want a raw HTTP example → `api-cookbook.md`.
 - …you need to start a Journey, run a Debrief, or fire a Dispatch → `runtime-operations.md`.
 - …a request is failing and you need to interpret the response → `error-handling.md`.
-- …you are searching Guides by natural-language query → `endpoint-reference.md` (look for `GET /api/guides/search`).
+- …you are searching Guides by natural-language query → `endpoint-reference.md` (look for `GET /api/guide-search`).
 
 ## Concepts you must already understand
 
@@ -27,7 +27,7 @@ Before reading any chapter, hold these in your head. The terse versions live in 
 - **Token detection by prefix.** `dpl_` → opaque PAT; `dps_` → service JWT; no prefix → NextAuth web session JWT.
 - **Versioned objects are content-addressable.** When you re-ingest a Guide whose hash matches the latest version, the API returns the existing version — there is no duplicate. Plan your "did anything change?" logic around this.
 - **`query=all` returns 10 by default.** Pass `options={"limit":N}` for more. Prefer `by_slugs` for name lookups.
-- **Embedding generation is async.** `POST /api/guides/ingest` returns before embeddings are written. `GET /api/guides/search` may briefly return zero hits for a brand-new guide while the conduit catches up.
+- **Check `embeddings_generated` after ingest.** `POST /api/guides/ingest` writes embeddings before it responds, so a guide is searchable as soon as the call returns. If embedding failed, the ingest still succeeds (the guide is saved) but the response has `embeddings_generated: false` and an `embeddings_error`, and `GET /api/guide-search` will not find the guide until a re-ingest succeeds.
 
 If any of those bullets surprise you, read `_foundation/glossary.md` and `_foundation/authentication/overview.md` before continuing.
 
@@ -41,7 +41,7 @@ If any of those bullets surprise you, read `_foundation/glossary.md` and `_found
 | Shared content (deferred) | `shared-content.md` | **Removed (V2+ deferral)** — `/api/shared-content/ingest` and its SDK client no longer exist |
 | Authentication methods | `getting-started/authentication.md` | Token types, creation, usage |
 | API patterns | `api-patterns.md` | Batch semantics, query variants, response formats |
-| Endpoint reference | `endpoint-reference.md` | Full endpoint table including `/api/guides/search` |
+| Endpoint reference | `endpoint-reference.md` | Full endpoint table including `/api/guide-search` |
 | Directives & flow control | `directives.md` | JSONLogic actions, attaching directives to playbook stages/steps |
 | Journey runtime | `runtime-operations.md` | Create journey, debrief, dispatch lifecycle |
 | Code examples | `api-cookbook.md` | Copy-paste recipes for common flows |
