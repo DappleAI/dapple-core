@@ -51,7 +51,7 @@ indexmap = "2"
 
 [dev-dependencies]
 reqwest = { version = "0.12.24", default-features = false, features = ["json", "multipart", "rustls-tls-native-roots"] }
-fake = { version = "4.4.0", features = ["time", "uuid", "email_address", "serde_json"] }
+fake = { version = "5.1.0", features = ["time", "uuid", "email_address", "serde_json"] }
 thiserror = "2.0.17"
 libtest-mimic = "0.8.1"
 serial_test = "3.2.0"
