@@ -27,7 +27,7 @@ You don't need Kubernetes or Nushell to contribute. A Rust toolchain and Postgre
 
 ### The no-cluster path
 
-1. Follow the [quick start](README.md#quick-start). It installs sqlx-cli, starts Postgres 18 with pgvector in Docker, runs the migrations and starts the API.
+1. Follow the [quick start from source](README.md#from-source). It installs sqlx-cli, starts Postgres 18 with pgvector in Docker, runs the migrations and starts the API.
 2. Keep both database variables set in your shell:
 
    ```bash
