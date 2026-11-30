@@ -26,24 +26,75 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          missing=0
+          unsigned=""
+          wrong_author=""
+          count=0
           for sha in $(git rev-list --no-merges "${BASE_SHA}..${HEAD_SHA}"); do
+            count=$((count + 1))
             author_email="$(git show -s --format='%ae' "$sha")"
             # Bot accounts (dependabot, github-actions) can't sign off.
             case "$author_email" in *"[bot]@users.noreply.github.com") continue ;; esac
+            line="$(git show -s --format='%h %s' "$sha")"
             if ! git show -s --format='%B' "$sha" \
                 | grep -qiF "Signed-off-by:" ; then
-              echo "::error::$(git show -s --format='%h %s' "$sha") has no Signed-off-by line"
-              missing=1
+              echo "::error title=Missing DCO sign-off::${line} has no Signed-off-by line. Fix: git rebase --signoff ${BASE_SHA} && git push --force-with-lease"
+              unsigned="${unsigned}- \`${line}\`"$'\n'
             elif ! git show -s --format='%B' "$sha" \
                 | grep -i '^Signed-off-by:' | grep -qiF "<${author_email}>"; then
-              echo "::error::$(git show -s --format='%h %s' "$sha") is signed off, but not by its author <${author_email}>"
-              missing=1
+              echo "::error title=DCO sign-off doesn't match author::${line} is signed off, but not by its author <${author_email}>"
+              wrong_author="${wrong_author}- \`${line}\` (author: ${author_email})"$'\n'
             fi
           done
-          if [ "$missing" -ne 0 ]; then
-            echo
-            echo "Sign off your commits with: git rebase --signoff ${BASE_SHA} && git push --force-with-lease"
-            exit 1
+
+          if [ -z "${unsigned}${wrong_author}" ]; then
+            echo "All commits are signed off."
+            exit 0
           fi
-          echo "All commits are signed off."
+
+          # The job summary shows on the PR's Checks tab, so first-time
+          # contributors see the fix without opening the raw log.
+          {
+            echo "## DCO sign-off needed"
+            echo
+            echo "Every commit needs a \`Signed-off-by:\` line matching its author, certifying the"
+            echo "[Developer Certificate of Origin](https://developercertificate.org/)."
+            echo "See [CONTRIBUTING.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/CONTRIBUTING.md#developer-certificate-of-origin-dco)."
+            echo
+            if [ -n "$unsigned" ]; then
+              echo "### Commits with no sign-off"
+              echo
+              printf '%s' "$unsigned"
+              echo
+            fi
+            if [ -n "$wrong_author" ]; then
+              echo "### Commits signed off by someone other than their author"
+              echo
+              printf '%s' "$wrong_author"
+              echo
+              echo "Make sure \`git config user.email\` is the address you want on the commits,"
+              echo "then add \`--reset-author\` (one commit) or \`--exec 'git commit --amend --no-edit --reset-author'\`"
+              echo "(several commits) to the commands below."
+              echo
+            fi
+            echo "### How to fix"
+            echo
+            if [ "$count" -eq 1 ]; then
+              echo "This PR has one commit:"
+              echo
+              echo '```sh'
+              echo 'git commit --amend --no-edit --signoff'
+              echo 'git push --force-with-lease'
+              echo '```'
+            else
+              echo "Sign off every commit in this PR:"
+              echo
+              echo '```sh'
+              echo "git rebase --signoff ${BASE_SHA}"
+              echo 'git push --force-with-lease'
+              echo '```'
+            fi
+            echo
+            echo "From now on, \`git commit -s\` adds the line for you."
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+          exit 1
