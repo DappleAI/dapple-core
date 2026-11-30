@@ -46,7 +46,7 @@ regex = "1"
 # DOM-accurate HTML table parsing for the DEF 14A Summary Compensation Table
 # (`edgar_comp`) — name and total must come from the same <tr>, so text
 # flattening (html2text) is not enough. html5ever is already in-tree via html2text.
-scraper = "0.20"
+scraper = "0.25"
 
 # SEC DERA Form 13F Data Sets (`edgar holders`) are distributed as DEFLATE zip
 # archives; read the SUBMISSION/COVERPAGE/INFOTABLE members out of them.
