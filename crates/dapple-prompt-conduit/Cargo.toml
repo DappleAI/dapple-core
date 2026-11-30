@@ -73,7 +73,10 @@ zune-image = { version = "0.5.0", default-features = false, features = ["png"] }
 zune-imageprocs = "0.5.1"
 # Shared core types for zune (BitDepth, ColorSpace, ZCursor, DecoderOptions).
 # zune-image uses but does not re-export it; version-matched to zune-image 0.5.0.
-zune-core = { version = "0.5.1", default-features = false, features = ["std"] }
+# Pinned exactly: zune-core 0.5.2+ added `ColorCharacteristics` variants that
+# zune-imageprocs 0.5.1 (the latest release) matches exhaustively, so it no
+# longer compiles. Lift the pin once zune-imageprocs ships a compatible release.
+zune-core = { version = "=0.5.1", default-features = false, features = ["std"] }
 # Pure-Rust SVG rasterizer (usvg + tiny-skia) — clips the reveal collage to an
 # operator-uploaded silhouette SVG (`/compose` silhouette option). Version-
 # matched with conduit-media-gateway's mask rasterizer.
