@@ -1,0 +1,32 @@
+# Weekly, grouped dependency updates. Each ecosystem opens at most one PR a
+# week for minor/patch bumps, plus separate PRs for major versions so a
+# breaking upgrade never hides inside a routine batch.
+# Dependabot commits skip the DCO check (see .github/workflows/dco.yml).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /assets/docker/prompt-db
+      - /docs/service
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
