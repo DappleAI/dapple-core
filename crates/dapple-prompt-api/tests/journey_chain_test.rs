@@ -28,6 +28,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 mod consumer;
+mod support;
 use consumer::{spawn_app, test_auth_user_id};
 
 const DAPPLE_COMPANY_UUID: &str = "019e132e-2610-7a4a-b64a-77a49e286ac0";
@@ -41,10 +42,7 @@ async fn seed_principal(pool: &sqlx::PgPool) -> Uuid {
 }
 
 async fn seed_playbook(pool: &sqlx::PgPool) -> Uuid {
-    sqlx::query_scalar("SELECT id FROM rev.playbooks LIMIT 1")
-        .fetch_one(pool)
-        .await
-        .expect("pick playbook (dev DB needs at least one)")
+    support::any_playbook(pool).await
 }
 
 async fn seed_guide(pool: &sqlx::PgPool) -> Option<Uuid> {
