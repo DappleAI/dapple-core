@@ -36,6 +36,10 @@ jobs:
       # second, misleading declaration of the version rather than controlling it.
       - name: Show active toolchain
         run: rustup show active-toolchain && cargo --version
+      # Cheapest gate, so it runs first. rustfmt comes from the pinned
+      # toolchain, so local `cargo fmt` and CI always agree.
+      - name: Check formatting
+        run: cargo fmt --all --check
       # Cache the cargo registry + target dir. The clippy gate below compiles the
       # whole workspace incl. the ML stack (mistralrs/ort), so without a warm cache
       # CI would recompile it from scratch every run.

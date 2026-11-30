@@ -16,6 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 /// Token prefix that identifies dapple service tokens
+#[cfg(any(test, feature = "test-helpers"))]
 pub const TOKEN_PREFIX: &str = "dps_";
 
 /// Expected token version byte
@@ -27,7 +28,8 @@ const TOKEN_BYTES: usize = 128;
 /// Ed25519 signature size
 const SIGNATURE_BYTES: usize = 64;
 
-/// Message size
+/// Message size (verification derives it from the token; only signing needs it)
+#[cfg(feature = "test-helpers")]
 const MESSAGE_BYTES: usize = 64;
 
 /// Maximum allowed duration between valid_from and valid_until (5 minutes)
