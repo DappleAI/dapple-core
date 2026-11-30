@@ -46,6 +46,10 @@ First public release of Dapple Core under the Apache-2.0 license.
     `SECURITY.md`, `SUPPORT.md`, `MAINTAINERS.md` and `CODEOWNERS` ([#33], [#38], [#39]).
   - Issue forms, question routing and a pull request template ([#36]).
   - A gitleaks secrets scan in CI.
+  - Weekly Dependabot updates for Rust crates, GitHub Actions and Docker images. Crates
+    that only work at matching versions (the `nu-*` crates, and `dataflow-rs` with
+    `datalogic-rs`) are updated together ([#54], [#61]).
+  - A failing DCO check now shows the exact commands to fix the sign-off ([#54]).
 
 ### Changed
 
@@ -55,6 +59,13 @@ First public release of Dapple Core under the Apache-2.0 license.
 - `POST /api/guides/ingest` returns `409 GUIDE_ALREADY_EXISTS` with the existing
   guide's `path_id` instead of a server error, so clients know to `PATCH` that path
   instead ([#50]).
+- **The minimum supported Rust version is now 1.98** (pinned in `rust-toolchain.toml`),
+  up from 1.95, because `dataflow-rs` 4 and `datalogic-rs` 5 require it ([#64]).
+- Upgraded Nushell from 0.109 to 0.114 ([#63]), and `dataflow-rs` to 4.0.3 with
+  `datalogic-rs` 5.9 ([#64]).
+- Routine dependency and Docker base-image updates ([#55], [#56], [#58], [#60]).
+  `zune-core`, `ort` and `notify` stay on their current versions because newer
+  releases don't yet compile with the crates that use them. `ort` is tracked in [#62].
 
 ### Fixed
 
@@ -63,6 +74,7 @@ First public release of Dapple Core under the Apache-2.0 license.
   broke ingest of guides packed on a Mac ([#46]).
 - Fixed rustfmt drift, dead-code warnings and a stale SQLx offline cache, so
   `cargo fmt --check`, `cargo clippy` and offline builds pass on `main` ([#51]).
+- GitHub now recognises the code of conduct as Contributor Covenant 2.1 ([#54]).
 
 ### Known limitations
 
@@ -93,3 +105,12 @@ First public release of Dapple Core under the Apache-2.0 license.
 [#50]: https://github.com/DappleAI/dapple-core/pull/50
 [#51]: https://github.com/DappleAI/dapple-core/pull/51
 [#52]: https://github.com/DappleAI/dapple-core/pull/52
+[#54]: https://github.com/DappleAI/dapple-core/pull/54
+[#55]: https://github.com/DappleAI/dapple-core/pull/55
+[#56]: https://github.com/DappleAI/dapple-core/pull/56
+[#58]: https://github.com/DappleAI/dapple-core/pull/58
+[#60]: https://github.com/DappleAI/dapple-core/pull/60
+[#61]: https://github.com/DappleAI/dapple-core/pull/61
+[#62]: https://github.com/DappleAI/dapple-core/issues/62
+[#63]: https://github.com/DappleAI/dapple-core/pull/63
+[#64]: https://github.com/DappleAI/dapple-core/pull/64
