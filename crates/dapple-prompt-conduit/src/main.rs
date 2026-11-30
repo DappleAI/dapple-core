@@ -184,8 +184,26 @@ async fn main() {
         state.video_service = Some(Arc::new(video_service));
     }
 
+    // EMBEDDING_BACKEND=stub serves deterministic hash-based vectors with no
+    // model files, so ingest, guide search and RAG run end to end without
+    // downloading ModernBERT. The Docker quick start uses it. Similarity scores
+    // are meaningless with it; never use it where retrieval quality matters.
+    let stub_embeddings = std::env::var("EMBEDDING_BACKEND")
+        .map(|v| v.eq_ignore_ascii_case("stub"))
+        .unwrap_or(false);
+
     // Initialize embedding service if configured
-    if let Some(embedding_config) = EmbeddingConfig::from_env() {
+    if stub_embeddings {
+        let dimension = std::env::var("EMBEDDING_DIMENSION")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(768);
+        log::warn!(
+            "EMBEDDING_BACKEND=stub: serving stub embeddings (dim={dimension}); \
+             search results will not be meaningful"
+        );
+        state.embedding_service = Some(Arc::new(EmbeddingService::new_stub(dimension)));
+    } else if let Some(embedding_config) = EmbeddingConfig::from_env() {
         log::info!(
             "Embedding service configured with model: {}",
             embedding_config.model_id

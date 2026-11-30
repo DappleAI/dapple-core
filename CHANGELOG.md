@@ -8,6 +8,22 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 
 ## [Unreleased]
 
+### Added
+
+- A Docker quick start: `docker compose up -d --wait --build` builds and starts Postgres and
+  the api, flow and conduit services with no API key, and
+  `docker compose run --rm example` runs the hello-dapple example inside the stack.
+  A weekly CI job runs it exactly as the README describes ([#17]).
+- `dapple-admin migrate` applies the database migrations without `sqlx-cli`.
+- `EMBEDDING_BACKEND=stub` makes conduit serve stub embeddings with no model files.
+
+### Fixed
+
+- The database image (`assets/docker/prompt-db`) is back on PostgreSQL 18. A
+  Dependabot update had moved it to 19 while it still installed the extensions
+  built for 18, which a 19 server can't load.
+- `.env` files are ignored by git and kept out of Docker build contexts.
+
 ## [0.1.0] - 2026-11-30
 
 First public release of Dapple Core under the Apache-2.0 license.

@@ -1,0 +1,56 @@
+name: Docker quick start
+
+# Runs the README's Docker quick start exactly as written, from a cold build,
+# so the README badge reports whether it works on a machine with only Docker.
+#
+# It builds the whole stack without a cache (that is the point), so it is too
+# slow for every PR. It runs on PRs that touch the quick start's own files,
+# on main for the same files, and weekly to catch everything else.
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &quickstart-paths
+      - compose.yaml
+      - assets/docker/**
+      - examples/**
+      - crates/dapple-data/migrations/**
+      - crates/dapple-prompt-api/src/bin/dapple-admin.rs
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/quickstart.yml
+  push:
+    branches: [main]
+    paths: *quickstart-paths
+  schedule:
+    # Mondays 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: quickstart-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start the stack (cold build)
+        run: docker compose up -d --wait --build
+
+      - name: Run the hello-dapple example
+        run: docker compose run --rm example
+
+      - name: Show service logs
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

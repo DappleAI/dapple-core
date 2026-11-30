@@ -41,3 +41,8 @@
 # macOS Finder metadata. A pattern with no slash matches at EVERY level, so
 # this covers subdirectories too — no **/ prefix needed.
 .DS_Store
+
+# Local secrets. The Docker quick start reads ANTHROPIC_API_KEY from a .env
+# file next to compose.yaml; it must never be committed.
+.env
+.env.*

@@ -1,0 +1,125 @@
+# Docker quick start: Postgres with pgvector, plus the api, flow and conduit
+# services, with no API key needed.
+#
+#   docker compose up -d --wait --build   # build and start (first build: several minutes)
+#   docker compose run --rm example        # run the hello-dapple example against it
+#   docker compose down -v                 # stop and delete everything, including the data
+#
+# The API listens on http://localhost:8001. With no LLM key, conduit answers
+# prompts from a stub model and serves stub embeddings, so everything runs
+# offline. To use Claude, set ANTHROPIC_API_KEY in your shell or in a .env
+# file next to this one, then `docker compose up -d --wait --build` again.
+#
+# This stack is for trying Dapple Core on your own machine. Its passwords and
+# signing key are fixed, public values, so never expose it to a network.
+
+name: dapple-core
+
+x-database-url: &database-url postgres://dapple:dapple@db:5432/dapple
+# Shared secret the api uses to hand dispatches to flow. Public on purpose:
+# fine for a local stack, never for a deployment.
+x-signing-key: &signing-key quickstart-not-a-secret
+
+services:
+  db:
+    build: assets/docker/prompt-db
+    image: dapple-core-db:quickstart
+    environment:
+      POSTGRES_USER: dapple
+      POSTGRES_PASSWORD: dapple
+      POSTGRES_DB: dapple
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dapple -d dapple"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Applies the database migrations, then exits. The other services wait for it.
+  migrate:
+    build:
+      context: .
+      dockerfile: assets/docker/quickstart/Dockerfile
+    image: dapple-core:quickstart
+    command: ["dapple-admin", "migrate"]
+    environment:
+      DAPPLE_PROMPT_DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  conduit:
+    image: dapple-core:quickstart
+    pull_policy: never
+    command: ["dapple-prompt-conduit"]
+    environment:
+      DAPPLE_PROMPT_DATABASE_URL: *database-url
+      CONDUIT_PORT: "8081"
+      EMBEDDING_BACKEND: stub
+      RUST_LOG: info
+      # Passed through only when set on the host. With none set, conduit
+      # answers prompts from its stub model.
+      ANTHROPIC_API_KEY:
+      ANTHROPIC_DEFAULT_MODEL:
+    healthcheck: &http-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/api/health_check"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  flow:
+    image: dapple-core:quickstart
+    pull_policy: never
+    command: ["dapple-prompt-flow"]
+    environment:
+      DAPPLE_PROMPT_DATABASE_URL: *database-url
+      DAPPLE_PROMPT_API_SIGNING_KEY: *signing-key
+      DAPPLE_PROMPT_CONDUIT_URL: http://conduit:8081
+      RUST_LOG: info
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/api/health_check"]
+    depends_on:
+      conduit:
+        condition: service_healthy
+
+  api:
+    image: dapple-core:quickstart
+    pull_policy: never
+    command: ["dapple-prompt-api"]
+    ports:
+      - "127.0.0.1:${DAPPLE_API_PORT:-8001}:8001"
+    environment:
+      DAPPLE_PROMPT_DATABASE_URL: *database-url
+      DAPPLE_PROMPT_API_SIGNING_KEY: *signing-key
+      DAPPLE_PROMPT_CONDUIT_URL: http://conduit:8081
+      DAPPLE_PROMPT_FLOW_URL: http://flow:8082
+      RUST_LOG: info
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/api/health_check"]
+    depends_on:
+      flow:
+        condition: service_healthy
+
+  # The hello-dapple worked example, run inside the stack so the host needs
+  # nothing but Docker. Not started by `up`; run it with
+  # `docker compose run --rm example [NAME]`.
+  example:
+    image: dapple-core:quickstart
+    pull_policy: never
+    profiles: [example]
+    entrypoint: ["bash", "examples/run-hello-dapple.sh"]
+    environment:
+      API: http://api:8001
+      DAPPLE_PROMPT_DATABASE_URL: *database-url
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
