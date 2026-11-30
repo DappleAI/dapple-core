@@ -15,6 +15,7 @@
 use uuid::Uuid;
 
 mod consumer;
+mod support;
 use consumer::{spawn_app, test_auth_header, test_auth_user_id};
 
 #[tokio::test]
@@ -33,10 +34,7 @@ async fn staged_uploads_roundtrip_resolve_slots_and_soft_remove() {
     .await
     .expect("resolve test principal");
 
-    let playbook_id: Uuid = sqlx::query_scalar("SELECT id FROM rev.playbooks LIMIT 1")
-        .fetch_one(sql)
-        .await
-        .expect("pick playbook");
+    let playbook_id: Uuid = support::any_playbook(sql).await;
 
     let value_slot_id: Uuid = sqlx::query_scalar("SELECT id FROM rev.value_slots LIMIT 1")
         .fetch_one(sql)
