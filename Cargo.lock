@@ -2558,7 +2558,7 @@ dependencies = [
  "dapple-fluent",
  "dapple-render",
  "dataflow-rs",
- "datalogic-rs",
+ "datalogic-rs 5.1.1",
  "edgarkit",
  "env_logger",
  "futures-util",
@@ -2817,7 +2817,7 @@ checksum = "9c6f3d8eb2660c40040bc051210ae7432c011e44f7ff78ebe24d83e1df113388"
 dependencies = [
  "async-trait",
  "chrono",
- "datalogic-rs",
+ "datalogic-rs 4.0.21",
  "log",
  "quick-xml 0.37.5",
  "serde",
@@ -2837,6 +2837,34 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "datalogic-rs"
+version = "5.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4930464e2fae1dde14b71d89f63f814048c3253d0de21a7f2fd460cf80e7fd8"
+dependencies = [
+ "bumpalo",
+ "datavalue-rs",
+ "itoa",
+ "ryu",
+ "self_cell",
+ "serde",
+ "smallvec 1.15.1",
+]
+
+[[package]]
+name = "datavalue-rs"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "310ca253fcaa6a6cdfaae556e4775b61313efb09f6241151e9d204f989a55f04"
+dependencies = [
+ "bumpalo",
+ "fast-float2",
+ "itoa",
+ "ryu",
+ "serde",
 ]
 
 [[package]]
