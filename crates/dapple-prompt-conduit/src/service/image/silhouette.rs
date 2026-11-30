@@ -139,8 +139,8 @@ mod tests {
 
     fn solid_png(w: usize, h: usize, rgba: [u8; 4]) -> Vec<u8> {
         let mut px = vec![0u8; w * h * 4];
-        for chunk in px.chunks_exact_mut(4) {
-            chunk.copy_from_slice(&rgba);
+        for chunk in px.as_chunks_mut::<4>().0 {
+            *chunk = rgba;
         }
         Image::from_u8(&px, w, h, ColorSpace::RGBA)
             .write_to_vec(zune_image::codecs::ImageFormat::PNG)

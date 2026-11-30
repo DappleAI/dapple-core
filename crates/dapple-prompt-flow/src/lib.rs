@@ -1,3 +1,8 @@
+// Nushell commands and their helpers return `nu_protocol::ShellError`, the
+// error type the `Command` API fixes, and it is over clippy's 128-byte
+// `result_large_err` threshold. Clippy 1.98 started linting async helpers
+// for it; boxing would only add a conversion at every `?` into `run`.
+#[allow(clippy::result_large_err)]
 pub mod commands;
 pub mod conduit_client;
 pub mod directives;
@@ -37,12 +42,11 @@ pub mod text;
 
 pub use extractors::{enqueue_dataset_extraction, enqueue_pdf_extraction, run_extraction_workers};
 
-use dataflow_rs::{
-    AsyncFunctionHandler, Engine, Workflow,
-    engine::error::{DataflowError, Result},
-};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
+use std::sync::Arc;
+
+use crate::func::host::{AsyncFunctionHandler, Error, FlowEngine, HandlerMap, Result};
 
 use crate::func::prompt::PromptTextFunction;
 use dapple_fluent::substitute;
@@ -65,10 +69,9 @@ impl TemplateRegistry {
     }
 
     pub fn render(&self, name: &str, data: Map<String, Value>) -> Result<String> {
-        let template = self
-            .templates
-            .get(name)
-            .ok_or_else(|| DataflowError::Validation(format!("Template '{}' not found", name)))?;
+        let template = self.templates.get(name).ok_or_else(|| {
+            Error::service("VALIDATION_ERROR", format!("Template '{}' not found", name))
+        })?;
 
         // Convert Map<String, Value> to HashMap<String, Value>
         let context: HashMap<String, Value> = data.into_iter().collect();
@@ -76,30 +79,23 @@ impl TemplateRegistry {
     }
 }
 
+/// The workflows one engine runs, as dataflow-rs workflow JSON.
 pub struct Step {
-    pub workflows: Vec<Workflow>,
+    pub workflows: Vec<Value>,
 }
 
 /// Provides an engine with all of the added custom functions avaialble.
 impl Step {
-    pub fn engine(&self) -> Engine {
-        let functions = HashMap::from([(
-            "prompt_text".into(),
-            Box::new(PromptTextFunction::default()) as Box<dyn AsyncFunctionHandler + Send + Sync>,
+    pub fn engine(&self) -> Result<FlowEngine> {
+        let functions: HandlerMap = HashMap::from([(
+            "prompt_text".to_string(),
+            Arc::new(PromptTextFunction::default()) as Arc<dyn AsyncFunctionHandler + Send + Sync>,
         )]);
-
-        // Create the workflow engine (built-in functions are auto-registered)
-
-        // setup the context
-
-        Engine::new(self.workflows.clone(), Some(functions))
+        self.engine_with_functions(&functions)
     }
 
     /// Construct an Engine using the provided function map instead of the default.
-    pub fn engine_with_functions(
-        &self,
-        functions: HashMap<String, Box<dyn AsyncFunctionHandler + Send + Sync>>,
-    ) -> Engine {
-        Engine::new(self.workflows.clone(), Some(functions))
+    pub fn engine_with_functions(&self, functions: &HandlerMap) -> Result<FlowEngine> {
+        FlowEngine::build(&self.workflows, functions)
     }
 }

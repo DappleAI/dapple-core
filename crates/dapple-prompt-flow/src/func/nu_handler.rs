@@ -1,13 +1,30 @@
 use async_trait::async_trait;
 use dapple_data::DbPool;
-use dataflow_rs::engine::message::{Change, Message};
-use dataflow_rs::engine::{AsyncFunctionHandler, FunctionConfig};
-use datalogic_rs::DataLogic;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use crate::engine::{NuOutput, StepEngine};
+use crate::engine::{NuErrorClass, NuOutput, StepEngine};
+use crate::func::host::{AsyncFunctionHandler, Error, FlowMessage, Result};
+
+/// The engine error code a nushell task failure carries when re-running the
+/// same script cannot succeed (see [`NuErrorClass::Deterministic`]).
+pub const NU_DETERMINISTIC_ERROR: &str = "NU_DETERMINISTIC_ERROR";
+/// The engine error code of a nushell task failure that may succeed on retry.
+pub const NU_TRANSIENT_ERROR: &str = "NU_TRANSIENT_ERROR";
+
+/// The nushell failure class (`"deterministic"` | `"transient"`) an engine
+/// error carries, or `None` for a failure that did not come from a nushell task.
+///
+/// The class rides the error's code: dataflow-rs drops a failed call's message
+/// writes, so it can no longer ride `metadata.error_class` out of the run.
+pub fn error_class(e: &Error) -> Option<&'static str> {
+    match e.code() {
+        NU_DETERMINISTIC_ERROR => Some(NuErrorClass::Deterministic.as_str()),
+        NU_TRANSIENT_ERROR => Some(NuErrorClass::Transient.as_str()),
+        _ => None,
+    }
+}
 
 #[allow(dead_code)]
 pub struct NuFunction {
@@ -43,21 +60,7 @@ impl Default for NuFunction {
 
 #[async_trait]
 impl AsyncFunctionHandler for NuFunction {
-    async fn execute(
-        &self,
-        message: &mut Message,
-        config: &FunctionConfig,
-        _datalogic: Arc<DataLogic>,
-    ) -> dataflow_rs::Result<(usize, Vec<Change>)> {
-        let input = match config {
-            FunctionConfig::Custom { input, .. } => input,
-            _ => {
-                return Err(dataflow_rs::engine::error::DataflowError::Validation(
-                    "invalid config for nu function".to_string(),
-                ));
-            }
-        };
-
+    async fn execute(&self, message: &mut FlowMessage, input: &Value) -> Result<u16> {
         let script = input.get("script").and_then(Value::as_str).unwrap_or("");
         let input_path = input.get("input_path").and_then(Value::as_str);
         let output_path = input
@@ -67,8 +70,8 @@ impl AsyncFunctionHandler for NuFunction {
 
         // Resolve input value from message.data if provided. The default
         // (no input_path) borrows the whole message data — the engine converts
-        // it straight to a nu Value, so no owned copy of the multi-MB journey
-        // context is made here.
+        // it straight to a nu Value, so no further copy of the multi-MB journey
+        // context is made here (the host bridge already holds one JSON copy).
         let input_val: &Value = if let Some(ip) = input_path {
             if let Some(key) = ip.strip_prefix("data.") {
                 message.data().get(key).unwrap_or(&Value::Null)
@@ -97,18 +100,11 @@ impl AsyncFunctionHandler for NuFunction {
 
         match result {
             Ok(NuOutput { payload, signals }) => {
-                let mut changes = vec![];
-
                 // Write payload to output_path
                 if let Some(k) = output_path.strip_prefix("data.")
                     && let Some(map) = message.data_mut().as_object_mut()
                 {
-                    map.insert(k.to_string(), payload.clone());
-                    changes.push(Change {
-                        path: output_path.to_string().into(),
-                        old_value: Arc::new(json!(null)),
-                        new_value: Arc::new(payload.clone()),
-                    });
+                    map.insert(k.to_string(), payload);
                 }
 
                 // Write signals to metadata.signals.*
@@ -120,17 +116,12 @@ impl AsyncFunctionHandler for NuFunction {
                         .or_insert_with(|| json!({}));
                     if let Some(sig_map) = signals_obj.as_object_mut() {
                         for (key, value) in signals {
-                            sig_map.insert(key.clone(), value.clone());
-                            changes.push(Change {
-                                path: format!("metadata.signals.{}", key).into(),
-                                old_value: Arc::new(json!(null)),
-                                new_value: Arc::new(value),
-                            });
+                            sig_map.insert(key, value);
                         }
                     }
                 }
 
-                Ok((200, changes))
+                Ok(200)
             }
             Err(e) => {
                 log::error!(
@@ -138,20 +129,19 @@ impl AsyncFunctionHandler for NuFunction {
                     e,
                     &script[..script.len().min(100)]
                 );
-                // dataflow-rs collapses the error to its Display string, so the retryability
-                // class rides the message metadata instead. ROOT of metadata, never inside
-                // `signals` — the external /task_attempts surface projects `signals` verbatim.
-                // The dispatch runner's failure arm copies it onto the failed event, where
-                // the auto-dispatch retry gate reads it.
-                if let Some(meta_map) = message.metadata_mut().as_object_mut() {
-                    meta_map.insert("error_class".to_string(), json!(e.error_class().as_str()));
-                }
-                Err(
-                    dataflow_rs::engine::error::DataflowError::function_execution(
-                        e.to_string(),
-                        None,
-                    ),
-                )
+                // The retryability class rides the error's code: dataflow-rs drops a
+                // failed call's message writes, so `metadata.error_class` would never
+                // leave the run. The dispatch runner's failure arm reads it back with
+                // `error_class()` and stamps it on the failed event's context_metadata
+                // (ROOT, never inside `signals` — the external /task_attempts surface
+                // projects `signals` verbatim), where the auto-dispatch retry gate reads it.
+                let class = e.error_class();
+                let code = match class {
+                    NuErrorClass::Deterministic => NU_DETERMINISTIC_ERROR,
+                    NuErrorClass::Transient => NU_TRANSIENT_ERROR,
+                };
+                Err(Error::service(code, e.to_string())
+                    .with_retryable(class == NuErrorClass::Transient))
             }
         }
     }

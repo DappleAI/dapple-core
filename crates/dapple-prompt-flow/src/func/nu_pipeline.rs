@@ -1,15 +1,13 @@
 use crate::TemplateRegistry;
+use crate::func::host::{AsyncFunctionHandler, Error, FlowMessage, Result};
 use async_trait::async_trait;
-use dataflow_rs::engine::{
-    AsyncFunctionHandler, FunctionConfig,
-    error::DataflowError,
-    message::{Change, Message},
-};
-use datalogic_rs::DataLogic;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::sync::Arc;
+
+fn validation(msg: impl Into<String>) -> Error {
+    Error::service("VALIDATION_ERROR", msg.into())
+}
 
 // TODO: Prompt Usage struct
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -39,41 +37,23 @@ pub struct PromptTextFunction {
 
 #[async_trait]
 impl AsyncFunctionHandler for PromptTextFunction {
-    async fn execute(
-        &self,
-        message: &mut Message,
-        config: &FunctionConfig,
-        _datalogic: Arc<DataLogic>,
-    ) -> dataflow_rs::Result<(usize, Vec<Change>)> {
-        let input = match config {
-            FunctionConfig::Custom { input, .. } => input,
-            _ => {
-                return Err(DataflowError::Validation(
-                    "Invalid configuration type for statistics function".to_string(),
-                ));
-            }
-        };
-
+    async fn execute(&self, message: &mut FlowMessage, input: &Value) -> Result<u16> {
         // Extract the data path to analyze
         let prompt_template = input
             .get("prompt_template")
             .and_then(Value::as_str)
-            .ok_or_else(|| {
-                DataflowError::Validation("Unable to find prompt_template".to_string())
-            })?;
+            .ok_or_else(|| validation("Unable to find prompt_template".to_string()))?;
 
         let output_path = input
             .get("output_path")
             .and_then(Value::as_str)
-            .ok_or_else(|| DataflowError::Validation("Unable to find output_path".to_string()))?;
+            .ok_or_else(|| validation("Unable to find output_path".to_string()))?;
 
         let workflow_id = message
             .metadata()
             .get("id")
             .and_then(Value::as_str)
-            .ok_or_else(|| {
-                DataflowError::Validation("Unable to find workflow id in metadata".to_string())
-            })?;
+            .ok_or_else(|| validation("Unable to find workflow id in metadata".to_string()))?;
 
         // TODO: this should have a find template text function here
         // TODO: we need to verify the template is from an acceptable path, this path hasn't really been worked out yet
@@ -114,7 +94,7 @@ impl AsyncFunctionHandler for PromptTextFunction {
 
             let prompt = match templates.render(workflow_id, lookup) {
                 Ok(s) => Ok(s),
-                Err(e) => Err(DataflowError::Validation(format!(
+                Err(e) => Err(validation(format!(
                     "Invalid template, gave render error: {}",
                     e
                 ))),
@@ -124,14 +104,12 @@ impl AsyncFunctionHandler for PromptTextFunction {
 
             if let Some(response) = req.response.clone() {
                 if response.response_code != 200 {
-                    errors.push(DataflowError::Validation(
+                    errors.push(validation(
                         "Unexpected response code from prompt call".to_string(),
                     ));
                 }
             } else {
-                errors.push(DataflowError::Validation(
-                    "Missing response from prompt call".to_string(),
-                ));
+                errors.push(validation("Missing response from prompt call".to_string()));
             }
 
             if errors.is_empty() {
@@ -139,7 +117,7 @@ impl AsyncFunctionHandler for PromptTextFunction {
             } else {
                 println!("Prompting errors: {:#?}", errors);
                 //TODO: this error isn't actually helpful
-                return Err(DataflowError::Validation(
+                return Err(validation(
                     "Errors occurred while processing prompts".to_string(),
                 ));
             }
@@ -158,17 +136,7 @@ impl AsyncFunctionHandler for PromptTextFunction {
         // TODO: make sure you change this piece as well
         self.set_value_at_path(message, output_path, json!(response_texts.clone()))?;
 
-        let output_path = "data.prompt_requests";
-        // Store the results in the message
-
-        Ok((
-            200,
-            vec![Change {
-                path: output_path.to_string().into(),
-                old_value: Arc::new(json!(old_value)),
-                new_value: Arc::new(json!(requests)),
-            }],
-        ))
+        Ok(200)
     }
 }
 
@@ -186,9 +154,9 @@ impl PromptTextFunction {
     // This will eventually send a request via Rig
     fn send_prompt(
         &self,
-        _message: &Message,
+        _message: &FlowMessage,
         p: &str,
-    ) -> dataflow_rs::Result<PromptRequest<TextPrompt, TextPromptResponse>> {
+    ) -> Result<PromptRequest<TextPrompt, TextPromptResponse>> {
         //TODO: estimate tokens being sent
 
         println!("Will eventually run prompt template: {}", p);
@@ -214,13 +182,13 @@ impl PromptTextFunction {
         })
     }
 
-    fn lookup_values(&self, m: &Map<String, Value>) -> dataflow_rs::Result<Map<String, Value>> {
+    fn lookup_values(&self, m: &Map<String, Value>) -> Result<Map<String, Value>> {
         let mut acc = Map::new();
 
         for (k, v) in m {
-            let p = v.get("path").ok_or_else(|| {
-                DataflowError::Validation(format!("Missing value for path {}", &k))
-            })?;
+            let p = v
+                .get("path")
+                .ok_or_else(|| validation(format!("Missing value for path {}", k)))?;
 
             acc.insert(k.clone(), p.clone());
         }
@@ -229,12 +197,7 @@ impl PromptTextFunction {
     }
 
     // TODO: this should be moved to a common function trait
-    fn set_value_at_path(
-        &self,
-        message: &mut Message,
-        path: &str,
-        value: Value,
-    ) -> dataflow_rs::Result<()> {
+    fn set_value_at_path(&self, message: &mut FlowMessage, path: &str, value: Value) -> Result<()> {
         let parts: Vec<&str> = path.split('.').collect();
         // This is duplicate and belongs in a common trait
         let target = if parts[0] == "data" {

@@ -303,7 +303,7 @@ fn make_shadow_from_alpha(block: &Image, alpha: u8) -> Result<Image, ConduitErro
     }
     let blurred = box_blur(&a, w, h, SHADOW_FEATHER as usize);
     let mut px = vec![0u8; w * h * 4];
-    for (chunk, &av) in px.chunks_exact_mut(4).zip(blurred.iter()) {
+    for (chunk, &av) in px.as_chunks_mut::<4>().0.iter_mut().zip(blurred.iter()) {
         chunk[3] = av; // RGB stays 0 → black silhouette
     }
     Ok(Image::from_u8(&px, w, h, ColorSpace::RGBA))
@@ -673,8 +673,8 @@ mod tests {
     /// Encode a solid RGBA color as PNG for fixtures.
     fn solid_png(w: usize, h: usize, rgba: [u8; 4]) -> Vec<u8> {
         let mut px = vec![0u8; w * h * 4];
-        for chunk in px.chunks_exact_mut(4) {
-            chunk.copy_from_slice(&rgba);
+        for chunk in px.as_chunks_mut::<4>().0 {
+            *chunk = rgba;
         }
         let img = Image::from_u8(&px, w, h, ColorSpace::RGBA);
         img.write_to_vec(ImageFormat::PNG).unwrap()
