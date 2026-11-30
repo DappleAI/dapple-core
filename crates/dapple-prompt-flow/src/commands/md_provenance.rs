@@ -9,29 +9,29 @@
 use crate::commands::prompt_send::value_to_json;
 use crate::md;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[allow(clippy::result_large_err)]
 fn require_id(id: &str, span: Span) -> Result<(), ShellError> {
     if md::is_valid_source_id(id) {
         return Ok(());
     }
-    Err(ShellError::GenericError {
-        error: "Invalid id".into(),
-        msg: format!("'{id}' is not an id (allowed: letters, digits, _ . : -)"),
-        span: Some(span),
-        help: Some("e.g. k10-fy2024, mda, revenue-fy25".into()),
-        inner: vec![],
-    })
+    Err(ShellError::Generic(
+        GenericError::new(
+            "Invalid id",
+            format!("'{id}' is not an id (allowed: letters, digits, _ . : -)"),
+            span,
+        )
+        .with_help("e.g. k10-fy2024, mda, revenue-fy25"),
+    ))
 }
 
 fn bad_flag(flag: &str, got: &str, want: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Invalid --{flag}"),
-        msg: format!("'{got}' is not {want}"),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Invalid --{flag}"),
+        format!("'{got}' is not {want}"),
+        span,
+    ))
 }
 
 /// Piped value as display text; nothing → "".
@@ -39,22 +39,21 @@ fn bad_flag(flag: &str, got: &str, want: &str, span: Span) -> ShellError {
 fn piped_text(input: PipelineData, span: Span, cmd: &str) -> Result<String, ShellError> {
     match input.into_value(span)? {
         Value::Nothing { .. } => Ok(String::new()),
-        Value::Record { .. } | Value::List { .. } => Err(ShellError::GenericError {
-            error: "Invalid input".into(),
-            msg: format!("Pipe a string or number into `{cmd}`, not a record or list"),
-            span: Some(span),
-            help: Some("Format the value first, e.g. ($rev | fmt usd) | md src k10".into()),
-            inner: vec![],
+        Value::Record { .. } | Value::List { .. } => Err(ShellError::Generic(
+            GenericError::new(
+                "Invalid input",
+                format!("Pipe a string or number into `{cmd}`, not a record or list"),
+                span,
+            )
+            .with_help("Format the value first, e.g. ($rev | fmt usd) | md src k10"),
+        )),
+        other => other.coerce_into_string().map_err(|_| {
+            ShellError::Generic(GenericError::new(
+                "Invalid input",
+                format!("Could not read the piped value as text for `{cmd}`"),
+                span,
+            ))
         }),
-        other => other
-            .coerce_into_string()
-            .map_err(|_| ShellError::GenericError {
-                error: "Invalid input".into(),
-                msg: format!("Could not read the piped value as text for `{cmd}`"),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            }),
     }
 }
 
@@ -113,22 +112,24 @@ impl ItemAttrs {
             ));
         }
         if self.amount.is_some() != self.unit.is_some() {
-            return Err(ShellError::GenericError {
-                error: "Incomplete value".into(),
-                msg: "--amount and --unit go together: a figure is a number in a unit".into(),
-                span: Some(span),
-                help: Some("e.g. --amount 103213000000 --unit USD".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Incomplete value",
+                    "--amount and --unit go together: a figure is a number in a unit",
+                    span,
+                )
+                .with_help("e.g. --amount 103213000000 --unit USD"),
+            ));
         }
         if self.decimals.is_some() && self.amount.is_none() {
-            return Err(ShellError::GenericError {
-                error: "Precision without a value".into(),
-                msg: "--decimals is the precision of --amount; give --amount and --unit too".into(),
-                span: Some(span),
-                help: Some("e.g. --amount 103213000000 --unit USD --decimals -6".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Precision without a value",
+                    "--decimals is the precision of --amount; give --amount and --unit too",
+                    span,
+                )
+                .with_help("e.g. --amount 103213000000 --unit USD --decimals -6"),
+            ));
         }
         for (flag, d) in [("start", &self.start), ("end", &self.end)] {
             if let Some(d) = d
@@ -138,13 +139,11 @@ impl ItemAttrs {
             }
         }
         if self.start.is_some() && self.end.is_none() {
-            return Err(ShellError::GenericError {
-                error: "Incomplete period".into(),
-                msg: "--start needs --end (an instant has only --end)".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Incomplete period",
+                "--start needs --end (an instant has only --end)",
+                span,
+            )));
         }
         if let Some(c) = &self.concept
             && !md::is_token(c)
@@ -450,26 +449,26 @@ The source (here k10-fy25) is declared once with `edgar source` and
         let row = match input.into_value(span)? {
             Value::Record { val, .. } => val.into_owned(),
             _ => {
-                return Err(ShellError::GenericError {
-                    error: "Invalid input".into(),
-                    msg: "Pipe one `edgar facts --concepts` row into `md fact`".into(),
-                    span: Some(span),
-                    help: Some(
-                        "e.g. $facts.facts | last | md fact k10 ($row.val | fmt usd)".into(),
-                    ),
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(
+                    GenericError::new(
+                        "Invalid input",
+                        "Pipe one `edgar facts --concepts` row into `md fact`",
+                        span,
+                    )
+                    .with_help("e.g. $facts.facts | last | md fact k10 ($row.val | fmt usd)"),
+                ));
             }
         };
 
         let val = row_field(&row, &["val", "value", "amount"]).ok_or_else(|| {
-            ShellError::GenericError {
-                error: "No value in the row".into(),
-                msg: "The row has no `val`, so there is no figure to record".into(),
-                span: Some(span),
-                help: Some("Pass a row from `edgar facts --concepts`".into()),
-                inner: vec![],
-            }
+            ShellError::Generic(
+                GenericError::new(
+                    "No value in the row",
+                    "The row has no `val`, so there is no figure to record",
+                    span,
+                )
+                .with_help("Pass a row from `edgar facts --concepts`"),
+            )
         })?;
         let amount = amount_string(val).ok_or_else(|| {
             bad_flag(
@@ -507,13 +506,14 @@ The source (here k10-fy25) is declared once with `edgar source` and
             concept,
         };
         if attrs.unit.is_none() {
-            return Err(ShellError::GenericError {
-                error: "No unit in the row".into(),
-                msg: "The row has no `unit`, so the figure cannot be recorded exactly".into(),
-                span: Some(span),
-                help: Some("Use `md src --amount --unit` to give one explicitly".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "No unit in the row",
+                    "The row has no `unit`, so the figure cannot be recorded exactly",
+                    span,
+                )
+                .with_help("Use `md src --amount --unit` to give one explicitly"),
+            ));
         }
         attrs.check(span)?;
         Ok(PipelineData::Value(
@@ -702,16 +702,16 @@ Each source needs a `kind`:
                 _ => serde_json::Map::new(),
             },
             _ => {
-                return Err(ShellError::GenericError {
-                    error: "Invalid sources".into(),
-                    msg: "Pipe a record of source id -> source record into `md provenance`".into(),
-                    span: Some(span),
-                    help: Some(
-                        r#"e.g. { k10: { kind: filing, label: "Acme 10-K" } } | md provenance"#
-                            .into(),
+                return Err(ShellError::Generic(
+                    GenericError::new(
+                        "Invalid sources",
+                        "Pipe a record of source id -> source record into `md provenance`",
+                        span,
+                    )
+                    .with_help(
+                        r#"e.g. { k10: { kind: filing, label: "Acme 10-K" } } | md provenance"#,
                     ),
-                    inner: vec![],
-                });
+                ));
             }
         };
 
@@ -719,28 +719,24 @@ Each source needs a `kind`:
             require_id(id, span)?;
             let kind = spec.get("kind").and_then(|k| k.as_str()).unwrap_or("");
             if !KINDS.contains(&kind) {
-                return Err(ShellError::GenericError {
-                    error: "Invalid source kind".into(),
-                    msg: format!(
+                return Err(ShellError::Generic(GenericError::new(
+                    "Invalid source kind",
+                    format!(
                         "source '{id}' needs kind: one of {} (got '{kind}')",
                         KINDS.join(", ")
                     ),
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
-                });
+                    span,
+                )));
             }
         }
         if let Some(d) = &default
             && !sources.contains_key(d)
         {
-            return Err(ShellError::GenericError {
-                error: "Undeclared default source".into(),
-                msg: format!("--default '{d}' is not one of the piped sources"),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Undeclared default source",
+                format!("--default '{d}' is not one of the piped sources"),
+                span,
+            )));
         }
         if sources.is_empty() {
             return Ok(PipelineData::Value(Value::string("", span), None));

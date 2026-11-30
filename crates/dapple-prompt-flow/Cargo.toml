@@ -26,11 +26,11 @@ uuid = { version = "1", features = ["serde"] }
 time = { version = "0.3.41", features = ["formatting"] }
 
 # Nushell engine integration
-nu-engine = "0.109"
-nu-protocol = "0.109"
-nu-parser = "0.109"
-nu-cmd-lang = "0.109"
-nu-command = "0.109"
+nu-engine = "0.114"
+nu-protocol = "0.114"
+nu-parser = "0.114"
+nu-cmd-lang = "0.114"
+nu-command = "0.114"
 sha2 = "0.10"
 thiserror = "1.0"
 base64 = "0.22"

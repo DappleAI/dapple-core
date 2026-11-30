@@ -10,6 +10,7 @@
 
 use dapple_fluent::{GuideFluent, emit_guide};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use serde_json::Value as JsonValue;
 
 #[derive(Clone)]
@@ -68,21 +69,22 @@ Example:
         let span = call.head;
         let value = input.into_value(span)?;
         let json = value_to_json(&value, span)?;
-        let guide: GuideFluent =
-            serde_json::from_value(json).map_err(|e| ShellError::GenericError {
-                error: "fluent emit-guide: invalid input shape".into(),
-                msg: format!(
-                    "Could not deserialize the piped record into a GuideFluent: {}",
-                    e
-                ),
-                span: Some(span),
-                help: Some(
+        let guide: GuideFluent = serde_json::from_value(json).map_err(|e| {
+            ShellError::Generic(
+                GenericError::new(
+                    "fluent emit-guide: invalid input shape",
+                    format!(
+                        "Could not deserialize the piped record into a GuideFluent: {}",
+                        e
+                    ),
+                    span,
+                )
+                .with_help(
                     "Expected a record with brief_pack + optional profiles, stages, steps, tasks. \
-                     See `fluent emit-guide --help` for the full shape."
-                        .into(),
+                     See `fluent emit-guide --help` for the full shape.",
                 ),
-                inner: vec![],
-            })?;
+            )
+        })?;
         let text = emit_guide(&guide);
         Ok(PipelineData::Value(Value::string(text, span), None))
     }

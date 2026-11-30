@@ -18,6 +18,7 @@
 
 use edgarkit::Edgar;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error, not_configured, resolve_cik};
 use crate::edgar_fund_registry::{
@@ -47,14 +48,12 @@ async fn load_registry(edgar: &Edgar, span: Span) -> Result<&'static RegistryPar
         .get(SERIES_CLASS_REGISTRY_URL)
         .await
         .map_err(|e| edgar_error("fetch the SEC series/class registry", &e, span))?;
-    let parsed = parse_series_class_csv(&text).map_err(|msg| ShellError::GenericError {
-        error: "Series/class registry unreadable".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!(
-            "The SEC may have changed the registry layout. Source: {SERIES_CLASS_REGISTRY_URL}"
-        )),
-        inner: vec![],
+    let parsed = parse_series_class_csv(&text).map_err(|msg| {
+        ShellError::Generic(
+            GenericError::new("Series/class registry unreadable", msg, span).with_help(format!(
+                "The SEC may have changed the registry layout. Source: {SERIES_CLASS_REGISTRY_URL}"
+            )),
+        )
     })?;
     let _ = REGISTRY.set(parsed);
     Ok(REGISTRY.get().expect("registry set above"))
@@ -73,14 +72,12 @@ async fn load_mf_tickers(
         .get(MF_TICKERS_URL)
         .await
         .map_err(|e| edgar_error("fetch the SEC fund ticker map", &e, span))?;
-    let (rows, skipped) = parse_mf_tickers(&text).map_err(|msg| ShellError::GenericError {
-        error: "Fund ticker map unreadable".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!(
-            "The SEC may have changed the file's shape. Source: {MF_TICKERS_URL}"
-        )),
-        inner: vec![],
+    let (rows, skipped) = parse_mf_tickers(&text).map_err(|msg| {
+        ShellError::Generic(
+            GenericError::new("Fund ticker map unreadable", msg, span).with_help(format!(
+                "The SEC may have changed the file's shape. Source: {MF_TICKERS_URL}"
+            )),
+        )
     })?;
     if skipped > 0 {
         log::warn!("fund ticker map: {skipped} unusable rows skipped");
@@ -101,18 +98,18 @@ fn stale_snapshot_error(id: &str, ceiling: Option<u64>, span: Span) -> ShellErro
         || "the pinned registry snapshot".to_string(),
         |c| format!("the pinned registry snapshot (reaches S{c:09})"),
     );
-    ShellError::GenericError {
-        error: format!("`{id}` is newer than the fund registry"),
-        msg: format!("{id} is not in {ceiling_note}, and it is not in the fund ticker map either"),
-        span: Some(span),
-        help: Some(
+    ShellError::Generic(
+        GenericError::new(
+            format!("`{id}` is newer than the fund registry"),
+            format!("{id} is not in {ceiling_note}, and it is not in the fund ticker map either"),
+            span,
+        )
+        .with_help(
             "The SEC publishes this registry as periodic snapshots. If this fund is real \
              and very recently registered, it may not be in any published source yet — \
-             try its trust CIK instead."
-                .into(),
+             try its trust CIK instead.",
         ),
-        inner: vec![],
-    }
+    )
 }
 
 /// Distinct form types in a CIK's recent submissions, plus the filer's name.
@@ -141,14 +138,13 @@ pub(crate) async fn recent_forms(
         .get(&url)
         .await
         .map_err(|e| edgar_error(&format!("list filings for CIK {cik}"), &e, span))?;
-    let root: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| ShellError::GenericError {
-            error: "Unreadable submissions payload".into(),
-            msg: format!("CIK {cik}: {e}"),
-            span: Some(span),
-            help: None,
-            inner: vec![],
-        })?;
+    let root: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
+        ShellError::Generic(GenericError::new(
+            "Unreadable submissions payload",
+            format!("CIK {cik}: {e}"),
+            span,
+        ))
+    })?;
     let forms = root
         .pointer("/filings/recent/form")
         .and_then(|v| v.as_array())
@@ -326,16 +322,16 @@ Examples:
                                 if series_ordinal(id).zip(ceiling).is_some_and(|(o, c)| o > c) {
                                     return Err(stale_snapshot_error(id, ceiling, span));
                                 }
-                                return Err(ShellError::GenericError {
-                                    error: "Unknown series or class id".into(),
-                                    msg: format!("{id} is not in the SEC series/class registry"),
-                                    span: Some(span),
-                                    help: Some(
-                                        "Check the id, or pass the fund's ticker or trust CIK"
-                                            .into(),
+                                return Err(ShellError::Generic(
+                                    GenericError::new(
+                                        "Unknown series or class id",
+                                        format!("{id} is not in the SEC series/class registry"),
+                                        span,
+                                    )
+                                    .with_help(
+                                        "Check the id, or pass the fund's ticker or trust CIK",
                                     ),
-                                    inner: vec![],
-                                });
+                                ));
                             }
                         },
                     };
@@ -379,14 +375,10 @@ Examples:
                 None => "N-PORT filers (open-end funds, ETFs, closed-end funds)".to_string(),
                 Some(kinds) => kinds.join(", "),
             };
-            return Err(ShellError::GenericError {
-                error: format!("`{raw}` is not a filer this caller can read"),
-                msg: format!(
+            return Err(ShellError::Generic(GenericError::new(format!("`{raw}` is not a filer this caller can read"), format!(
                     "CIK {cik} files as {} ({seen})",
                     classification.kind.label()
-                ),
-                span: Some(span),
-                help: Some(match classification.redirect_guide() {
+                ), span).with_help(match classification.redirect_guide() {
                     Some(guide) => format!(
                         "This caller reads {wanted}. Use the `{guide}` guide for this filer instead."
                     ),
@@ -394,9 +386,7 @@ Examples:
                         "This caller reads {wanted}. Nothing in this filer's recent history \
                          identifies it."
                     ),
-                }),
-                inner: vec![],
-            });
+                })));
         }
 
         // Files N-PORT but has no series rows: a unit investment trust. Verified

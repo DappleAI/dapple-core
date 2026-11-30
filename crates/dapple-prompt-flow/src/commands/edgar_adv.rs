@@ -11,6 +11,7 @@
 //! nushell shape.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error};
 use crate::edgar_adv::{
@@ -31,14 +32,12 @@ fn load_roster(span: Span) -> Result<&'static AdvParse, ShellError> {
         return Ok(cached);
     }
     let text = fetch_roster_csv(span)?;
-    let parsed = parse_adv_roster(&text).map_err(|msg| ShellError::GenericError {
-        error: "ADV roster unreadable".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!(
-            "The SEC may have changed the roster layout. Source: {ADV_ROSTER_URL}"
-        )),
-        inner: vec![],
+    let parsed = parse_adv_roster(&text).map_err(|msg| {
+        ShellError::Generic(
+            GenericError::new("ADV roster unreadable", msg, span).with_help(format!(
+                "The SEC may have changed the roster layout. Source: {ADV_ROSTER_URL}"
+            )),
+        )
     })?;
 
     if parsed.skipped > 0 {
@@ -69,14 +68,12 @@ fn fetch_roster_csv(span: Span) -> Result<String, ShellError> {
     })
     .map_err(|e| edgar_error("fetch the SEC investment adviser roster", &e, span))?;
 
-    let zip_err = |msg: String| ShellError::GenericError {
-        error: "ADV roster archive unreadable".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!(
-            "Expected a zip holding one CSV. Source: {ADV_ROSTER_URL}"
-        )),
-        inner: vec![],
+    let zip_err = |msg: String| {
+        ShellError::Generic(
+            GenericError::new("ADV roster archive unreadable", msg, span).with_help(format!(
+                "Expected a zip holding one CSV. Source: {ADV_ROSTER_URL}"
+            )),
+        )
     };
     let mut zip =
         zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| zip_err(e.to_string()))?;
@@ -300,14 +297,14 @@ Examples:
         };
 
         if needles.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No adviser to look up".into(),
-                msg: "pass a CRD, CIK or adviser name as an argument, or a list on the pipeline"
-                    .into(),
-                span: Some(span),
-                help: Some("edgar adv \"Motley Fool Asset Management\"".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "No adviser to look up",
+                    "pass a CRD, CIK or adviser name as an argument, or a list on the pipeline",
+                    span,
+                )
+                .with_help("edgar adv \"Motley Fool Asset Management\""),
+            ));
         }
 
         let roster = load_roster(span)?;
@@ -363,23 +360,23 @@ fn raw_records(
         .from_reader(text.as_bytes());
     let headers = rdr
         .headers()
-        .map_err(|e| ShellError::GenericError {
-            error: "ADV roster unreadable".into(),
-            msg: e.to_string(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        .map_err(|e| {
+            ShellError::Generic(GenericError::new(
+                "ADV roster unreadable",
+                e.to_string(),
+                span,
+            ))
         })?
         .clone();
     let crd_col = headers
         .iter()
         .position(|h| h.trim().eq_ignore_ascii_case("Organization CRD#"))
-        .ok_or_else(|| ShellError::GenericError {
-            error: "ADV roster unreadable".into(),
-            msg: "missing required column `Organization CRD#`".into(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        .ok_or_else(|| {
+            ShellError::Generic(GenericError::new(
+                "ADV roster unreadable",
+                "missing required column `Organization CRD#`",
+                span,
+            ))
         })?;
 
     let mut found: std::collections::HashMap<String, Value> = std::collections::HashMap::new();

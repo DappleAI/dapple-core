@@ -7,6 +7,7 @@
 use crate::commands::db_access::get_db_pool;
 use dapple_data::query::asset_extractions::select_latest_asset_extraction;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -81,23 +82,24 @@ Example:
             match input_value {
                 Value::String { val, .. } => val,
                 _ => {
-                    return Err(ShellError::GenericError {
-                        error: "Missing asset ID".into(),
-                        msg: "Provide an asset ID as an argument or via pipeline".into(),
-                        span: Some(span),
-                        help: Some("Example: $asset_id | asset status".into()),
-                        inner: vec![],
-                    });
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            "Missing asset ID",
+                            "Provide an asset ID as an argument or via pipeline",
+                            span,
+                        )
+                        .with_help("Example: $asset_id | asset status"),
+                    ));
                 }
             }
         };
 
-        let asset_id: Uuid = asset_id_str.parse().map_err(|_| ShellError::GenericError {
-            error: "Invalid asset ID".into(),
-            msg: format!("'{}' is not a valid UUID", asset_id_str),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let asset_id: Uuid = asset_id_str.parse().map_err(|_| {
+            ShellError::Generic(GenericError::new(
+                "Invalid asset ID",
+                format!("'{}' is not a valid UUID", asset_id_str),
+                span,
+            ))
         })?;
 
         let extractor_kind: String = call
@@ -106,26 +108,12 @@ Example:
 
         let extraction = tokio::task::block_in_place(|| {
             tokio::runtime::Handle::current().block_on(async {
-                let pool = get_db_pool().await.map_err(|e| ShellError::GenericError {
-                    error: "Database unavailable".into(),
-                    msg: e,
-                    span: Some(span),
-                    help: Some(
-                        "Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"
-                            .into(),
-                    ),
-                    inner: vec![],
-                })?;
+                let pool = get_db_pool().await.map_err(|e| ShellError::Generic(GenericError::new("Database unavailable", e, span).with_help("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"
+                            )))?;
 
                 select_latest_asset_extraction(pool.as_ref(), asset_id, &extractor_kind)
                     .await
-                    .map_err(|e| ShellError::GenericError {
-                        error: "Failed to query asset_extractions".into(),
-                        msg: e.to_string(),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    })
+                    .map_err(|e| ShellError::Generic(GenericError::new("Failed to query asset_extractions", e.to_string(), span)))
             })
         })?;
 

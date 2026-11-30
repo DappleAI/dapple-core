@@ -5,6 +5,7 @@
 
 use crate::conduit_client::{ConduitClient, ConduitClientError, PromptRequest, PromptResult};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -70,9 +71,9 @@ pub struct DappleMetadata {
 /// Get DAPPLE_METADATA from the environment
 pub fn get_dapple_metadata(engine_state: &EngineState, stack: &Stack) -> DappleMetadata {
     // Try to get DAPPLE_METADATA from environment
-    if let Some((_name, meta_value)) =
-        stack.get_env_var_insensitive(engine_state, "DAPPLE_METADATA")
-    {
+    // `get_env_var` is case-insensitive since nushell 0.110 (`EnvName`), which
+    // replaced the removed `get_env_var_insensitive`.
+    if let Some(meta_value) = stack.get_env_var(engine_state, "DAPPLE_METADATA") {
         // Convert nu Value to JSON
         let meta_json = value_to_json(meta_value);
         match serde_json::from_value::<DappleMetadata>(meta_json.clone()) {
@@ -206,16 +207,17 @@ pub fn validate_prompt_maker_key(
         )
     };
 
-    Err(ShellError::GenericError {
-        error: format!(
-            "Prompt '{}' is not a {} prompt",
-            prompt_name, expected_maker_key
-        ),
-        msg: hint,
-        span: Some(span),
-        help: Some("Choose a prompt with the correct lineage.".into()),
-        inner: vec![],
-    })
+    Err(ShellError::Generic(
+        GenericError::new(
+            format!(
+                "Prompt '{}' is not a {} prompt",
+                prompt_name, expected_maker_key
+            ),
+            hint,
+            span,
+        )
+        .with_help("Choose a prompt with the correct lineage."),
+    ))
 }
 
 /// Validate that a prompt has the expected lineage_key (new taxonomy)
@@ -272,16 +274,17 @@ pub fn validate_prompt_lineage_key(
         )
     };
 
-    Err(ShellError::GenericError {
-        error: format!(
-            "Prompt '{}' is not a {} prompt",
-            prompt_name, expected_lineage_key
-        ),
-        msg: hint,
-        span: Some(span),
-        help: Some("Choose a prompt with the correct lineage.".into()),
-        inner: vec![],
-    })
+    Err(ShellError::Generic(
+        GenericError::new(
+            format!(
+                "Prompt '{}' is not a {} prompt",
+                prompt_name, expected_lineage_key
+            ),
+            hint,
+            span,
+        )
+        .with_help("Choose a prompt with the correct lineage."),
+    ))
 }
 
 /// Look up a prompt by name from metadata, with a helpful error if not found
@@ -293,17 +296,19 @@ pub fn lookup_prompt<'a>(
 ) -> Result<&'a PromptInfo, ShellError> {
     metadata.prompt_data.get(prompt_name).ok_or_else(|| {
         let available = metadata.prompt_data.keys().cloned().collect::<Vec<_>>();
-        ShellError::GenericError {
-            error: format!("Prompt '{}' not found in prompt_data", prompt_name),
-            msg: "Check that the prompt is bound to this task via task_prompts".into(),
-            span: Some(span),
-            help: if available.is_empty() {
-                Some("No prompts are bound to this task.".into())
-            } else {
-                Some(format!("Available prompts: {}", available.join(", ")))
-            },
-            inner: vec![],
-        }
+        let help = if available.is_empty() {
+            "No prompts are bound to this task.".to_string()
+        } else {
+            format!("Available prompts: {}", available.join(", "))
+        };
+        ShellError::Generic(
+            GenericError::new(
+                format!("Prompt '{}' not found in prompt_data", prompt_name),
+                "Check that the prompt is bound to this task via task_prompts",
+                span,
+            )
+            .with_help(help),
+        )
     })
 }
 
@@ -477,17 +482,15 @@ pub fn prompt_error_to_shell_error(
         _ => (e.to_string(), false),
     };
 
-    ShellError::GenericError {
-        error: format!("Prompt '{}' execution failed: {}", prompt_name, error_msg),
-        msg: if retryable {
-            "This error is retryable".into()
+    ShellError::Generic(GenericError::new(
+        format!("Prompt '{}' execution failed: {}", prompt_name, error_msg),
+        if retryable {
+            "This error is retryable"
         } else {
-            "This error is not retryable".into()
+            "This error is not retryable"
         },
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+        span,
+    ))
 }
 
 /// Convert a nu Value to a JSON value
@@ -602,11 +605,13 @@ Returns:
                 maker_keys: Vec::new(),
             }
         } else {
-            return Err(ShellError::GenericError {
-                error: format!("Prompt '{}' not found", name),
-                msg: "Check that the prompt is bound to this task via task_prompts".into(),
-                span: Some(span),
-                help: Some(format!(
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    format!("Prompt '{}' not found", name),
+                    "Check that the prompt is bound to this task via task_prompts",
+                    span,
+                )
+                .with_help(format!(
                     "Available prompts: {:?}",
                     metadata
                         .prompt_data
@@ -614,8 +619,7 @@ Returns:
                         .chain(metadata.prompt_mappings.keys())
                         .collect::<Vec<_>>()
                 )),
-                inner: vec![],
-            });
+            ));
         };
 
         // Execute the prompt via conduit with context_data

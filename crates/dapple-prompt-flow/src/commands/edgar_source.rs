@@ -8,6 +8,7 @@
 
 use crate::commands::edgar_common::archive_url;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct EdgarSource;
@@ -104,27 +105,27 @@ Reads either row shape:
         let row = match input.into_value(span)? {
             Value::Record { val, .. } => val.into_owned(),
             _ => {
-                return Err(ShellError::GenericError {
-                    error: "Invalid input".into(),
-                    msg: "Pipe one `edgar facts` or `edgar filings` row into `edgar source`".into(),
-                    span: Some(span),
-                    help: Some("e.g. $facts.facts | last | edgar source --cik $facts.cik".into()),
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(
+                    GenericError::new(
+                        "Invalid input",
+                        "Pipe one `edgar facts` or `edgar filings` row into `edgar source`",
+                        span,
+                    )
+                    .with_help("e.g. $facts.facts | last | edgar source --cik $facts.cik"),
+                ));
             }
         };
 
         let accession =
             field(&row, &["accn", "accession", "accession_number"]).ok_or_else(|| {
-                ShellError::GenericError {
-                    error: "No accession number".into(),
-                    msg: "The row has no `accn`/`accession` field, so it cannot be cited".into(),
-                    span: Some(span),
-                    help: Some(
-                        "Pass a row from `edgar facts --concepts` or `edgar filings`".into(),
-                    ),
-                    inner: vec![],
-                }
+                ShellError::Generic(
+                    GenericError::new(
+                        "No accession number",
+                        "The row has no `accn`/`accession` field, so it cannot be cited",
+                        span,
+                    )
+                    .with_help("Pass a row from `edgar facts --concepts` or `edgar filings`"),
+                )
             })?;
         let cik = cik_flag
             .and_then(|v| v.coerce_string().ok())
