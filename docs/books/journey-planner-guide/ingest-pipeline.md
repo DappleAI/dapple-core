@@ -328,7 +328,7 @@ After the materialization transaction commits, the API spawns a background task 
 
 This phase is **fire-and-forget**: the HTTP response to your ingest call returns before embedding writes complete. Failures are logged as warnings and never fail the ingest. Consequences for callers:
 
-- A brand-new guide is briefly invisible to `GET /api/guides/search` until embeddings finish.
+- A brand-new guide is briefly invisible to `GET /api/guide-search` until embeddings finish.
 - If `DAPPLE_PROMPT_CONDUIT_URL` is unset on the API, or the conduit's embedding service is not configured, embeddings are silently skipped.
 - The 768-dimension vectors come from ModernBERT (`lightonai/modernbert-embed-large`) running via ONNX inside the conduit.
 

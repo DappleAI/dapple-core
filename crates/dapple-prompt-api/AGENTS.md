@@ -245,7 +245,7 @@ See `crates/dapple-data/AGENTS.md` (Multi-Tenancy Primitives) for the V1 schema 
 
 Natural language search over guide content using pgvector similarity.
 
-**Endpoint:** `GET /api/guides/search`
+**Endpoint:** `GET /api/guide-search`
 
 ### Query Parameters (`GuideSearchParams`)
 
@@ -283,7 +283,7 @@ Natural language search over guide content using pgvector similarity.
 |------|---------|
 | `src/schema/guide_search.rs` | `GuideSearchParams`, `ResolvedSearchParams` |
 | `src/handler/guide_search.rs` | Search handler |
-| `src/route/guide_search.rs` | Route registration at `/api/guides/search` |
+| `src/route/guide_search.rs` | Route registration at `/api/guide-search` |
 
 ## Embedding Generation Pipeline
 

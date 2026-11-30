@@ -44,7 +44,7 @@ These endpoints handle guide ingestion. (Shared-content ingest is deferred to V2
 |----------|--------|-------------|
 | `/api/guides/ingest` | POST | Ingest a new guide from tarball (multipart). See [Guide Ingest Pipeline](./ingest-api.md). |
 | `/api/guides/{path_id}/ingest` | PATCH | Ingest a new version of an existing guide |
-| `/api/guides/search` | GET | Natural-language search over guide content (pgvector). Query params: `q` (required), `tags`, `locale`, `limit`, `guide_ids`, `threshold`. Embeddings are generated asynchronously after ingest, so brand-new guides may briefly return no hits. Returns 503 if the conduit's embedding service is not configured. |
+| `/api/guide-search` | GET | Natural-language search over guide content (pgvector). Query params: `q` (required), `tags`, `locale`, `limit`, `guide_ids`, `threshold`. Embeddings are generated asynchronously after ingest, so brand-new guides may briefly return no hits. Returns 503 if the conduit's embedding service is not configured. |
 | `/api/guide-cards/` | GET | List guide cards (filterable by category) |
 | `/api/guides/favorites` | GET | List the user's favorite guides → `{ objs: [{ guide: { id, title }, created_at }] }` |
 | `/api/guides/{id}/favorite` | POST | Add a guide to favorites (no body; `{id}` is the guide path id). Idempotent → `{ guide: { id, title }, created_at }` |

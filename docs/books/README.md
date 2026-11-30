@@ -50,7 +50,7 @@ These are the shifts that have hit the system in the last several months. If you
 - **Fluent-native architecture** — Guides are locale-independent; localizable text lives in `.ftl` files. Most directive blocks are `content: None` and resolved through Fluent message keys.
 - **Render profiles** — Tag-based PDF filtering with stored profiles. Tags: `agent`, `product`, `coder`, `auditor`, `planner`. Untagged blocks always included. Three branding styles.
 - **Brief packs / brief units** — Multi-unit briefs (markdown, notice, input, output) tied to chapters/blocks; richer than the old single-content brief.
-- **pgvector RAG** — `rev.guide_content_embeddings` (768-dim ModernBERT). `GET /api/guides/search`. Optional context injection in `/prompt`. Embedding generation is fire-and-forget after ingest.
+- **pgvector RAG** — `rev.guide_content_embeddings` (768-dim ModernBERT). `GET /api/guide-search`. Optional context injection in `/prompt`. Embedding generation is fire-and-forget after ingest.
 - **Content-addressable hashing** — `ContentHash` newtype; SHA-1 over canonical content. Merkle propagation for parents. Ingest dedups against the latest version's hash.
 - **Conduit decomposition** — `dapple-prompt-conduit` routes by `lineage_key` to specialized services: `LlmService` (LLM backends), `EmbeddingService` (`/embed`), `MlmService`, `SummarizationService`, `TtsService`, `RagService`. ONNX backends for ModernBERT and others.
 
