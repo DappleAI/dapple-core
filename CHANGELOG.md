@@ -1,0 +1,95 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions will not.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-30
+
+First public release of Dapple Core under the Apache-2.0 license.
+
+### Added
+
+- **Services**
+  - `dapple-prompt-api`: the internal REST API (Axum, OpenAPI 3.1 via `aide`) for guides,
+    playbooks, journeys, dispatches and value-slot bindings.
+  - `dapple-prompt-external-api`: a separate customer-facing API surface with its own
+    signing key and token table. Every query is scoped to the caller's company.
+  - `dapple-prompt-flow`: the workflow engine. It runs each step's tasks in order as
+    sandboxed Nushell scripts, stops on the first failure, and supports an `unsafe` veto.
+  - `dapple-prompt-conduit`: prompt assembly and LLM routing (Anthropic Claude, local
+    Mistral), embeddings, RAG retrieval, summarization and TTS.
+  - `conduit-llm` and `conduit-onnx` inference sub-services, plus the opt-in
+    `conduit-media-gateway` and `conduit-oximedia` media services.
+  - `dapple-prompt-mock-api`: an in-memory, fixture-driven mock API for client development.
+- **Libraries**
+  - `dapple-data`: PostgreSQL schema migrations, sql-composer query sources and
+    SQLx models for an append-only, content-addressed, versioned data model.
+  - `dapple-parser`: the guide parser (markdown directives, `guide.toml`, `SUMMARY.md`,
+    `CONDUITS.md`, Fluent `.ftl` messages) and its pure ingest-plan transform.
+  - `dapple-render`: Typst-based PDF and themed HTML rendering, with charts, diagrams,
+    admonitions, tag-filtered output and a provenance manifest.
+  - `dapple-fluent`, `dapple-hash`, `dapple-types`, `dapple-sdk` (a typed Rust client),
+    and `fluent-syntax-unicode` (a vendored `fluent-syntax` fork that allows Unicode identifiers).
+- **Tooling**
+  - The `dapple-admin create-token` command, which creates the first user and an API
+    token on a fresh database ([#48]).
+  - The `hello-dapple` worked example, with an end-to-end script in
+    `examples/run-hello-dapple.sh` ([#40], [#52]).
+  - Nushell deployment tooling and Kubernetes manifests for a local MicroK8s cluster.
+- **Project**
+  - Contributor docs: `CONTRIBUTING.md` (DCO sign-off), `CODE_OF_CONDUCT.md`,
+    `SECURITY.md`, `SUPPORT.md`, `MAINTAINERS.md` and `CODEOWNERS` ([#33], [#38], [#39]).
+  - Issue forms, question routing and a pull request template ([#36]).
+  - A gitleaks secrets scan in CI.
+
+### Changed
+
+- `GET /api/journeys/{id}/steps` now lists each step's tasks, including the
+  `step_task_id` that a dispatch needs ([#47]).
+- Every API route accepts the path with or without a trailing slash ([#49]).
+- `POST /api/guides/ingest` returns `409 GUIDE_ALREADY_EXISTS` with the existing
+  guide's `path_id` instead of a server error, so clients know to `PATCH` that path
+  instead ([#50]).
+
+### Fixed
+
+- The README quick start now works on a clean machine without Kubernetes or Nushell ([#26]).
+- Guide ingest ignores macOS `._*` and `__MACOSX/` files in tarballs, which previously
+  broke ingest of guides packed on a Mac ([#46]).
+- Fixed rustfmt drift, dead-code warnings and a stale SQLx offline cache, so
+  `cargo fmt --check`, `cargo clippy` and offline builds pass on `main` ([#51]).
+
+### Known limitations
+
+- Stage and step directives (`retry`, `skip`, branching) are not yet evaluated on the
+  live dispatch path ([#28]).
+- Journeys have no terminal state ([#31]).
+- On the external API, a customer guide's assets are stored in the dapple namespace
+  rather than the customer's ([#32]).
+- Crates are not published to crates.io, and there is no prebuilt binary or
+  one-command Docker quick start yet ([#17]).
+
+[Unreleased]: https://github.com/DappleAI/dapple-core/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/DappleAI/dapple-core/releases/tag/v0.1.0
+[#17]: https://github.com/DappleAI/dapple-core/issues/17
+[#26]: https://github.com/DappleAI/dapple-core/pull/26
+[#28]: https://github.com/DappleAI/dapple-core/issues/28
+[#31]: https://github.com/DappleAI/dapple-core/issues/31
+[#32]: https://github.com/DappleAI/dapple-core/issues/32
+[#33]: https://github.com/DappleAI/dapple-core/pull/33
+[#36]: https://github.com/DappleAI/dapple-core/pull/36
+[#38]: https://github.com/DappleAI/dapple-core/pull/38
+[#39]: https://github.com/DappleAI/dapple-core/pull/39
+[#40]: https://github.com/DappleAI/dapple-core/pull/40
+[#46]: https://github.com/DappleAI/dapple-core/pull/46
+[#47]: https://github.com/DappleAI/dapple-core/pull/47
+[#48]: https://github.com/DappleAI/dapple-core/pull/48
+[#49]: https://github.com/DappleAI/dapple-core/pull/49
+[#50]: https://github.com/DappleAI/dapple-core/pull/50
+[#51]: https://github.com/DappleAI/dapple-core/pull/51
+[#52]: https://github.com/DappleAI/dapple-core/pull/52
