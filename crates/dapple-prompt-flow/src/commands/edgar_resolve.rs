@@ -19,6 +19,7 @@
 //! a rounding error; one unresolved 8% position is a hole in the analysis.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{build_client, edgar_error};
 use crate::edgar_identity::{
@@ -47,14 +48,12 @@ pub fn load_filers(span: Span) -> Result<&'static FilerRegistry, ShellError> {
     })
     .map_err(|e| edgar_error("fetch the SEC ticker registry", &e, span))?;
 
-    let parsed = FilerRegistry::from_json(&text).map_err(|msg| ShellError::GenericError {
-        error: "Ticker registry unreadable".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!(
-            "The SEC may have changed the registry layout. Source: {COMPANY_TICKERS_URL}"
-        )),
-        inner: vec![],
+    let parsed = FilerRegistry::from_json(&text).map_err(|msg| {
+        ShellError::Generic(
+            GenericError::new("Ticker registry unreadable", msg, span).with_help(format!(
+                "The SEC may have changed the registry layout. Source: {COMPANY_TICKERS_URL}"
+            )),
+        )
     })?;
     let _ = FILERS.set(parsed);
     Ok(FILERS.get().expect("registry set above"))

@@ -19,6 +19,7 @@
 //! counts filings for the **identifier given**, never for the parent trust.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 use crate::commands::edgar_common::{
     LocatedFiling, archive_url, build_client, locate_fund_filings,
@@ -347,17 +348,17 @@ Examples:
                 let refs =
                     locate_fund_filings(&edgar, &identifier, "NPORT-P", periods, span).await?;
                 if refs.is_empty() {
-                    return Err(ShellError::GenericError {
-                        error: format!("No N-PORT filings for `{identifier}`"),
-                        msg: "EDGAR returned no NPORT-P filings for this identifier".into(),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("No N-PORT filings for `{identifier}`"),
+                            "EDGAR returned no NPORT-P filings for this identifier",
+                            span,
+                        )
+                        .with_help(
                             "Pass a series id (S000######) for a series fund, or the CIK for a \
-                             unitary trust. `edgar fund <ticker>` resolves either."
-                                .into(),
+                             unitary trust. `edgar fund <ticker>` resolves either.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
 
                 let mut out = Vec::new();

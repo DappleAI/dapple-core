@@ -11,6 +11,7 @@ use dapple_data::DbPool;
 use dapple_data::query::asset_extraction_chunks::select_asset_extraction_chunks_by_extraction;
 use dapple_data::query::asset_extractions::select_latest_asset_extraction;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -105,23 +106,24 @@ Examples:
             match input_value {
                 Value::String { val, .. } => val,
                 _ => {
-                    return Err(ShellError::GenericError {
-                        error: "Missing asset ID".into(),
-                        msg: "Provide an asset ID as an argument or via pipeline".into(),
-                        span: Some(span),
-                        help: Some("Example: $asset_id | asset text --wait".into()),
-                        inner: vec![],
-                    });
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            "Missing asset ID",
+                            "Provide an asset ID as an argument or via pipeline",
+                            span,
+                        )
+                        .with_help("Example: $asset_id | asset text --wait"),
+                    ));
                 }
             }
         };
 
-        let asset_id: Uuid = asset_id_str.parse().map_err(|_| ShellError::GenericError {
-            error: "Invalid asset ID".into(),
-            msg: format!("'{}' is not a valid UUID", asset_id_str),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let asset_id: Uuid = asset_id_str.parse().map_err(|_| {
+            ShellError::Generic(GenericError::new(
+                "Invalid asset ID",
+                format!("'{}' is not a valid UUID", asset_id_str),
+                span,
+            ))
         })?;
 
         let wait = call.has_flag(engine_state, stack, "wait")?;
@@ -132,16 +134,8 @@ Examples:
         // Run the async query logic on the current tokio runtime.
         let text = tokio::task::block_in_place(|| {
             tokio::runtime::Handle::current().block_on(async {
-                let pool = get_db_pool().await.map_err(|e| ShellError::GenericError {
-                    error: "Database unavailable".into(),
-                    msg: e,
-                    span: Some(span),
-                    help: Some(
-                        "Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"
-                            .into(),
-                    ),
-                    inner: vec![],
-                })?;
+                let pool = get_db_pool().await.map_err(|e| ShellError::Generic(GenericError::new("Database unavailable", e, span).with_help("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable"
+                            )))?;
 
                 fetch_asset_text(pool.as_ref(), asset_id, &extractor_kind, wait, span).await
             })
@@ -165,12 +159,12 @@ async fn fetch_asset_text(
 
     let chunks = select_asset_extraction_chunks_by_extraction(pool, extraction.id)
         .await
-        .map_err(|e| ShellError::GenericError {
-            error: "Failed to load extraction chunks".into(),
-            msg: e.to_string(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        .map_err(|e| {
+            ShellError::Generic(GenericError::new(
+                "Failed to load extraction chunks",
+                e.to_string(),
+                span,
+            ))
         })?;
 
     let mut bytes: Vec<u8> = Vec::new();
@@ -201,12 +195,12 @@ async fn resolve_extraction_ok(
     loop {
         let latest = select_latest_asset_extraction(pool, asset_id, extractor_kind)
             .await
-            .map_err(|e| ShellError::GenericError {
-                error: "Failed to query asset_extractions".into(),
-                msg: e.to_string(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
+            .map_err(|e| {
+                ShellError::Generic(GenericError::new(
+                    "Failed to query asset_extractions",
+                    e.to_string(),
+                    span,
+                ))
             })?;
 
         match latest {
@@ -216,60 +210,46 @@ async fn resolve_extraction_ok(
                     .error_message
                     .clone()
                     .unwrap_or_else(|| "unknown error".to_string());
-                return Err(ShellError::GenericError {
-                    error: "Extraction failed".into(),
-                    msg: format!("Extraction {} failed: {}", row.id, msg),
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(GenericError::new(
+                    "Extraction failed",
+                    format!("Extraction {} failed: {}", row.id, msg),
+                    span,
+                )));
             }
             Some(row) => {
                 // pending / running — either wait or error out.
                 if !wait {
-                    return Err(ShellError::GenericError {
-                        error: "Extraction not ready".into(),
-                        msg: format!(
+                    return Err(ShellError::Generic(GenericError::new(
+                        "Extraction not ready",
+                        format!(
                             "Extraction is still in progress (status: {}). Use --wait to block until ready.",
                             row.status
                         ),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    });
+                        span,
+                    )));
                 }
             }
             None => {
                 if !wait {
-                    return Err(ShellError::GenericError {
-                        error: "No extraction found".into(),
-                        msg: format!(
+                    return Err(ShellError::Generic(GenericError::new("No extraction found", format!(
                             "No {} extraction found for asset {}. Has it been finalized?",
                             extractor_kind, asset_id
-                        ),
-                        span: Some(span),
-                        help: Some(
-                            "Extractions are enqueued automatically when an asset is finalized. Use --wait to block until one appears."
-                                .into(),
-                        ),
-                        inner: vec![],
-                    });
+                        ), span).with_help("Extractions are enqueued automatically when an asset is finalized. Use --wait to block until one appears."
+                                )));
                 }
             }
         }
 
         if start.elapsed() >= WAIT_TIMEOUT {
-            return Err(ShellError::GenericError {
-                error: "Timed out waiting for extraction".into(),
-                msg: format!(
+            return Err(ShellError::Generic(GenericError::new(
+                "Timed out waiting for extraction",
+                format!(
                     "Extraction for asset {} did not reach a terminal state within {}s",
                     asset_id,
                     WAIT_TIMEOUT.as_secs()
                 ),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+                span,
+            )));
         }
 
         tokio::time::sleep(WAIT_POLL_INTERVAL).await;

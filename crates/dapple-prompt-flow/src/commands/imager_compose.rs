@@ -13,6 +13,7 @@ use crate::conduit_client::{
     ComposeParams, ComposePiece, ConduitClient, ConduitClientError, ImageComposeRequest,
 };
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -211,14 +212,16 @@ Environment:
         let span = call.head;
 
         let bg_str: String = call.req(engine_state, stack, 0)?;
-        let background_asset_id =
-            Uuid::parse_str(bg_str.trim()).map_err(|e| ShellError::GenericError {
-                error: "Invalid background asset id".into(),
-                msg: format!("'{}' is not a valid UUID: {}", bg_str, e),
-                span: Some(span),
-                help: Some("Pass the asset_id returned by `imagine`".into()),
-                inner: vec![],
-            })?;
+        let background_asset_id = Uuid::parse_str(bg_str.trim()).map_err(|e| {
+            ShellError::Generic(
+                GenericError::new(
+                    "Invalid background asset id",
+                    format!("'{}' is not a valid UUID: {}", bg_str, e),
+                    span,
+                )
+                .with_help("Pass the asset_id returned by `imagine`"),
+            )
+        })?;
 
         let strategy: Option<String> = call.get_flag(engine_state, stack, "strategy")?;
         let strategy = strategy.unwrap_or_else(|| "panorama".to_string());
@@ -228,17 +231,16 @@ Environment:
         let svg = call.has_flag(engine_state, stack, "svg")?;
         let silhouette_asset_id =
             match call.get_flag::<String>(engine_state, stack, "silhouette")? {
-                Some(s) => {
-                    Some(
-                        Uuid::parse_str(s.trim()).map_err(|e| ShellError::GenericError {
-                            error: "Invalid silhouette asset id".into(),
-                            msg: format!("'{}' is not a valid UUID: {}", s, e),
-                            span: Some(span),
-                            help: Some("Pass the asset_id of the uploaded silhouette SVG".into()),
-                            inner: vec![],
-                        })?,
+                Some(s) => Some(Uuid::parse_str(s.trim()).map_err(|e| {
+                    ShellError::Generic(
+                        GenericError::new(
+                            "Invalid silhouette asset id",
+                            format!("'{}' is not a valid UUID: {}", s, e),
+                            span,
+                        )
+                        .with_help("Pass the asset_id of the uploaded silhouette SVG"),
                     )
-                }
+                })?),
                 None => None,
             };
         let feather: Option<i64> = call.get_flag(engine_state, stack, "feather")?;
@@ -267,13 +269,11 @@ Environment:
 
         let pieces = parse_pieces(input.into_value(span)?, span)?;
         if pieces.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No pieces to compose".into(),
-                msg: "Pipe a list of asset-id strings or { asset_id, shape? } records into `imager compose`".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "No pieces to compose",
+                "Pipe a list of asset-id strings or { asset_id, shape? } records into `imager compose`",
+                span,
+            )));
         }
 
         let metadata = get_dapple_metadata(engine_state, stack);
@@ -333,12 +333,12 @@ fn frac_flag(
 /// Parse a UUID from a string, with a command-shaped error.
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn parse_uuid(s: &str, span: Span) -> Result<Uuid, ShellError> {
-    Uuid::parse_str(s.trim()).map_err(|e| ShellError::GenericError {
-        error: "Invalid piece asset_id".into(),
-        msg: format!("'{}' is not a valid UUID: {}", s, e),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    Uuid::parse_str(s.trim()).map_err(|e| {
+        ShellError::Generic(GenericError::new(
+            "Invalid piece asset_id",
+            format!("'{}' is not a valid UUID: {}", s, e),
+            span,
+        ))
     })
 }
 
@@ -350,15 +350,14 @@ fn parse_pieces(value: Value, span: Span) -> Result<Vec<ComposePiece>, ShellErro
         Value::List { vals, .. } => vals,
         Value::Nothing { .. } => vec![],
         other => {
-            return Err(ShellError::GenericError {
-                error: "Invalid compose input".into(),
-                msg: format!("Expected a list of pieces, got {}", other.get_type()),
-                span: Some(span),
-                help: Some(
-                    "Pipe a list of asset-id strings or { asset_id, shape? } records".into(),
-                ),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Invalid compose input",
+                    format!("Expected a list of pieces, got {}", other.get_type()),
+                    span,
+                )
+                .with_help("Pipe a list of asset-id strings or { asset_id, shape? } records"),
+            ));
         }
     };
 
@@ -375,21 +374,24 @@ fn parse_pieces(value: Value, span: Span) -> Result<Vec<ComposePiece>, ShellErro
             continue;
         }
         // Otherwise a record with at least `asset_id`.
-        let rec = item.as_record().map_err(|_| ShellError::GenericError {
-            error: "Invalid compose piece".into(),
-            msg: "Each piece must be a UUID string or a { asset_id, shape?, label? } record".into(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let rec = item.as_record().map_err(|_| {
+            ShellError::Generic(GenericError::new(
+                "Invalid compose piece",
+                "Each piece must be a UUID string or a { asset_id, shape?, label? } record",
+                span,
+            ))
         })?;
         let id = rec
             .get("asset_id")
-            .ok_or_else(|| ShellError::GenericError {
-                error: "Missing piece field `asset_id`".into(),
-                msg: "Each compose piece needs `asset_id`".into(),
-                span: Some(span),
-                help: Some("Piece record shape: { asset_id, shape?, weight?, label? }".into()),
-                inner: vec![],
+            .ok_or_else(|| {
+                ShellError::Generic(
+                    GenericError::new(
+                        "Missing piece field `asset_id`",
+                        "Each compose piece needs `asset_id`",
+                        span,
+                    )
+                    .with_help("Piece record shape: { asset_id, shape?, weight?, label? }"),
+                )
             })?
             .as_str()?;
         let shape = rec
@@ -412,13 +414,11 @@ fn parse_pieces(value: Value, span: Span) -> Result<Vec<ComposePiece>, ShellErro
 }
 
 fn compose_error_to_shell_error(e: ConduitClientError, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Image compose failed: {}", e),
-        msg: "The conduit /compose request did not succeed".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Image compose failed: {}", e),
+        "The conduit /compose request did not succeed",
+        span,
+    ))
 }
 
 #[cfg(test)]

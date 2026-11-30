@@ -14,6 +14,7 @@ use crate::conduit_client::{
     ComposeAvParams, ComposeAvPiece, ComposeAvRequest, ConduitClient, ConduitClientError,
 };
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -176,28 +177,20 @@ Environment:
         let (document, pieces) = if document_mode {
             let value = input.into_value(span)?;
             if value.as_record().is_err() {
-                return Err(ShellError::GenericError {
-                    error: "Invalid composition document".into(),
-                    msg: format!(
+                return Err(ShellError::Generic(GenericError::new("Invalid composition document", format!(
                         "strategy 'document' takes the document record itself, got {}",
                         value.get_type()
-                    ),
-                    span: Some(span),
-                    help: Some("Pipe the compiled CompositionDoc record into `av compose --strategy document`".into()),
-                    inner: vec![],
-                });
+                    ), span).with_help("Pipe the compiled CompositionDoc record into `av compose --strategy document`")));
             }
             (Some(crate::engine::nu_value_to_json(&value)), Vec::new())
         } else {
             let pieces = parse_av_pieces(input.into_value(span)?, span)?;
             if pieces.is_empty() {
-                return Err(ShellError::GenericError {
-                    error: "No pieces to compose".into(),
-                    msg: "Pipe a list of { asset_id, duration_seconds, name?, kind? } records into `av compose`".into(),
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(GenericError::new(
+                    "No pieces to compose",
+                    "Pipe a list of { asset_id, duration_seconds, name?, kind? } records into `av compose`",
+                    span,
+                )));
             }
             (None, pieces)
         };
@@ -222,14 +215,12 @@ Environment:
             pieces,
         };
 
-        let media_url = get_media_url().map_err(|msg| ShellError::GenericError {
-            error: "Media service not configured".into(),
-            msg,
-            span: Some(span),
-            help: Some(
-                "Set DAPPLE_PROMPT_CONDUIT_MEDIA_URL to the conduit-oximedia service URL".into(),
-            ),
-            inner: vec![],
+        let media_url = get_media_url().map_err(|msg| {
+            ShellError::Generic(
+                GenericError::new("Media service not configured", msg, span).with_help(
+                    "Set DAPPLE_PROMPT_CONDUIT_MEDIA_URL to the conduit-oximedia service URL",
+                ),
+            )
         })?;
         let client = ConduitClient::new(&media_url);
 
@@ -257,12 +248,12 @@ Environment:
 /// Parse a UUID from a string, with a command-shaped error.
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn parse_uuid(s: &str, span: Span) -> Result<Uuid, ShellError> {
-    Uuid::parse_str(s.trim()).map_err(|e| ShellError::GenericError {
-        error: "Invalid piece asset_id".into(),
-        msg: format!("'{}' is not a valid UUID: {}", s, e),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    Uuid::parse_str(s.trim()).map_err(|e| {
+        ShellError::Generic(GenericError::new(
+            "Invalid piece asset_id",
+            format!("'{}' is not a valid UUID: {}", s, e),
+            span,
+        ))
     })
 }
 
@@ -275,51 +266,46 @@ fn parse_av_pieces(value: Value, span: Span) -> Result<Vec<ComposeAvPiece>, Shel
         Value::List { vals, .. } => vals,
         Value::Nothing { .. } => vec![],
         other => {
-            return Err(ShellError::GenericError {
-                error: "Invalid compose input".into(),
-                msg: format!("Expected a list of piece records, got {}", other.get_type()),
-                span: Some(span),
-                help: Some(
-                    "Pipe a list of { asset_id, duration_seconds, name?, kind? } records".into(),
-                ),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Invalid compose input",
+                    format!("Expected a list of piece records, got {}", other.get_type()),
+                    span,
+                )
+                .with_help("Pipe a list of { asset_id, duration_seconds, name?, kind? } records"),
+            ));
         }
     };
 
     let mut pieces = Vec::with_capacity(items.len());
     for item in items {
-        let rec = item.as_record().map_err(|_| ShellError::GenericError {
-            error: "Invalid compose-av piece".into(),
-            msg: "Each piece must be a { asset_id, duration_seconds, name?, kind? } record".into(),
-            span: Some(span),
-            help: Some("A bare asset-id string is not enough — `av compose` needs `duration_seconds` per piece".into()),
-            inner: vec![],
-        })?;
+        let rec = item.as_record().map_err(|_| ShellError::Generic(GenericError::new("Invalid compose-av piece", "Each piece must be a { asset_id, duration_seconds, name?, kind? } record", span).with_help("A bare asset-id string is not enough — `av compose` needs `duration_seconds` per piece")))?;
 
         let id = rec
             .get("asset_id")
-            .ok_or_else(|| ShellError::GenericError {
-                error: "Missing piece field `asset_id`".into(),
-                msg: "Each compose-av piece needs `asset_id`".into(),
-                span: Some(span),
-                help: Some(
-                    "Piece record shape: { asset_id, duration_seconds, name?, kind? }".into(),
-                ),
-                inner: vec![],
+            .ok_or_else(|| {
+                ShellError::Generic(
+                    GenericError::new(
+                        "Missing piece field `asset_id`",
+                        "Each compose-av piece needs `asset_id`",
+                        span,
+                    )
+                    .with_help("Piece record shape: { asset_id, duration_seconds, name?, kind? }"),
+                )
             })?
             .as_str()?;
 
         let duration_seconds = rec
             .get("duration_seconds")
-            .ok_or_else(|| ShellError::GenericError {
-                error: "Missing piece field `duration_seconds`".into(),
-                msg: "Each compose-av piece needs `duration_seconds` (the clip length)".into(),
-                span: Some(span),
-                help: Some(
-                    "Piece record shape: { asset_id, duration_seconds, name?, kind? }".into(),
-                ),
-                inner: vec![],
+            .ok_or_else(|| {
+                ShellError::Generic(
+                    GenericError::new(
+                        "Missing piece field `duration_seconds`",
+                        "Each compose-av piece needs `duration_seconds` (the clip length)",
+                        span,
+                    )
+                    .with_help("Piece record shape: { asset_id, duration_seconds, name?, kind? }"),
+                )
             })?
             .as_float()
             .or_else(|_| {
@@ -352,13 +338,11 @@ fn parse_av_pieces(value: Value, span: Span) -> Result<Vec<ComposeAvPiece>, Shel
 }
 
 fn compose_av_error_to_shell_error(e: ConduitClientError, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("A/V compose failed: {}", e),
-        msg: "The conduit /compose-av request did not succeed".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("A/V compose failed: {}", e),
+        "The conduit /compose-av request did not succeed",
+        span,
+    ))
 }
 
 #[cfg(test)]

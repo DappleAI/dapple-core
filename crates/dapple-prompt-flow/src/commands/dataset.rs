@@ -10,6 +10,7 @@ use dapple_data::DbPool;
 use dapple_data::model::asset_dataset_extractions::AssetDatasetExtractionModel;
 use dapple_data::query::asset_dataset_extractions::select_current_asset_dataset_extraction;
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -92,35 +93,36 @@ pub(super) fn resolve_asset_id(
         match input_value {
             Value::String { val, .. } => val,
             _ => {
-                return Err(ShellError::GenericError {
-                    error: "Missing asset ID".into(),
-                    msg: "Provide an asset ID as an argument or via pipeline".into(),
-                    span: Some(span),
-                    help: Some("Example: $asset_id | dataset open --wait".into()),
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(
+                    GenericError::new(
+                        "Missing asset ID",
+                        "Provide an asset ID as an argument or via pipeline",
+                        span,
+                    )
+                    .with_help("Example: $asset_id | dataset open --wait"),
+                ));
             }
         }
     };
 
-    asset_id_str.parse().map_err(|_| ShellError::GenericError {
-        error: "Invalid asset ID".into(),
-        msg: format!("'{}' is not a valid UUID", asset_id_str),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    asset_id_str.parse().map_err(|_| {
+        ShellError::Generic(GenericError::new(
+            "Invalid asset ID",
+            format!("'{}' is not a valid UUID", asset_id_str),
+            span,
+        ))
     })
 }
 
 /// Acquire the shared DB pool, mapping failure to a `ShellError`.
 #[allow(clippy::result_large_err)]
 pub(super) async fn pool_or_error(span: Span) -> Result<std::sync::Arc<DbPool>, ShellError> {
-    get_db_pool().await.map_err(|e| ShellError::GenericError {
-        error: "Database unavailable".into(),
-        msg: e,
-        span: Some(span),
-        help: Some("Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable".into()),
-        inner: vec![],
+    get_db_pool().await.map_err(|e| {
+        ShellError::Generic(
+            GenericError::new("Database unavailable", e, span).with_help(
+                "Ensure DAPPLE_PROMPT_DATABASE_URL is set and the database is reachable",
+            ),
+        )
     })
 }
 
@@ -141,12 +143,12 @@ pub(super) async fn resolve_extraction_ok(
     loop {
         let latest = select_current_asset_dataset_extraction(pool, asset_id)
             .await
-            .map_err(|e| ShellError::GenericError {
-                error: "Failed to query asset_dataset_extractions".into(),
-                msg: e.to_string(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
+            .map_err(|e| {
+                ShellError::Generic(GenericError::new(
+                    "Failed to query asset_dataset_extractions",
+                    e.to_string(),
+                    span,
+                ))
             })?;
 
         match latest {
@@ -156,59 +158,45 @@ pub(super) async fn resolve_extraction_ok(
                     .error_message
                     .clone()
                     .unwrap_or_else(|| "unknown error".to_string());
-                return Err(ShellError::GenericError {
-                    error: "Dataset extraction failed".into(),
-                    msg: format!("Extraction {} failed: {}", row.id, msg),
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(GenericError::new(
+                    "Dataset extraction failed",
+                    format!("Extraction {} failed: {}", row.id, msg),
+                    span,
+                )));
             }
             Some(row) => {
                 if !wait {
-                    return Err(ShellError::GenericError {
-                        error: "Dataset extraction not ready".into(),
-                        msg: format!(
+                    return Err(ShellError::Generic(GenericError::new(
+                        "Dataset extraction not ready",
+                        format!(
                             "Extraction is still in progress (status: {}). Use --wait to block until ready.",
                             row.status
                         ),
-                        span: Some(span),
-                        help: None,
-                        inner: vec![],
-                    });
+                        span,
+                    )));
                 }
             }
             None => {
                 if !wait {
-                    return Err(ShellError::GenericError {
-                        error: "No dataset extraction found".into(),
-                        msg: format!(
+                    return Err(ShellError::Generic(GenericError::new("No dataset extraction found", format!(
                             "No dataset extraction found for asset {}. Has it been finalized?",
                             asset_id
-                        ),
-                        span: Some(span),
-                        help: Some(
-                            "Dataset extractions are enqueued automatically when a spreadsheet asset is finalized. Use --wait to block until one appears."
-                                .into(),
-                        ),
-                        inner: vec![],
-                    });
+                        ), span).with_help("Dataset extractions are enqueued automatically when a spreadsheet asset is finalized. Use --wait to block until one appears."
+                                )));
                 }
             }
         }
 
         if start.elapsed() >= WAIT_TIMEOUT {
-            return Err(ShellError::GenericError {
-                error: "Timed out waiting for dataset extraction".into(),
-                msg: format!(
+            return Err(ShellError::Generic(GenericError::new(
+                "Timed out waiting for dataset extraction",
+                format!(
                     "Extraction for asset {} did not reach a terminal state within {}s",
                     asset_id,
                     WAIT_TIMEOUT.as_secs()
                 ),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+                span,
+            )));
         }
 
         tokio::time::sleep(WAIT_POLL_INTERVAL).await;

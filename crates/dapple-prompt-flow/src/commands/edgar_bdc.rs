@@ -14,6 +14,7 @@
 //! it is enforceable.
 
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use std::collections::HashMap;
 
 use crate::commands::edgar_common::{build_client, edgar_error, fetch_instance, resolve_cik};
@@ -248,21 +249,21 @@ Examples:
                         .redirect_guide()
                         .map(|g| format!(" That filer's guide is `{g}`."))
                         .unwrap_or_default();
-                    return Err(ShellError::GenericError {
-                        error: format!("`{company}` is not a business development company"),
-                        msg: format!(
-                            "CIK {cik} ({name}) classifies as {}.{redirect}",
-                            classification.kind.label()
-                        ),
-                        span: Some(span),
-                        help: Some(
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("`{company}` is not a business development company"),
+                            format!(
+                                "CIK {cik} ({name}) classifies as {}.{redirect}",
+                                classification.kind.label()
+                            ),
+                            span,
+                        )
+                        .with_help(
                             "Pass --any-kind to read the record anyway. A BDC files a 10-K \
                              plus '40 Act housekeeping (40-17G, N-2, 40-APP); its N-54A \
-                             election is one-time and often out of the recent block."
-                                .into(),
+                             election is one-time and often out of the recent block.",
                         ),
-                        inner: vec![],
-                    });
+                    ));
                 }
 
                 let cik_str = cik.to_string();

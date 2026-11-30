@@ -11,6 +11,7 @@ use crate::conduit_client::{
     AnalyzeAudioRequest, AnalyzeAudioStem, ConduitClient, ConduitClientError,
 };
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -96,24 +97,19 @@ Environment:
 
         let stems = parse_stems(input.into_value(span)?, span)?;
         if stems.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No stems to analyze".into(),
-                msg: "Pipe a list of { asset_id, name?, role? } records into `audio analyze`"
-                    .into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "No stems to analyze",
+                "Pipe a list of { asset_id, name?, role? } records into `audio analyze`",
+                span,
+            )));
         }
 
-        let media_url = get_media_url().map_err(|msg| ShellError::GenericError {
-            error: "Media service not configured".into(),
-            msg,
-            span: Some(span),
-            help: Some(
-                "Set DAPPLE_PROMPT_CONDUIT_MEDIA_URL to the conduit-oximedia service URL".into(),
-            ),
-            inner: vec![],
+        let media_url = get_media_url().map_err(|msg| {
+            ShellError::Generic(
+                GenericError::new("Media service not configured", msg, span).with_help(
+                    "Set DAPPLE_PROMPT_CONDUIT_MEDIA_URL to the conduit-oximedia service URL",
+                ),
+            )
         })?;
         let client = ConduitClient::new(&media_url);
 
@@ -175,12 +171,12 @@ Environment:
 /// Parse a UUID from a string, with a command-shaped error.
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn parse_uuid(s: &str, span: Span) -> Result<Uuid, ShellError> {
-    Uuid::parse_str(s.trim()).map_err(|e| ShellError::GenericError {
-        error: "Invalid stem asset_id".into(),
-        msg: format!("'{}' is not a valid UUID: {}", s, e),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    Uuid::parse_str(s.trim()).map_err(|e| {
+        ShellError::Generic(GenericError::new(
+            "Invalid stem asset_id",
+            format!("'{}' is not a valid UUID: {}", s, e),
+            span,
+        ))
     })
 }
 
@@ -192,34 +188,38 @@ fn parse_stems(value: Value, span: Span) -> Result<Vec<AnalyzeAudioStem>, ShellE
         Value::List { vals, .. } => vals,
         Value::Nothing { .. } => vec![],
         other => {
-            return Err(ShellError::GenericError {
-                error: "Invalid audio-analyze input".into(),
-                msg: format!("Expected a list of stem records, got {}", other.get_type()),
-                span: Some(span),
-                help: Some("Pipe a list of { asset_id, name?, role? } records".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Invalid audio-analyze input",
+                    format!("Expected a list of stem records, got {}", other.get_type()),
+                    span,
+                )
+                .with_help("Pipe a list of { asset_id, name?, role? } records"),
+            ));
         }
     };
 
     let mut stems = Vec::with_capacity(items.len());
     for item in items {
-        let rec = item.as_record().map_err(|_| ShellError::GenericError {
-            error: "Invalid audio-analyze stem".into(),
-            msg: "Each stem must be a { asset_id, name?, role? } record".into(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let rec = item.as_record().map_err(|_| {
+            ShellError::Generic(GenericError::new(
+                "Invalid audio-analyze stem",
+                "Each stem must be a { asset_id, name?, role? } record",
+                span,
+            ))
         })?;
 
         let id = rec
             .get("asset_id")
-            .ok_or_else(|| ShellError::GenericError {
-                error: "Missing stem field `asset_id`".into(),
-                msg: "Each audio-analyze stem needs `asset_id`".into(),
-                span: Some(span),
-                help: Some("Stem record shape: { asset_id, name?, role? }".into()),
-                inner: vec![],
+            .ok_or_else(|| {
+                ShellError::Generic(
+                    GenericError::new(
+                        "Missing stem field `asset_id`",
+                        "Each audio-analyze stem needs `asset_id`",
+                        span,
+                    )
+                    .with_help("Stem record shape: { asset_id, name?, role? }"),
+                )
             })?
             .as_str()?;
 
@@ -242,13 +242,11 @@ fn parse_stems(value: Value, span: Span) -> Result<Vec<AnalyzeAudioStem>, ShellE
 }
 
 fn analyze_error_to_shell_error(e: ConduitClientError, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Audio analysis failed: {}", e),
-        msg: "The conduit-oximedia /analyze-audio request did not succeed".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("Audio analysis failed: {}", e),
+        "The conduit-oximedia /analyze-audio request did not succeed",
+        span,
+    ))
 }
 
 #[cfg(test)]

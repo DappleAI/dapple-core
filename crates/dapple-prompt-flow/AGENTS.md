@@ -253,7 +253,7 @@ directive evaluation.) Within a step:
   re-dispatching re-runs it and latest-wins resolves the binding. No auto-retry.
 - **Failure class gates auto-redispatch of pure-compute steps.** A nushell task
   failure is classified at the engine (`NuErrorClass` in `engine/mod.rs`, by
-  `ShellError` variant: language/shape errors → `deterministic`; `GenericError` —
+  `ShellError` variant: language/shape errors → `deterministic`; `ShellError::Generic` (and the deprecated `GenericError`) —
   every custom-command failure incl. conduit/EDGAR/network — and unknown shapes →
   `transient`). The class rides `message.metadata.error_class` → the failed
   event's `context_metadata.error_class` (root, NEVER inside `signals` — the

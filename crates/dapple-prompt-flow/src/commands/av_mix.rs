@@ -14,6 +14,7 @@ use crate::conduit_client::{
     ConduitClientError,
 };
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -94,13 +95,11 @@ Environment:
 
         let pieces = parse_mix_pieces(input.into_value(span)?, span)?;
         if pieces.is_empty() {
-            return Err(ShellError::GenericError {
-                error: "No clips to mix".into(),
-                msg: "Pipe a list of { asset_id, duration_seconds, relate?, gain? } records into `av mix`".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "No clips to mix",
+                "Pipe a list of { asset_id, duration_seconds, relate?, gain? } records into `av mix`",
+                span,
+            )));
         }
 
         let request = ComposeAvRequest {
@@ -119,14 +118,12 @@ Environment:
             pieces,
         };
 
-        let media_url = get_media_url().map_err(|msg| ShellError::GenericError {
-            error: "Media service not configured".into(),
-            msg,
-            span: Some(span),
-            help: Some(
-                "Set DAPPLE_PROMPT_CONDUIT_MEDIA_URL to the conduit-oximedia service URL".into(),
-            ),
-            inner: vec![],
+        let media_url = get_media_url().map_err(|msg| {
+            ShellError::Generic(
+                GenericError::new("Media service not configured", msg, span).with_help(
+                    "Set DAPPLE_PROMPT_CONDUIT_MEDIA_URL to the conduit-oximedia service URL",
+                ),
+            )
         })?;
         let client = ConduitClient::new(&media_url);
 
@@ -160,26 +157,18 @@ fn coerce_number(v: &Value) -> Option<f64> {
 
 /// A missing-required-field error with the chunk shape as help.
 fn missing_field(field: &str, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("Missing chunk field `{field}`"),
-        msg: format!("Each av-mix chunk needs `{field}`"),
-        span: Some(span),
-        help: Some(
-            "Chunk shape: { asset_id, duration_seconds, relate?: { to, mode?, offset_seconds? }, gain? }".into(),
-        ),
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(format!("Missing chunk field `{field}`"), format!("Each av-mix chunk needs `{field}`"), span).with_help("Chunk shape: { asset_id, duration_seconds, relate?: { to, mode?, offset_seconds? }, gain? }"))
 }
 
 /// Parse a UUID from a string, with a command-shaped error.
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn parse_uuid(s: &str, span: Span) -> Result<Uuid, ShellError> {
-    Uuid::parse_str(s.trim()).map_err(|e| ShellError::GenericError {
-        error: "Invalid chunk asset_id".into(),
-        msg: format!("'{}' is not a valid UUID: {}", s, e),
-        span: Some(span),
-        help: None,
-        inner: vec![],
+    Uuid::parse_str(s.trim()).map_err(|e| {
+        ShellError::Generic(GenericError::new(
+            "Invalid chunk asset_id",
+            format!("'{}' is not a valid UUID: {}", s, e),
+            span,
+        ))
     })
 }
 
@@ -190,27 +179,25 @@ fn parse_mix_pieces(value: Value, span: Span) -> Result<Vec<ComposeAvPiece>, She
         Value::List { vals, .. } => vals,
         Value::Nothing { .. } => vec![],
         other => {
-            return Err(ShellError::GenericError {
-                error: "Invalid mix input".into(),
-                msg: format!("Expected a list of chunk records, got {}", other.get_type()),
-                span: Some(span),
-                help: Some(
-                    "Pipe a list of { asset_id, duration_seconds, relate?, gain? } records".into(),
-                ),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Invalid mix input",
+                    format!("Expected a list of chunk records, got {}", other.get_type()),
+                    span,
+                )
+                .with_help("Pipe a list of { asset_id, duration_seconds, relate?, gain? } records"),
+            ));
         }
     };
 
     let mut pieces = Vec::with_capacity(items.len());
     for item in items {
-        let rec = item.as_record().map_err(|_| ShellError::GenericError {
-            error: "Invalid av-mix chunk".into(),
-            msg: "Each chunk must be a { asset_id, duration_seconds, relate?, gain? } record"
-                .into(),
-            span: Some(span),
-            help: None,
-            inner: vec![],
+        let rec = item.as_record().map_err(|_| {
+            ShellError::Generic(GenericError::new(
+                "Invalid av-mix chunk",
+                "Each chunk must be a { asset_id, duration_seconds, relate?, gain? } record",
+                span,
+            ))
         })?;
 
         let id = rec
@@ -231,12 +218,12 @@ fn parse_mix_pieces(value: Value, span: Span) -> Result<Vec<ComposeAvPiece>, She
             None => None,
             Some(Value::Nothing { .. }) => None,
             Some(rv) => {
-                let rr = rv.as_record().map_err(|_| ShellError::GenericError {
-                    error: "Invalid `relate`".into(),
-                    msg: "`relate` must be a { to, mode?, offset_seconds? } record".into(),
-                    span: Some(span),
-                    help: None,
-                    inner: vec![],
+                let rr = rv.as_record().map_err(|_| {
+                    ShellError::Generic(GenericError::new(
+                        "Invalid `relate`",
+                        "`relate` must be a { to, mode?, offset_seconds? } record",
+                        span,
+                    ))
                 })?;
                 let to = rr
                     .get("to")
@@ -269,13 +256,11 @@ fn parse_mix_pieces(value: Value, span: Span) -> Result<Vec<ComposeAvPiece>, She
 }
 
 fn mix_error_to_shell_error(e: ConduitClientError, span: Span) -> ShellError {
-    ShellError::GenericError {
-        error: format!("A/V mix failed: {}", e),
-        msg: "The conduit /compose-av (output=wav) request did not succeed".into(),
-        span: Some(span),
-        help: None,
-        inner: vec![],
-    }
+    ShellError::Generic(GenericError::new(
+        format!("A/V mix failed: {}", e),
+        "The conduit /compose-av (output=wav) request did not succeed",
+        span,
+    ))
 }
 
 #[cfg(test)]

@@ -15,6 +15,7 @@
 //! per process); `--quarter` restricts to one set when a caller genuinely wants a
 //! filing-window slice.
 
+use nu_protocol::shell_error::generic::GenericError;
 use std::sync::OnceLock;
 
 use nu_engine::command_prelude::*;
@@ -51,12 +52,11 @@ fn fetch_bytes(url: &str, user_agent: &str, span: Span) -> Result<Vec<u8>, Shell
                 .map_err(|e| e.to_string())
         })
     })
-    .map_err(|msg| ShellError::GenericError {
-        error: "N-CEN dataset fetch failed".into(),
-        msg,
-        span: Some(span),
-        help: Some(format!("Source: {url}")),
-        inner: vec![],
+    .map_err(|msg| {
+        ShellError::Generic(
+            GenericError::new("N-CEN dataset fetch failed", msg, span)
+                .with_help(format!("Source: {url}")),
+        )
     })
 }
 
@@ -66,15 +66,16 @@ fn fetch_index(user_agent: &str, span: Span) -> Result<Vec<String>, ShellError> 
     let html = String::from_utf8_lossy(&bytes);
     let zips = ncen_zips_from_index(&html);
     if zips.is_empty() {
-        return Err(ShellError::GenericError {
-            error: "no N-CEN datasets found".into(),
-            msg: "the DERA index page listed no *_ncen*.zip files".into(),
-            span: Some(span),
-            help: Some(format!(
+        return Err(ShellError::Generic(
+            GenericError::new(
+                "no N-CEN datasets found",
+                "the DERA index page listed no *_ncen*.zip files",
+                span,
+            )
+            .with_help(format!(
                 "The SEC may have moved the page. Source: {NCEN_DATASET_INDEX_URL}"
             )),
-            inner: vec![],
-        });
+        ));
     }
     Ok(zips)
 }
@@ -86,13 +87,10 @@ fn load_zips(zips: &[String], user_agent: &str, span: Span) -> Result<NcenDatase
         let url = format!("{NCEN_DATASET_FILE_BASE}{z}");
         let bytes = fetch_bytes(&url, user_agent, span)?;
         let ds = parse_ncen_zip(std::io::Cursor::new(bytes)).map_err(|msg| {
-            ShellError::GenericError {
-                error: format!("N-CEN dataset {z} unreadable"),
-                msg,
-                span: Some(span),
-                help: Some("The SEC may have changed the dataset layout.".into()),
-                inner: vec![],
-            }
+            ShellError::Generic(
+                GenericError::new(format!("N-CEN dataset {z} unreadable"), msg, span)
+                    .with_help("The SEC may have changed the dataset layout."),
+            )
         })?;
         parts.push(ds);
     }
@@ -249,13 +247,14 @@ Examples:
             Some(q) => {
                 let q = q.trim().to_ascii_lowercase();
                 let Some(hit) = available.iter().find(|z| z.starts_with(&q)) else {
-                    return Err(ShellError::GenericError {
-                        error: format!("no N-CEN dataset for {q}"),
-                        msg: format!("available: {}", available.join(", ")),
-                        span: Some(span),
-                        help: Some("Quarters look like 2026q2.".into()),
-                        inner: vec![],
-                    });
+                    return Err(ShellError::Generic(
+                        GenericError::new(
+                            format!("no N-CEN dataset for {q}"),
+                            format!("available: {}", available.join(", ")),
+                            span,
+                        )
+                        .with_help("Quarters look like 2026q2."),
+                    ));
                 };
                 vec![hit.clone()]
             }

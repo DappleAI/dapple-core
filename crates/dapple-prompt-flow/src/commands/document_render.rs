@@ -15,6 +15,7 @@
 use crate::commands::prompt_send::{get_conduit_url, get_dapple_metadata};
 use crate::conduit_client::{ConduitClient, ConduitClientError, RenderDocumentRequest};
 use nu_engine::command_prelude::*;
+use nu_protocol::shell_error::generic::GenericError;
 
 #[derive(Clone)]
 pub struct DocumentRenderCommand;
@@ -184,36 +185,32 @@ Environment:
 
         let title: String = call.req(engine_state, stack, 0)?;
         if title.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty document title".into(),
-                msg: "The title positional argument must be a non-empty string".into(),
-                span: Some(span),
-                help: None,
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new(
+                "Empty document title",
+                "The title positional argument must be a non-empty string",
+                span,
+            )));
         }
 
-        let markdown =
-            input
-                .into_value(span)?
-                .coerce_into_string()
-                .map_err(|_| ShellError::GenericError {
-                    error: "Invalid document body".into(),
-                    msg: "Pipe the markdown body into `document render` as a string".into(),
-                    span: Some(span),
-                    help: Some(
-                        "e.g. $report_markdown | document render \"Year over Year Review\"".into(),
-                    ),
-                    inner: vec![],
-                })?;
+        let markdown = input.into_value(span)?.coerce_into_string().map_err(|_| {
+            ShellError::Generic(
+                GenericError::new(
+                    "Invalid document body",
+                    "Pipe the markdown body into `document render` as a string",
+                    span,
+                )
+                .with_help("e.g. $report_markdown | document render \"Year over Year Review\""),
+            )
+        })?;
         if markdown.trim().is_empty() {
-            return Err(ShellError::GenericError {
-                error: "Empty document body".into(),
-                msg: "The piped markdown body is empty".into(),
-                span: Some(span),
-                help: Some("Build the report markdown before piping it in".into()),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(
+                GenericError::new(
+                    "Empty document body",
+                    "The piped markdown body is empty",
+                    span,
+                )
+                .with_help("Build the report markdown before piping it in"),
+            ));
         }
 
         let subtitle: Option<String> = call.get_flag(engine_state, stack, "subtitle")?;
@@ -226,15 +223,14 @@ Environment:
         let no_toc = call.has_flag(engine_state, stack, "no-toc")?;
         let toc = match (force_toc, no_toc) {
             (true, true) => {
-                return Err(ShellError::GenericError {
-                    error: "Conflicting TOC flags".into(),
-                    msg: "--toc and --no-toc cannot be combined".into(),
-                    span: Some(span),
-                    help: Some(
-                        "Pass at most one; omitting both uses the automatic threshold".into(),
-                    ),
-                    inner: vec![],
-                });
+                return Err(ShellError::Generic(
+                    GenericError::new(
+                        "Conflicting TOC flags",
+                        "--toc and --no-toc cannot be combined",
+                        span,
+                    )
+                    .with_help("Pass at most one; omitting both uses the automatic threshold"),
+                ));
             }
             (true, false) => Some(true),
             (false, true) => Some(false),
@@ -249,16 +245,8 @@ Environment:
             && d.strip_prefix("urn:dapple:document:")
                 .is_none_or(|id| uuid::Uuid::parse_str(id).is_err())
         {
-            return Err(ShellError::GenericError {
-                error: "Invalid --derived-from".into(),
-                msg: format!("'{d}' is not a document id"),
-                span: Some(span),
-                help: Some(
-                    "Pass the document_id an earlier `document render` returned (urn:dapple:document:<uuid>)"
-                        .into(),
-                ),
-                inner: vec![],
-            });
+            return Err(ShellError::Generic(GenericError::new("Invalid --derived-from", format!("'{d}' is not a document id"), span).with_help("Pass the document_id an earlier `document render` returned (urn:dapple:document:<uuid>)"
+                        )));
         }
 
         let metadata = get_dapple_metadata(engine_state, stack);
@@ -336,13 +324,13 @@ fn render_error_to_shell_error(e: ConduitClientError, span: Span) -> ShellError 
             None,
         ),
     };
-    ShellError::GenericError {
-        error,
-        msg,
-        span: Some(span),
-        help,
-        inner: vec![],
-    }
+    ShellError::Generic({
+        let e = GenericError::new(error, msg, span);
+        match help {
+            Some(h) => e.with_help(h),
+            None => e,
+        }
+    })
 }
 
 #[cfg(test)]
