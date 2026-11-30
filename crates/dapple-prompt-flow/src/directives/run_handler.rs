@@ -2,12 +2,10 @@
 
 use super::context::{RunResult, RunStatus};
 use super::error::DirectiveError;
+use crate::func::host::{FlowEngine, FlowMessage};
 use async_trait::async_trait;
-use dataflow_rs::Engine;
-use dataflow_rs::engine::message::Message;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::Instant;
 
 /// Handler for executing the actual stage/step when `run` is invoked.
@@ -38,7 +36,7 @@ impl RunHandler for NoOpRunHandler {
 /// This handler wraps dataflow-rs Engine execution and converts the results
 /// to a RunResult suitable for directive evaluation.
 pub struct EngineRunHandler {
-    engine: Engine,
+    engine: FlowEngine,
     initial_payload: Value,
 }
 
@@ -48,7 +46,7 @@ impl EngineRunHandler {
     /// # Arguments
     /// * `engine` - The dataflow Engine to execute
     /// * `initial_payload` - The initial payload to process
-    pub fn new(engine: Engine, initial_payload: Value) -> Self {
+    pub fn new(engine: FlowEngine, initial_payload: Value) -> Self {
         Self {
             engine,
             initial_payload,
@@ -61,8 +59,7 @@ impl RunHandler for EngineRunHandler {
     async fn execute(&self) -> Result<RunResult, DirectiveError> {
         let start = Instant::now();
 
-        let payload = Arc::new(self.initial_payload.clone());
-        let mut message = Message::new(payload);
+        let mut message = FlowMessage::new(self.initial_payload.clone());
 
         match self.engine.process_message(&mut message).await {
             Ok(_) => {
@@ -130,7 +127,7 @@ where
 }
 
 /// Extract signals from a dataflow message's metadata.
-fn extract_signals_from_message(message: &Message) -> HashMap<String, Value> {
+fn extract_signals_from_message(message: &FlowMessage) -> HashMap<String, Value> {
     let metadata = message.metadata();
 
     // Look for signals in metadata.signals or the entire metadata

@@ -56,8 +56,8 @@ impl ImageBackend for StubImageBackend {
             255u8,
         ];
         let mut px = vec![0u8; w * h * 4];
-        for chunk in px.chunks_exact_mut(4) {
-            chunk.copy_from_slice(&color);
+        for chunk in px.as_chunks_mut::<4>().0 {
+            *chunk = color;
         }
         let img = Image::from_u8(&px, w, h, ColorSpace::RGBA);
         img.write_to_vec(ImageFormat::PNG)

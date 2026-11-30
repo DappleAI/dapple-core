@@ -198,7 +198,7 @@ impl FlatGuideModel {
         }
 
         // Sort blocks within each chapter by id (UUIDv7 ordering)
-        for (_, chapter) in chapter_map.iter_mut() {
+        for chapter in chapter_map.values_mut() {
             chapter.blocks.sort_by_key(|b| b.id);
         }
 
@@ -210,7 +210,7 @@ impl FlatGuideModel {
         }
 
         // Sort chapters within each guide by id (UUIDv7 ordering)
-        for (_, guide) in guide_map.iter_mut() {
+        for guide in guide_map.values_mut() {
             guide.chapters.sort_by_key(|c| c.id);
         }
 

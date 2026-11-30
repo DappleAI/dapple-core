@@ -4,9 +4,9 @@ use super::actions::DirectiveAction;
 use super::context::DirectiveContext;
 use super::error::DirectiveError;
 use super::run_handler::RunHandler;
-use datalogic_rs::DataLogic;
+use datalogic_rs::Engine;
+use datalogic_rs::bumpalo::Bump;
 use serde_json::{Map, Value, json};
-use std::sync::Arc;
 
 /// Evaluates directive JSONLogic expressions with custom `run` operator handling.
 ///
@@ -24,13 +24,13 @@ use std::sync::Arc;
 /// - Execute and branch based on results (`{"if": [{"==": [{"var": "run.status"}, "ok"]}, "proceed", "fail"]}`)
 /// - Retry on specific error codes (`{"if": [{"in": [{"var": "run.error_code"}, ["RATE_LIMITED"]]}, "retry", "fail"]}`)
 pub struct DirectiveEvaluator {
-    datalogic: DataLogic,
+    datalogic: Engine,
 }
 
 impl DirectiveEvaluator {
     /// Create a new DirectiveEvaluator.
     pub fn new() -> Self {
-        let datalogic = DataLogic::new();
+        let datalogic = Engine::new();
         Self { datalogic }
     }
 
@@ -60,10 +60,12 @@ impl DirectiveEvaluator {
             .compile(&processed_logic)
             .map_err(|e| DirectiveError::EvaluationFailed(e.to_string()))?;
 
+        let arena = Bump::new();
         let result = self
             .datalogic
-            .evaluate(&compiled, Arc::new(context_json))
-            .map_err(|e| DirectiveError::EvaluationFailed(e.to_string()))?;
+            .evaluate(&compiled, &context_json, &arena)
+            .map_err(|e| DirectiveError::EvaluationFailed(e.to_string()))?
+            .to_serde_value();
 
         DirectiveAction::from_json(&result)
     }
