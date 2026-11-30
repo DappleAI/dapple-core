@@ -27,7 +27,7 @@ updates:
       # zune-imageprocs 0.5.1. Remove this once that pin is lifted.
       - dependency-name: zune-core
       # Pre-release, pinned with `=` in both ONNX crates, and must match the
-      # ONNX Runtime library (ORT_VERSION) in the Dockerfile. Upgrade by hand.
+      # ONNX Runtime library (ORT_VERSION) in the Dockerfile. Upgrade by hand (#62).
       - dependency-name: ort
 
   - package-ecosystem: github-actions
