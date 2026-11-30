@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n    ps.id AS playbook_stage_id,\n    ss.id AS stage_step_id,\n    stk.id AS step_task_id,\n    t.id AS task_id,\n    tpd.name AS task_name,\n    tpd.slug AS task_slug\nFROM rev.journeys j\nJOIN rev.playbook_stages ps ON ps.playbook_id = j.playbook_id\nJOIN rev.stage_steps ss ON ss.stage_id = ps.stage_id\nJOIN rev.step_tasks stk ON stk.step_id = ss.step_id\nJOIN rev.tasks t ON t.id = stk.task_id\nJOIN rev.versioned_objects vo ON vo.id = t.versioned_object_id\nJOIN rev.task_path_details tpd ON tpd.path_id = vo.path_id\nWHERE j.id = $1::UUID\nORDER BY ps.ord, ss.ord, stk.ord;\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "playbook_stage_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rev.playbook_stages",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "stage_step_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rev.stage_steps",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "step_task_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rev.step_tasks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "task_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rev.tasks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "task_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rev.task_path_details",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "task_slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rev.task_path_details",
+            "name": "slug"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6049a19e35107f7dc0b38e06f47ad45d42ff7f1e385678d5f606094538fe986e"
+}

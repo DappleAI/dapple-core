@@ -106,7 +106,7 @@ Content-Type: application/json
 }
 ```
 
-There is no top-level `stages` array on the request. To run a whole stage in one dispatch, include all of that stage's steps in `steps[]`.
+Read `stage_step_id` and each `tasks[].step_task_id` from `GET /api/journeys/{id}/steps` (see Step 5) — every entry lists its tasks in authored order, pinned to the journey's playbook version, so you never need to fetch the playbook. There is no top-level `stages` array on the request. To run a whole stage in one dispatch, include all of that stage's steps in `steps[]`.
 
 ## Step 4: Submit Bindings (this triggers execution)
 
@@ -171,6 +171,9 @@ GET https://external-api.dapple.x/api/journeys/journey-uuid/steps
           "value_slot_id": "summary-slot-uuid", "name": "summary", "value_kind": "json",
           "bound": false, "producer": "computed"
         }
+      ],
+      "tasks": [
+        { "step_task_id": "step-task-uuid", "task_id": "task-uuid", "name": "draft-resume", "slug": "draft-resume" }
       ]
     }
   ]

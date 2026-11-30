@@ -758,6 +758,18 @@ struct StepBindingStatusRow {
     blocked: Option<bool>,
 }
 
+/// Flat row from `select_step_tasks_for_journey.sql`: one per
+/// (playbook_stage, stage_step, step_task) of the journey's pinned playbook,
+/// in authored order. Folded into `JourneyStepStatus.tasks`.
+struct StepTaskForJourneyRow {
+    playbook_stage_id: Uuid,
+    stage_step_id: Uuid,
+    step_task_id: Uuid,
+    task_id: Uuid,
+    task_name: String,
+    task_slug: String,
+}
+
 /// Per-step exposed-slot status for every step of the journey's playbook, in
 /// authored (UUIDv7) order. Powers `GET /api/journeys/{id}/steps`: a client
 /// finds the not-`done` step and binds its pending `exposed_slots`.
@@ -769,7 +781,7 @@ pub async fn select_step_binding_status_for_journey(
     use dapple_types::model::briefs::BriefOutputDisplay;
     use dapple_types::model::journey_brief_form::ChoiceView;
     use dapple_types::model::journeys::{
-        ExposedSlot, ExposedSlotDisplay, ExposedSlotInput, JourneyStepStatus,
+        ExposedSlot, ExposedSlotDisplay, ExposedSlotInput, JourneyStepStatus, JourneyStepTask,
     };
     use std::collections::HashMap;
 
@@ -801,6 +813,31 @@ pub async fn select_step_binding_status_for_journey(
         }
     }
 
+    // Each step's tasks (1:N), batch-fetched in one extra query for the same
+    // reason as the choices above: joining them into the step-status rows would
+    // fan out the slot rows. Keyed by (playbook_stage_id, stage_step_id) so a
+    // stage reused twice in one playbook can't double its steps' tasks; the
+    // query's ORDER BY already yields authored step_tasks.ord order.
+    let mut tasks_by_step: HashMap<(Uuid, Uuid), Vec<JourneyStepTask>> = HashMap::new();
+    for t in sqlx::query_file_as!(
+        StepTaskForJourneyRow,
+        "assets/.sql/journeys/select_step_tasks_for_journey.sql",
+        journey_id,
+    )
+    .fetch_all(pool.get_pool())
+    .await?
+    {
+        tasks_by_step
+            .entry((t.playbook_stage_id, t.stage_step_id))
+            .or_default()
+            .push(JourneyStepTask {
+                step_task_id: t.step_task_id,
+                task_id: t.task_id,
+                name: t.task_name,
+                slug: t.task_slug,
+            });
+    }
+
     // Rows are ordered by (playbook_stage_id, stage_step_id) — authored
     // stage-then-step traversal order — so fold consecutive runs into one
     // JourneyStepStatus each. Each stage_step belongs to exactly one stage, so its
@@ -823,6 +860,9 @@ pub async fn select_step_binding_status_for_journey(
                 done: true,
                 blocked: false,
                 exposed_slots: Vec::new(),
+                tasks: tasks_by_step
+                    .remove(&(row.playbook_stage_id, row.stage_step_id))
+                    .unwrap_or_default(),
             });
         }
         let current = out.last_mut().expect("pushed above");

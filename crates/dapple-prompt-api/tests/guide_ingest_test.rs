@@ -983,6 +983,120 @@ async fn test_guide_ingest_multitask_step_ordered() {
     );
 }
 
+/// `GET /api/journeys/{id}/steps` carries each step's tasks — `step_task_id`,
+/// pinned `task_id`, name, slug — in authored `step_tasks.ord` order, and they
+/// are exactly the ids the playbook endpoint reports for the journey's pinned
+/// playbook version. This is what lets a client build a dispatch body straight
+/// from `/steps` with no playbook lookup (issue #44).
+#[tokio::test]
+async fn test_steps_carry_pinned_task_ids_in_authored_order() {
+    let (base_url, _handle) = spawn_app().await;
+
+    let suffix = uuid::Uuid::now_v7().to_string();
+    let short = suffix[28..].to_string();
+    let json = ingest_tarball(&base_url, create_multitask_step_tarball(&suffix)).await;
+    let playbook_id =
+        uuid::Uuid::parse_str(json["derived_objects"]["playbook_ids"][0].as_str().unwrap())
+            .unwrap();
+
+    let pool = test_db_pool();
+    let sql = pool.get_pool();
+    let principal_id = test_principal_id(sql).await;
+    let dapple_company = uuid::Uuid::parse_str(DAPPLE_COMPANY).unwrap();
+    let journey_id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO rev.journeys (playbook_id, owner_company_id, principal_id, name, created_at) \
+         VALUES ($1, $2, $3, $4, now()) RETURNING id",
+    )
+    .bind(playbook_id)
+    .bind(dapple_company)
+    .bind(principal_id)
+    .bind(format!("StepTasks-{short}"))
+    .fetch_one(sql)
+    .await
+    .expect("seed journey");
+
+    let client = reqwest::Client::new();
+
+    // The reference: the playbook endpoint's step -> tasks walk, which is what a
+    // client had to call before `/steps` carried tasks.
+    let playbook_json: serde_json::Value = client
+        .get(format!(
+            "{}/api/playbooks/?query=by_object_ids&ids[0]={}",
+            base_url, playbook_id
+        ))
+        .header("Authorization", test_auth_header())
+        .send()
+        .await
+        .expect("GET /playbooks")
+        .json()
+        .await
+        .expect("playbook json");
+    let pb_step = &playbook_json["objs"][0]["stages"][0]["steps"][0];
+    let stage_step_id = pb_step["id"].as_str().expect("stage_step id").to_string();
+    let expected: Vec<(String, String)> = pb_step["tasks"]
+        .as_array()
+        .expect("playbook step tasks")
+        .iter()
+        .map(|t| {
+            (
+                t["id"].as_str().unwrap().to_string(),
+                t["task"]["id"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(expected.len(), 3, "fixture step has three tasks: {pb_step}");
+
+    let body: serde_json::Value = client
+        .get(format!("{}/api/journeys/{}/steps", base_url, journey_id))
+        .header("authorization", test_auth_header())
+        .send()
+        .await
+        .expect("GET /steps")
+        .json()
+        .await
+        .expect("/steps json");
+    let step = body["objs"]
+        .as_array()
+        .expect("objs")
+        .iter()
+        .find(|o| o["stage_step_id"].as_str() == Some(stage_step_id.as_str()))
+        .unwrap_or_else(|| panic!("step {stage_step_id} missing from /steps: {body}"))
+        .clone();
+    let tasks = step["tasks"]
+        .as_array()
+        .expect("/steps entry carries tasks");
+
+    let got: Vec<(String, String)> = tasks
+        .iter()
+        .map(|t| {
+            (
+                t["step_task_id"].as_str().unwrap().to_string(),
+                t["task_id"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got, expected,
+        "/steps tasks must be the playbook's step_task ids, in authored order"
+    );
+    let slugs: Vec<&str> = tasks.iter().map(|t| t["slug"].as_str().unwrap()).collect();
+    assert_eq!(
+        slugs,
+        vec![
+            format!("get-{short}"),
+            format!("retrieve-{short}"),
+            format!("mangle-{short}"),
+        ],
+        "tasks follow authored step_tasks.ord order"
+    );
+    assert!(
+        tasks
+            .iter()
+            .all(|t| !t["name"].as_str().unwrap_or_default().is_empty()),
+        "every task carries its authored name: {step}"
+    );
+}
+
 /// Create a guide whose step NESTS its three :::nushell tasks as children (no
 /// `tasks:` attribute). Exercises step-scoped nested-task authoring.
 fn create_nested_step_tarball(suffix: &str) -> Vec<u8> {

@@ -1,0 +1,41 @@
+# The tasks of every step of a journey's playbook, one row per
+# (playbook_stage, stage_step, step_task), in authored order. Folded onto the
+# `GET /api/journeys/{id}/steps` entries (`JourneyStepStatus.tasks`) so a client
+# can build a dispatch body (`steps[].tasks[].step_task_id`) straight from
+# `/steps`, with no separate playbook lookup.
+#
+# Kept as its own batched query rather than joined into
+# select_step_binding_status_for_journey: that query emits one row per
+# (step, exposed slot), and joining a 1:N task set onto it would fan out the
+# slot rows and corrupt the per-step `done` / `blocked` fold.
+#
+# Pinned, never resolved by path: the walk starts from the journey's own
+# `playbook_id` (a specific playbook VERSION) and follows id FKs down to the
+# exact task versions that playbook version references — the same walk
+# select_playbooks_body uses, so the ids match
+# `GET /api/playbooks/?query=by_object_ids` for that playbook. Deprecation is
+# never consulted (pinned read). Only the task's display name/slug comes from
+# the path-level `task_path_details`, which is version-independent.
+#
+# Order mirrors select_step_binding_status_for_journey and the playbook body:
+# stages by playbook_stages.ord, steps by stage_steps.ord, tasks by
+# step_tasks.ord — the order the dispatch runner executes a step's tasks in.
+#
+# Parameters:
+#   journey_id (UUID)
+SELECT
+    ps.id AS playbook_stage_id,
+    ss.id AS stage_step_id,
+    stk.id AS step_task_id,
+    t.id AS task_id,
+    tpd.name AS task_name,
+    tpd.slug AS task_slug
+FROM rev.journeys j
+JOIN rev.playbook_stages ps ON ps.playbook_id = j.playbook_id
+JOIN rev.stage_steps ss ON ss.stage_id = ps.stage_id
+JOIN rev.step_tasks stk ON stk.step_id = ss.step_id
+JOIN rev.tasks t ON t.id = stk.task_id
+JOIN rev.versioned_objects vo ON vo.id = t.versioned_object_id
+JOIN rev.task_path_details tpd ON tpd.path_id = vo.path_id
+WHERE j.id = :bind(journey_id)::UUID
+ORDER BY ps.ord, ss.ord, stk.ord;

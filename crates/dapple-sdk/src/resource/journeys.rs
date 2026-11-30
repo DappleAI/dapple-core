@@ -122,6 +122,9 @@ impl<'a> JourneysClient<'a> {
     /// `value_slot_id` (the bind target), `value_kind`, and `bound` flag. Use it
     /// to discover which step (e.g. a generate→pick→refine pick step) is awaiting
     /// a binding and which slot to set. Entries are in authored (UUIDv7) order.
+    /// Each entry also lists its `tasks` (`step_task_id`, `task_id`, `name`,
+    /// `slug`) in authored order, pinned to the journey's playbook version, so a
+    /// dispatch can be built from this response alone.
     pub async fn steps(&self, journey_id: Uuid) -> Result<Vec<JourneyStepStatus>, SdkError> {
         #[derive(serde::Serialize)]
         struct Empty {}
