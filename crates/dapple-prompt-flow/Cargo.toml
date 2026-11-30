@@ -41,7 +41,7 @@ pdf_oxide = "0.3.20"
 # SEC EDGAR (`edgar *` commands) — rate-limited async client + HTML flattening
 # for 10-K Item sectioning. Opt-in at call time via DAPPLE_EDGAR_USER_AGENT.
 edgarkit = "0.3.0"
-html2text = "0.16"
+html2text = "0.17"
 regex = "1"
 # DOM-accurate HTML table parsing for the DEF 14A Summary Compensation Table
 # (`edgar_comp`) — name and total must come from the same <tr>, so text
