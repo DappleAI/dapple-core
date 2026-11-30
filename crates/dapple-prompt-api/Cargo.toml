@@ -36,7 +36,7 @@ rand = "0.8.5"
 thiserror = "2.0.17"
 url = "2.5.7"
 jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
-alloy-primitives = "0.8"
+alloy-primitives = "1.7"
 k256 = { version = "0.13", features = ["ecdsa", "ecdsa-core"] }
 sha2 = "0.10"
 hmac = "0.12"
