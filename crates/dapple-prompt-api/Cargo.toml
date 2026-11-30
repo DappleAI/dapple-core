@@ -23,7 +23,7 @@ dapple-parser = { path = "../dapple-parser" }
 dapple-prompt-flow = { path = "../dapple-prompt-flow" }
 dapple-render = { path = "../dapple-render" }
 sqlx = { workspace = true }
-tower-http = { version = "0.6.6", features = ["cors", "normalize-path"] }
+tower-http = { version = "0.7.1", features = ["cors", "normalize-path"] }
 uuid = { version = "1.18.0", features = ["v4", "v7", "serde"] }
 chrono = { version = "0.4.41", features = ["serde"] }
 env_logger = "0.11.8"
