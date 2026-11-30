@@ -415,8 +415,10 @@ the application's JSON error rather than a timeout page.
 
 HTTP client to Conduit's `POST /embed`:
 - 120s timeout — a **per-batch** budget, not per-guide
-- Returns `Ok(None)` on 503 (service unavailable) — graceful degradation;
-  the caller bails before any DB write, so a partial index is impossible
+- Returns `Ok(None)` on 503 (service unavailable). Guide search turns that
+  into its own 503. Ingest bails before any DB write, so a partial index is
+  impossible, and returns `Err` so the response says `embeddings_generated:
+  false` — never report success for a guide with no embeddings
 - Returns `Ok(Some(embeddings))` on success
 
 ### Files

@@ -8,6 +8,12 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 
 ## [Unreleased]
 
+### Fixed
+
+- Guide ingest no longer reports `embeddings_generated: true` when conduit's embedding
+  service answers 503. No embeddings are written in that case, so the response now says
+  `embeddings_generated: false` with an `embeddings_error` naming the 503.
+
 ## [0.1.0] - 2026-11-30
 
 First public release of Dapple Core under the Apache-2.0 license.

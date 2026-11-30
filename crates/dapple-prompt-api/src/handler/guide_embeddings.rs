@@ -192,14 +192,15 @@ async fn generate_embeddings_inner(data: &Arc<AppState>, guide_id: Uuid) -> Resu
                 embeddings.extend(batch.embeddings);
             }
             None => {
-                // 503 from conduit — no embedding service configured. Bail
-                // before any DB write so we never leave a partial index; the
-                // insert below is all-or-nothing by construction.
-                log::info!(
-                    "Conduit embedding service not available; skipping for guide {}",
-                    guide_id
-                );
-                return Ok(());
+                // 503 from conduit: its embedding service is not configured or
+                // not up. Bail before any DB write so we never leave a partial
+                // index (the insert below is all-or-nothing by construction),
+                // and return Err, not Ok: the ingest handlers turn Ok into
+                // `embeddings_generated: true`, which would tell the caller a
+                // guide with no embeddings is searchable.
+                return Err("conduit embedding service is unavailable (503); \
+                     no embeddings were written"
+                    .to_string());
             }
         }
         // Ingest blocks on this call, so a slow guide reports progress instead
