@@ -27,7 +27,7 @@ time = { version = "0.3.41", features = ["formatting"] }
 
 # Nushell engine integration
 nu-engine = "0.109"
-nu-protocol = "0.109"
+nu-protocol = "0.114"
 nu-parser = "0.109"
 nu-cmd-lang = "0.109"
 nu-command = "0.109"
