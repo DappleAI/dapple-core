@@ -1,3 +1,8 @@
+// Nushell commands and their helpers return `nu_protocol::ShellError`, the
+// error type the `Command` API fixes, and it is over clippy's 128-byte
+// `result_large_err` threshold. Clippy 1.98 started linting async helpers
+// for it; boxing would only add a conversion at every `?` into `run`.
+#[allow(clippy::result_large_err)]
 pub mod commands;
 pub mod conduit_client;
 pub mod directives;

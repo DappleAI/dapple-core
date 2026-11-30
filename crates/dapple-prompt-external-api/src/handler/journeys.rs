@@ -291,6 +291,9 @@ pub async fn journeys_post_handler(
 
 /// Validate that every UUID referenced in this create-schema belongs to the
 /// caller's namespace. Returns 404 on the first mismatch.
+// The `Err` is the ready-to-return axum `Response`, which is over clippy's
+// `result_large_err` threshold; handlers return it as-is.
+#[allow(clippy::result_large_err)]
 async fn validate_obj_namespace(
     state: &Arc<ExternalAppState>,
     caller: &ExternalCaller,

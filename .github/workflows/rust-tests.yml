@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # No toolchain action: rust-toolchain.toml is the single source of truth
-      # for BOTH the channel (1.95.0, the sqlx 0.9 MSRV) and the components
+      # for BOTH the channel (1.98.0, the dataflow-rs 4 MSRV) and the components
       # (rustfmt, clippy), and the rustup preinstalled on GitHub runners honors
       # it automatically. The action this replaced asked for `stable` and then
       # got silently overridden by the toolchain file anyway — so it added a

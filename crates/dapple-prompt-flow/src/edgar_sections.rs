@@ -1355,7 +1355,7 @@ Item 7 of this Report contains further detail on the above.
                 .text
                 .contains("referenced under Item 9.01 below"),
             "Item 1.01 body: {}",
-            &sectioned.items[0].text
+            sectioned.items[0].text
         );
         assert!(sectioned.items[1].text.contains("$50 million"));
 
