@@ -36,7 +36,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement through GitHub: use **Report content → Report to repository admins** on the offending issue, pull request or comment (see [GitHub's guide to reporting content](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)). If the behavior isn't tied to a specific piece of content, report it to GitHub via the same guide and mention this repository. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at [info@dappleai.com](mailto:info@dappleai.com). All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 
