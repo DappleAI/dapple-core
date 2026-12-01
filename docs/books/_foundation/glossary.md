@@ -11,12 +11,12 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 
 | Term | Definition |
 |------|------------|
-| **Task** | A single unit of work implemented as a small script. Tasks have clear inputs, outputs, and exit behavior. |
-| **Setup Step** | A dynamic sub-interaction *within* a Stage (one round-trip of work + any operator input) before the user navigates on — the AJAXy part of a pane. Canonical shape: generate → pick → refine. Multi-step stages are the norm. A Step groups Tasks with guaranteed ordering and deterministic artifact passing. |
-| **Stage** | A static *form / pane* the user lands on and advances *between*. Holds one or more Setup Steps (the interactions on that pane). Stage completion is the roll-up of its steps. |
-| **Playbook** | A user-facing orchestration that combines Stages into a full flow. |
-| **Playbook Instance / Run** | A single execution of a Playbook (sometimes called a run or session). The runtime creates one instance per user-triggered execution. |
-| **Journey** | A product-level story or experience composed of one or more Playbooks, UX decisions, branching rules, and longer-lived state. A Journey is higher-level than a Playbook. |
+| **Task** | One Nushell script that does one job. It reads its input from `$in` (the journey's bound values are in `$in.bindings`) and returns `{ payload, signals }`. |
+| **Step** | A dynamic sub-interaction *within* a Stage: one round-trip of work plus any input the user gives for it, before the user moves on. Typical shape: generate → pick → refine. Multi-step stages are the norm. A Step runs its Tasks in order and fails together. |
+| **Stage** | A static *form or pane* the user lands on and moves *between*. Holds one or more Steps. Stage completion is the roll-up of its steps. |
+| **Playbook** | One runnable workflow: an ordered set of Stages and Steps, derived from a guide at ingest and pinned to that guide version. |
+| **Guide** | What an author writes and ingests: one playbook, or a group of playbooks related by topic or function, with their text, tasks and brief packs. Every playbook belongs to a guide. |
+| **Journey** | One user's run of one playbook, pinned to an exact guide version. Running a playbook means creating a journey; there is no separate run object. |
 <!-- ANCHOR_END: core-execution-model -->
 
 <!-- ANCHOR: briefs-and-packs -->
@@ -24,10 +24,9 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 
 | Term | Definition |
 |------|------------|
-| **Brief** | A single prompt-driven operation or small playbook-like fragment intended to be reused inside Playbooks (short for brief instruction). |
-| **BriefGroup** | A logical grouping of related Briefs that must be completed atomically. |
-| **Brief Pack** | A package of Playbooks, Briefs, prompts, example inputs, and metadata intended for distribution. |
-| **Pack Manifest** | The manifest file (YAML/JSON) at the root of a Brief Pack describing playbooks, prompts, examples, required binaries, and metadata. |
+| **Brief** | A versioned container of UI elements (inputs, outputs, markdown, notices) used in the debrief interview. |
+| **BriefGroup** | A logical grouping of related Briefs that must be completed together. |
+| **Brief Pack** | The top of the form hierarchy (pack → groups → briefs → units). Declared in a guide with `:::brief-pack`, linked to that guide version, and attached to a journey when it's created. There is no separate manifest file. |
 <!-- ANCHOR_END: briefs-and-packs -->
 
 <!-- ANCHOR: guides-and-content -->

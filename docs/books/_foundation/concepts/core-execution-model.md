@@ -2,51 +2,80 @@
 
 > **Audience:** Prompt Engineers · Product · Agents · Developers
 
-This document describes the core execution model for dapple-prompt workflows.
+This document describes how Dapple Core runs a workflow, from the smallest unit of work up to the user's session.
+
+```
+Guide (what an author writes and ingests)
+  └── Playbook (one runnable workflow)
+        └── Stage (a pane the user moves between)
+              └── Step (an interaction on that pane)
+                    └── Task (one Nushell script)
+
+Journey = one user's run of one playbook, pinned to one guide version
+```
 
 ---
 
 <!-- ANCHOR: task -->
 ## Task
 
-A Task is the smallest unit of work: a short script or program that performs one clear job (for example: `collect-personal-data`, `format-resume`).
+A Task is the smallest unit of work: one Nushell script that does one clear job (for example: `collect-personal-data`, `format-resume`). Authors write it as a `:::nushell` block in a guide.
+
+**The contract.** A task reads its input from `$in` and returns a record with two fields:
+
+```nushell
+let name = ($in.bindings.name | str trim)
+{
+    payload: { greeting: $"Hello, ($name)!" }    # the task's output
+    signals: { greeted: true }                   # control-plane metadata
+}
+```
+
+- **`$in.bindings`** holds every value the journey has bound so far, keyed by value-slot name: the user's answers and the outputs of earlier steps, including steps in earlier stages. This is how a task should read its inputs.
+- **`payload`** is the task's output. It is stored as the task attempt's `context_data`, passed to the next task in the step, and used to fill the step's computed outputs.
+- **`signals`** reports on the run (counts, flags). `signals.unsafe = true` vetoes the step; see [Step](#step).
+
+Tasks run inside a sandbox: external commands, plugin management and changes to `$env` are blocked when the script is parsed. To call a model, render a document or open a dataset, a task uses Dapple's built-in commands, such as `prompt send`, `document render` and `dataset open`.
 
 **Good Tasks:**
-- Have a single responsibility and minimal external dependencies
-- Accept inputs via `IN_ARTIFACT` or stdin and write outputs to `OUT_DIR`
-- Produce an `artifact.json` describing the primary artifact (path and type)
-- Are idempotent or include resume markers so retries are safe
+- Have a single responsibility.
+- Read their inputs from `$in.bindings`, not from files or the environment.
+- Return everything downstream needs in `payload`.
+- Are safe to run again, because a retry re-runs the whole step.
 
-**Example responsibilities:** Extract structured data from free text, render Markdown to PDF, validate an email address.
+**Example responsibilities:** extract structured data from free text, ask a model to draft a section, render Markdown to PDF.
 <!-- ANCHOR_END: task -->
 
 ---
 
-<!-- ANCHOR: setup-step -->
-## Setup Step
+<!-- ANCHOR: step -->
+<a id="setup-step"></a>
+## Step
 
-A Setup Step is a **dynamic sub-interaction within a [Stage](#stage)** — one round-trip of work (and any operator input it needs) that happens *before* the user navigates to the next stage. If a Stage is a form/pane, the Steps are the AJAXy interactions on that pane: the canonical shape is **generate → pick → refine** (a task generates candidates, the operator picks one, a later step refines the pick). A Step groups Tasks that run in a defined order, with deterministic artifact passing and simple retry/resume.
+A Step is a **dynamic sub-interaction within a [Stage](#stage)**: one round-trip of work, and any input the user gives for it, before the user moves to the next stage. If a Stage is a form or pane, its Steps are the interactions on that pane. The typical shape is **generate → pick → refine**: a task generates candidates, the user picks one, and a later step refines the pick.
 
-**Multi-step stages are the norm** — that is what Steps are *for*. Per-step status (`GET /api/journeys/{id}/steps`) is the fine-grained completion signal a client uses to know *which* sub-interaction is awaiting input.
+**Multi-step stages are the norm**; that is what Steps are for. Per-step status (`GET /api/journeys/{id}/steps`) tells a client *which* interaction is waiting for input.
 
 **Author checklist:**
-- [ ] Define the ordered Task list and expected artifact contract
-- [ ] Document which artifact each Task consumes and produces
-- [ ] Expose the value slots THIS step needs or produces at the step level (`:::step { expose: [...] }`) — see [Value-Slot Overlays](../../journey-planner-guide/value-slot-overlays.md)
+- [ ] List the step's Tasks in the order they should run.
+- [ ] Expose the value slots this step needs or produces on the step itself (`:::step { expose: [...] }`). See [Value-Slot Overlays](../../journey-planner-guide/value-slot-overlays.md).
+- [ ] For each computed output, say where in the payload it comes from (`source_path`).
 
 **Example:** `build-resume-step` runs `collect-personal-data` → `format-resume` → `render-pdf`.
 
-**Execution semantics (fail-together):** A Step is an ordered set of Tasks executed as one fail-together unit — a coherence and retry boundary, not a database transaction (nothing rolls back; task attempts, payloads, and assets are always recorded as history). At runtime the Tasks run sequentially in authored order and the Step **stops on the first failure** — later Tasks do not run (it is not log-and-continue). A Task may **veto** the Step by emitting `signals.unsafe = true`, which ends that task attempt in the terminal `unsafe` phase (so the Step's verdict is `unsafe` — do-not-refire, non-retryable). The Step's **computed outputs publish once, together, at coherent Step completion** — a failed or vetoed Step publishes nothing (outputs are never published per-Task). Retry means re-dispatch (latest-wins).
-<!-- ANCHOR_END: setup-step -->
+**Execution semantics (fail-together).** A Step's Tasks run one at a time, in authored order, and each task's `payload` is passed to the next through `$in`. The step **stops at the first failure**: later tasks don't run. A task can also **veto** the step by returning `signals.unsafe = true`; its attempt ends in the terminal `unsafe` phase, and the step must not be re-run.
+
+A step is a coherence and retry boundary, not a database transaction. Nothing rolls back: every task attempt and payload is kept as history. The step's **computed outputs are bound once, together, when every task has succeeded**. A failed or vetoed step binds nothing. To retry, create a new dispatch for the step; the newest binding of each value wins.
+<!-- ANCHOR_END: step -->
 
 ---
 
 <!-- ANCHOR: stage -->
 ## Stage
 
-A Stage is a **static form / pane** the user lands on; advancing to the next stage (stage N → stage N+1) is the real navigation to the next pane. A Stage holds one or more [Steps](#setup-step) — the dynamic sub-interactions that happen on that pane before the user navigates on. A single-step stage (a pane with one round-trip) is the degenerate case, not the model. Stages can pause for human review, branch, or trigger notifications.
+A Stage is a **static form or pane** the user lands on; moving to the next stage is real navigation to the next pane. A Stage holds one or more [Steps](#step), the interactions on that pane before the user moves on. A single-step stage is the simple case, not the model.
 
-A stage's completion (`GET /api/journeys/{id}/stages`, `done` per stage) is the **roll-up of its steps**: the stage is done when every step is. Author the slots a stage gates on via overlays — at the step level for slots a specific step owns, at the stage level only for slots the whole stage shares.
+A stage's completion (`GET /api/journeys/{id}/stages`, `done` per stage) is the **roll-up of its steps**: the stage is done when every step is. Expose a value slot at the step level when one step owns it, and at the stage level only when the whole stage shares it.
 <!-- ANCHOR_END: stage -->
 
 ---
@@ -54,54 +83,42 @@ A stage's completion (`GET /api/journeys/{id}/stages`, `done` per stage) is the 
 <!-- ANCHOR: playbook -->
 ## Playbook
 
-A Playbook is the runnable orchestration authors build and package. It contains Stages and Steps arranged to produce a user-visible result. Playbooks are the unit you package into Brief Packs and the entity users run.
+A Playbook is one runnable workflow: an ordered set of Stages and their Steps that produces a result for the user. Authors don't create playbooks directly. Ingest derives them from the `:::stage` and `:::step` blocks in a guide.
 
-**Design guidance:** Keep Playbooks focused and composable; prefer many small Playbooks over large monoliths.
+Every playbook belongs to a **guide**. A guide holds a single playbook, or a group of playbooks related by topic or function. Each ingest of a changed guide creates a new, immutable guide version, and the playbooks it produces are pinned to that version.
+
+**Design guidance:** keep playbooks focused. Prefer several small, related playbooks in one guide over one large playbook.
 <!-- ANCHOR_END: playbook -->
-
----
-
-<!-- ANCHOR: playbook-instance -->
-## Playbook Instance / Run
-
-A Playbook Instance (Run) is a single execution of a Playbook. The runtime creates an instance directory where Tasks write `OUT_DIR`, traces, and artifacts for that run.
-<!-- ANCHOR_END: playbook-instance -->
 
 ---
 
 <!-- ANCHOR: journey -->
 ## Journey
 
-A Journey is a product-level story describing user experience over time. A Journey may reference multiple Playbooks and includes UX-level decisions like gating, messaging, and long-lived state.
+A Journey is one user's run of one playbook: the session in which the user answers what the playbook needs and receives its results. Running a playbook *is* creating a journey; there is no separate run object.
 
-Treat Journeys as the product design layer; Playbooks implement runnable chapters within that story.
+A journey is created with an exact guide version and an exact playbook from that version (`guide_id` and `playbook_id`). It stays on that version even after the guide is re-ingested, so a running journey never changes underneath the user. When it's created, the journey is also given the brief packs of its guide version, which describe the questions to ask.
+
+A journey can continue from an earlier one (`predecessor_journey_id`). It then inherits the earlier journey's bound values, and with `fork_stage_id` it can redo the work from a given stage onward.
 
 ```mermaid
 flowchart LR
-  A[User picks Playbook] --> B[Create Journey]
-  B --> C[Debrief BriefPack]
-  C --> D[Dispatch]
-  D --> E[Review & Iterate]
+  A[User picks a playbook] --> B[Create journey]
+  B --> C[Debrief: answer the brief packs]
+  C --> D[Dispatch steps]
+  D --> E[Review and iterate]
 ```
 
-**Key insight:** Users don't interact with Playbooks directly. They experience Journeys. The Journey is the user-facing concept; Playbooks are implementation details.
+**Key insight:** users don't interact with playbooks directly. They experience journeys. The journey is the user-facing concept; the playbook is the definition it runs.
 <!-- ANCHOR_END: journey -->
 
 ---
 
-## Execution Hierarchy
+## What each level provides
 
-```
-Journey (product experience)
-  └── Playbook (runnable orchestration)
-        └── Stage (major phase)
-              └── Setup Step (subgoal)
-                    └── Task (single unit of work)
-```
-
-Each level provides:
-- **Journey:** Long-lived state, UX decisions, multiple Playbooks
-- **Playbook:** Runnable unit, packaged for distribution
-- **Stage:** Phase grouping, human review points
-- **Step:** Ordered Task execution, artifact passing
-- **Task:** Single responsibility, clear inputs/outputs
+- **Guide:** authoring, versioning, and the text and context for its playbooks.
+- **Playbook:** the runnable definition, pinned to a guide version.
+- **Stage:** a pane the user moves between; completion is the roll-up of its steps.
+- **Step:** ordered, fail-together task execution and the user input it needs.
+- **Task:** one responsibility, `$in` in and `{ payload, signals }` out.
+- **Journey:** one user's run of one playbook, holding every value bound along the way.

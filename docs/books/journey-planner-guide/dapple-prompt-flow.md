@@ -47,7 +47,7 @@ flowchart TD
 ```
 
 1. **Playbook is started** by a user action. The runtime creates a Playbook instance and executes Stages in order.
-2. **For each Stage**, the runtime executes its Setup Steps. Each Step runs Tasks in the declared order.
+2. **For each Stage**, the runtime executes its Steps. Each Step runs Tasks in the declared order.
 3. **Tasks execute** with environment variables, input data, and metadata. The runtime collects output and logs after each Task completes.
 4. **After a Step completes**, the runtime may surface a UI action (for human review) if configured.
 

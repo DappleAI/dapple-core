@@ -81,22 +81,22 @@ The `dapple-sdk` crate provides typed Rust access to the platform. The primary e
 <a id="task"></a>
 ### Task
 
-A Task is the smallest unit of work: a short script or program that performs one clear job (for example: `collect-personal-data`, `format-resume`).
+A Task is the smallest unit of work: one Nushell script that does one clear job (for example: `collect-personal-data`, `format-resume`). It reads its input from `$in`, where `$in.bindings` holds every value the journey has bound, keyed by value-slot name, and returns a record `{ payload, signals }`. The `payload` is its output; `signals.unsafe = true` vetoes the step.
 
 **Good Tasks:**
-- Have a single responsibility and minimal external dependencies
-- Accept inputs via `IN_ARTIFACT` or stdin and write outputs to `OUT_DIR`
-- Produce an `artifact.json` describing the primary artifact (path and type)
-- Are idempotent or include resume markers so retries are safe
+- Have a single responsibility
+- Read their inputs from `$in.bindings`, not from files or the environment
+- Return everything downstream needs in `payload`
+- Are safe to run again, because a retry re-runs the whole step
 
 **Example responsibilities:** Extract structured data from free text, render Markdown to PDF, validate an email address.
 
 In the guide authoring workflow, tasks are defined using `:::nushell` directive blocks. The block content becomes the task script, and the block name becomes the task slug.
 
-<a id="setup-step"></a>
-### Setup Step
+<a id="step"></a><a id="setup-step"></a>
+### Step
 
-A Setup Step is a **dynamic sub-interaction within a [Stage](#stage)** — one round-trip of work (and any operator input it needs) that happens *before* the user navigates to the next stage. If a Stage is the form/pane, its Steps are the AJAXy interactions on that pane: the canonical shape is **generate → pick → refine** (a task generates candidates, the operator picks one, a later step refines the pick). The pick is normally one option; for a fan-out (curate *which subset* survives — "keep these 3") declare the pick slot `cardinality: "multi"` and the refine step receives an array. See [Multi-select picks (keep-N)](./value-slot-overlays.md#multi-select-picks-keep-n--curate-a-subset). A Step groups Tasks that run in a defined order, with deterministic artifact passing and simple retry/resume.
+A Step is a **dynamic sub-interaction within a [Stage](#stage)** — one round-trip of work (and any operator input it needs) that happens *before* the user navigates to the next stage. If a Stage is the form/pane, its Steps are the AJAXy interactions on that pane: the canonical shape is **generate → pick → refine** (a task generates candidates, the operator picks one, a later step refines the pick). The pick is normally one option; for a fan-out (curate *which subset* survives — "keep these 3") declare the pick slot `cardinality: "multi"` and the refine step receives an array. See [Multi-select picks (keep-N)](./value-slot-overlays.md#multi-select-picks-keep-n--curate-a-subset). A Step runs its Tasks one at a time in authored order, passing each task's `payload` to the next. It stops at the first failure, and its computed outputs are bound only when every task succeeds.
 
 **Multi-step stages are the norm** — that is what Steps are *for*. A single-step stage is the degenerate case (a form with one round-trip), not the model. Author the value slots a *specific* step needs or **produces** at the step level (`:::step { expose: [...] }`).
 
@@ -147,32 +147,23 @@ Every step that runs tasks needs at least one task (ingest rejects a task-less s
 <a id="stage"></a>
 ### Stage
 
-A Stage is a **static form / pane** the user lands on; advancing to the next stage (stage N → stage N+1) is the real navigation to the next pane. It holds one or more [Steps](#setup-step) — the dynamic sub-interactions on that pane before the user navigates on. Stages can pause for human review, branch, or trigger notifications. A stage's completion is the **roll-up of its steps**: it is `done` when every step is.
+A Stage is a **static form / pane** the user lands on; advancing to the next stage (stage N → stage N+1) is the real navigation to the next pane. It holds one or more [Steps](#step) — the dynamic sub-interactions on that pane before the user navigates on. A stage's completion is the **roll-up of its steps**: it is `done` when every step is.
 
 In guide authoring, stages are defined using `:::stage` blocks. The nesting of `:::step` blocks within a `:::stage` block defines the stage's step sequence.
 
 <a id="playbook"></a>
 ### Playbook
 
-A Playbook is the runnable orchestration authors build and package. It contains Stages and Steps arranged to produce a user-visible result. Playbooks are the unit you package into Brief Packs and the entity users run.
+A Playbook is the runnable orchestration authors build and package. It contains Stages and Steps arranged to produce a user-visible result. Every playbook belongs to a guide; a guide holds a single playbook, or a group of playbooks related by topic or function.
 
-**Design guidance:** Keep Playbooks focused and composable; prefer many small Playbooks over large monoliths.
+**Design guidance:** Keep Playbooks focused; prefer several small, related playbooks in one guide over one large playbook.
 
 In the guide authoring workflow, the playbook is a derived object extracted from the hierarchy of `:::stage` and `:::step` directive blocks. Authors do not create playbooks directly; they emerge from the guide structure.
-
-<!-- REVIEW: Verify this matches current Playbook schema in playbooks.rs -->
-
-<a id="playbook-instance"></a>
-### Playbook Instance / Run
-
-A Playbook Instance (Run) is a single execution of a Playbook. The runtime creates an instance directory where Tasks write `OUT_DIR`, traces, and artifacts for that run.
 
 <a id="journey"></a>
 ### Journey
 
-A Journey is a product-level story describing user experience over time. A Journey may reference multiple Playbooks and includes UX-level decisions like gating, messaging, and long-lived state.
-
-Treat Journeys as the product design layer; Playbooks implement runnable chapters within that story.
+A Journey is one user's run of one playbook, pinned to an exact guide version: the session in which the user answers what the playbook needs and receives its results. Running a playbook *is* creating a journey; there is no separate run object. A journey stays on its guide version even after the guide is re-ingested.
 
 ```mermaid
 flowchart LR
@@ -193,8 +184,7 @@ flowchart LR
 |---------|-------------|
 | **Brief** | A versioned container for UI elements (inputs, outputs, markdown) used in debrief interviews |
 | **BriefGroup** | An atomic collection of related Briefs that must be completed together |
-| **Brief Pack** | A distributable package containing BriefGroups, assigned to Journeys at creation time |
-| **Pack Manifest** | The manifest file (YAML/JSON) at the root of a Brief Pack describing contents and metadata |
+| **Brief Pack** | The top of the form hierarchy: a set of BriefGroups declared in a guide with `:::brief-pack`, linked to that guide version and attached to Journeys at creation time |
 
 **Key rule -- BriefGroup atomicity:** Users must complete all Briefs in a BriefGroup together. Your UI should present all BriefUnits from a single BriefGroup as one form section/screen. A debrief form-screen (a BriefGroup) is distinct from a playbook **step** — a step is a generate→pick→refine sub-interaction within a stage, surfaced via `GET /api/journeys/{id}/steps`.
 
