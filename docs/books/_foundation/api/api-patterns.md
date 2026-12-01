@@ -970,7 +970,7 @@ See [Composing Steps & Stages](./composing-steps-stages.md) for details.
 4. POST /api/brief-packs/        → Create journey-assignable packs
 ```
 
-See [Brief Pack Manifest](./brief-pack-manifest.md) for details.
+Guides normally declare brief packs with `:::brief-pack` blocks instead, and ingest creates all four for you.
 
 ### Setup Documentation Content
 

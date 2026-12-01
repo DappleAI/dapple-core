@@ -13,8 +13,7 @@ This document describes the Brief system used for debrief interviews and user da
 |---------|-------------|
 | **Brief** | A versioned container for UI elements (inputs, outputs, markdown) used in debrief interviews |
 | **BriefGroup** | An atomic collection of related Briefs that must be completed together |
-| **Brief Pack** | A distributable package containing BriefGroups, assigned to Journeys at creation time |
-| **Pack Manifest** | The manifest file (YAML/JSON) at the root of a Brief Pack describing contents and metadata |
+| **Brief Pack** | The top of the form hierarchy: a set of BriefGroups declared in a guide, linked to that guide version and attached to Journeys at creation time |
 <!-- ANCHOR_END: overview -->
 
 ---
@@ -133,14 +132,9 @@ When designing debrief interviews:
 ---
 
 <!-- ANCHOR: manifest -->
-## Pack Manifest
+## Where brief packs come from
 
-The Pack Manifest is a YAML or JSON file at the root of a Brief Pack describing:
+Brief packs are authored in a guide, with `:::brief-pack` blocks, and their display text lives in the guide's Fluent files. There is no separate manifest file. Ingest turns each block into a versioned brief pack with its groups, briefs and units, linked to the guide version being ingested.
 
-- Pack metadata (name, version, description)
-- BriefGroups and their contained Briefs
-- Required prompts and examples
-- Dependencies and required binaries
-
-See the [Brief Pack Manifest](../../journey-planner-guide/briefs/brief-pack-manifest.md) chapter for the full specification.
+When a journey is created without explicit `brief_pack_ids`, it is given every brief pack of its guide version. See [Directive Blocks](../../journey-planner-guide/directive-blocks.md#brief_pack) for the authoring syntax.
 <!-- ANCHOR_END: manifest -->
