@@ -16,6 +16,7 @@ on:
       - examples/**
       - crates/dapple-data/migrations/**
       - crates/dapple-prompt-api/src/bin/dapple-admin.rs
+      - crates/dapple-prompt-conduit/**
       - Cargo.lock
       - rust-toolchain.toml
       - .github/workflows/quickstart.yml
@@ -46,6 +47,18 @@ jobs:
 
       - name: Run the hello-dapple example
         run: docker compose run --rm example
+      # Every guide in examples/guides/ with an answers file in examples/answers/
+      # runs end to end, on the stub model (no API key in CI).
+      - name: Run every example guide
+        run: |
+          DAPPLE_TOKEN=$(docker compose exec -T api dapple-admin create-token --email ci@example.com --token-name examples)
+          export DAPPLE_TOKEN
+          for answers in examples/answers/*.json; do
+            guide="examples/guides/$(basename "$answers" .json)"
+            echo "::group::$guide"
+            python3 examples/run-guide.py "$guide" "$answers"
+            echo "::endgroup::"
+          done
 
       - name: Show service logs
         if: failure()

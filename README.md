@@ -222,7 +222,7 @@ Everything is stored in PostgreSQL 18 with pgvector. Redis is an optional cache.
 
 Planned work is tracked as [issues labelled `roadmap`](https://github.com/DappleAI/dapple-core/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap). Next up:
 
-- More example guides, including ones that call a model.
+- More example guides, including ones that use datasets and documents.
 - Monthly releases with signed, attested artifacts.
 - OpenSSF Scorecard and Best Practices.
 - Flow control: conditions, retries and branches authored in the guide.
