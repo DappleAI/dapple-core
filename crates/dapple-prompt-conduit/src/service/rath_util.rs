@@ -78,6 +78,11 @@ fn model_url(model: &str, default_scheme: &str, default_key_env: &str) -> String
     }
 }
 
+/// The provider scheme of a rath model URL (`openai:///tts-1?...` → `openai`).
+pub fn provider_scheme(model_url: &str) -> &str {
+    model_url.split(":///").next().unwrap_or(model_url)
+}
+
 /// Build a Fal model URL, pinning the API-key env var to `FAL_AUTH_KEY`.
 pub fn fal_model_url(model: &str) -> String {
     model_url(model, "fal", FAL_API_KEY_ENV)
@@ -114,6 +119,9 @@ pub async fn image_bytes(
     match data {
         ImageData::Url { url } => download(http, url).await.map_err(ConduitError::ImageError),
         ImageData::Base64 { data, .. } => decode_base64(data).map_err(ConduitError::ImageError),
+        other => Err(ConduitError::ImageError(format!(
+            "unsupported rath image result: {other:?}"
+        ))),
     }
 }
 
@@ -134,6 +142,9 @@ pub async fn video_bytes(
             let bytes = decode_base64(data).map_err(ConduitError::VideoError)?;
             Ok((bytes, mime_type.clone()))
         }
+        other => Err(ConduitError::VideoError(format!(
+            "unsupported rath video result: {other:?}"
+        ))),
     }
 }
 

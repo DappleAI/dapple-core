@@ -16,6 +16,7 @@ use crate::error::ConduitError;
 use crate::service::rath_util;
 use async_trait::async_trait;
 use rath::audio::tts::{TtsOptions, TtsRequest};
+use rath::audio::voice::Voice;
 use serde_json::{Map, Value};
 
 /// rath-backed OpenAI TTS backend.
@@ -60,20 +61,23 @@ impl Default for RathTtsBackend {
 impl TtsBackend for RathTtsBackend {
     async fn synthesize(&self, request: &TtsGenRequest) -> Result<TtsGenResult, ConduitError> {
         let url = rath_util::openai_model_url(&request.model);
-        let req = TtsRequest {
-            input: request.input.clone(),
-            voice: request.voice.clone(),
-            // The model is carried in the URL path; leave `model` None so we
-            // don't double-specify it.
-            model: None,
-            format: request.format.clone(),
-            provider_config: Self::provider_config(request),
-        };
-        let client = TtsOptions {
-            provider_config: None,
+        // The model is carried in the URL path, so the request doesn't name it.
+        let mut req = TtsRequest::new(request.input.clone());
+        if let Some(voice) = &request.voice {
+            // rath scopes a voice ID to the provider that defined it and
+            // rejects a mismatch, so scope it to the URL's provider.
+            req = req.with_voice(Voice::id(rath_util::provider_scheme(&url), voice.clone()));
         }
-        .create(&url)
-        .map_err(rath_util::tts_err)?;
+        if let Some(format) = &request.format {
+            req = req.with_format(format.clone());
+        }
+        if let Some(cfg) = Self::provider_config(request) {
+            req = req.with_provider_config(cfg);
+        }
+        let client = TtsOptions::default()
+            .create(&url)
+            .await
+            .map_err(rath_util::tts_err)?;
         let response = client
             .synthesize_speech(&req)
             .await
