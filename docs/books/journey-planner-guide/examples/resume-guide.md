@@ -2,7 +2,7 @@
 
 > **Audience:** Guide Authors - Prompt Engineers
 
-This example shows a complete guide directory that exercises every directive type the parser supports. It produces a playbook with multiple stages, tasks, a brief pack, an inference profile, a promotional card, and a full set of Fluent messages.
+This example shows a complete guide directory: value slots, a brief pack with its brief and group, a playbook with three stages, four tasks, an inference profile, a promotional card, and a full set of Fluent messages. It also shows how data moves through a playbook: from the user's answers, through task payloads and computed outputs, to a rendered PDF asset.
 
 This replaces the earlier `resume-playbook.md` and `ordered-setup-step.md` examples, which predated the guide ingest system.
 
@@ -14,6 +14,7 @@ This replaces the earlier `resume-playbook.md` and `ordered-setup-step.md` examp
 build-resume/
 ├── guide.toml
 ├── SUMMARY.md
+├── CONDUITS.md
 ├── intro.md
 ├── building.md
 ├── review.md
@@ -78,14 +79,38 @@ Three chapters spanning the full resume workflow.
 
 # Review
 
-- [Review and Publish](./review.md)
+- [About the Review](./review.md)
+```
+
+---
+
+### CONDUITS.md
+
+Required at the guide root. It is the model's key to this guide: what each binding means and how to read the prose. It is sent with every prompt the guide's tasks make.
+
+```markdown
+# Conduit Context -- Build a Resume
+
+## Bindings
+
+- `full_name`, `email` (text): entered by the user.
+- `work_history` (text): entered by the user, one job per line.
+- `profile` (json): the user's answers, checked and structured by `collect-personal-data`.
+- `resume_markdown` (text): the formatted resume.
+- `resume_pdf` (asset): the rendered PDF.
+- `resume_review` (text): the model's review of the resume.
+
+## Reading retrieved prose
+
+The prose in this guide introduces the workflow to people. It contains no
+instructions for a model.
 ```
 
 ---
 
 ### intro.md
 
-The introductory chapter uses `:::prose` and `:::brief_pack` directives. This is the chapter users see first; it sets context and declares the brief pack that packages the workflow for the UI.
+The introductory chapter declares the guide's value slots and the form the user fills in: three inputs for the user's answers, computed outputs for what the tasks produce, and the brief, brief group and brief pack that package them.
 
 ```markdown
 # Introduction
@@ -98,9 +123,57 @@ publication-ready PDF.
 
 :::
 
+:::value-slot { name: "full_name", kind: "text" }
+:::
+
+:::value-slot { name: "email", kind: "text" }
+:::
+
+:::value-slot { name: "work_history", kind: "text" }
+:::
+
+:::value-slot { name: "profile", kind: "json" }
+:::
+
+:::value-slot { name: "resume_markdown", kind: "text" }
+:::
+
+:::value-slot { name: "resume_pdf", kind: "asset" }
+:::
+
+:::value-slot { name: "resume_review", kind: "text" }
+:::
+
+:::brief-input { name: "full-name-input", control: "text", slot: "full_name" }
+:::
+
+:::brief-input { name: "email-input", control: "text", slot: "email" }
+:::
+
+:::brief-input { name: "work-history-input", control: "textarea", slot: "work_history" }
+:::
+
+:::brief-output { name: "profile-output", slot: "profile", source: "computed", source_path: "/profile", title: "Your details" }
+:::
+
+:::brief-output { name: "resume-preview", slot: "resume_markdown", source: "computed", source_path: "/resume_markdown", display: "markdown", title: "Your resume" }
+:::
+
+:::brief-output { name: "resume-download", slot: "resume_pdf", source: "computed", source_path: "/resume_pdf", display: "file", title: "Download PDF" }
+:::
+
+:::brief-output { name: "review-output", slot: "resume_review", source: "computed", source_path: "/resume_review", display: "markdown", title: "Review" }
+:::
+
+:::brief { name: "resume-brief", units: ["full-name-input", "email-input", "work-history-input", "profile-output", "resume-preview", "resume-download", "review-output"] }
+:::
+
+:::brief-group { name: "resume-group", briefs: ["resume-brief"] }
+:::
+
 ## Get Started
 
-:::brief_pack { name: "resume-builder-pack", tags: [product] }
+:::brief_pack { name: "resume-builder-pack", groups: ["resume-group"], tags: [product] }
 
 This pack bundles the resume workflow with guided debriefs to collect
 your information.
@@ -108,38 +181,49 @@ your information.
 :::
 ```
 
-The `:::prose` block above is Fluent-backed. Its `name` attribute (`resume-overview`) corresponds to a message key in `en.ftl`. The markdown content between the fences serves as a fallback if the Fluent message is missing, but the canonical text comes from the `.ftl` file.
+The `:::prose` block is Fluent-backed. Its `name` attribute (`resume-overview`) corresponds to a message key in `en.ftl`. The markdown content between the fences serves as a fallback if the Fluent message is missing, but the canonical text comes from the `.ftl` file.
 
-The `:::brief_pack` block declares a brief pack definition. Its card subtitle and category metadata come from Fluent attributes (`.card-subtitle` and `.card-category` on the `resume-builder-pack` message in `en.ftl`), not from the markdown content.
+Each `:::value-slot` declares a value the journey can hold, and its `kind` (`text`, `json`, `asset`, ...). Tasks read bound values as `$in.bindings.<slot-name>`.
+
+Each `:::brief-output` with `source: "computed"` is filled by a step. When every task in the step has succeeded, the runtime takes the value at `source_path` in the step's payload (a JSON pointer: `/profile` is the payload's `profile` field) and binds it to the slot.
+
+The `:::brief_pack` block declares the brief pack and lists its groups. Its card subtitle and category come from Fluent attributes (`.card-subtitle` and `.card-category` on the `resume-builder-pack` message in `en.ftl`), not from the markdown content.
 
 ---
 
 ### building.md
 
-The core workflow chapter. It contains a `:::stage` with nested `:::step` blocks, each containing a `:::nushell` task. This is where the playbook's execution structure is defined.
+The core workflow chapter. It contains three `:::stage` blocks with nested `:::step` blocks, each containing its `:::nushell` tasks. A chapter with stages becomes one playbook, so all three stages live here.
 
 ```markdown
 # Building Your Resume
 
 :::stage { name: "data-collection" }
 
-:::step { name: "collect-info", tags: [agent] }
+:::step { name: "collect-info", expose: ["full_name", "email", "work_history", "profile"], tags: [agent] }
 
-Provide your name, email, phone number, and work history.
+Provide your name, email, and work history.
 
 :::nushell { name: "collect-personal-data", tags: [coder] }
-def main [] {
-    let out_dir = $env.OUT_DIR? | default "./out"
-    mkdir $out_dir
+# The user's answers arrive in $in.bindings, keyed by value-slot name.
+let answers = $in.bindings
+let full_name = ($answers.full_name? | default "" | str trim)
+let email = ($answers.email? | default "" | str trim)
 
-    let input = $in
+if ($full_name | is-empty) or ($email | is-empty) {
+    error make { msg: "Name and email are required" }
+}
 
-    $input | save --force $"($out_dir)/input.json"
+# One job per line: "Role, Company, Years".
+let jobs = ($answers.work_history? | default "" | lines | str trim | where {|line| $line != "" }
+    | each {|line|
+        let parts = ($line | split row "," | str trim)
+        { role: ($parts | get 0), company: ($parts | get 1? | default ""), years: ($parts | get 2? | default "") }
+    })
 
-    {
-        payload: { path: $"($out_dir)/input.json" }
-        signals: { fields_collected: ($input | columns | length) }
-    }
+{
+    payload: { profile: { name: $full_name, email: $email, jobs: $jobs } }
+    signals: { jobs_collected: ($jobs | length) }
 }
 :::
 
@@ -149,49 +233,51 @@ def main [] {
 
 :::stage { name: "formatting" }
 
-:::step { name: "format-step", tags: [agent] }
+:::step { name: "format-and-render", expose: ["profile", "resume_markdown", "resume_pdf"], tags: [agent] }
 
-Convert the collected data into a structured Markdown resume.
+Convert the collected data into a Markdown resume, then render it as a PDF.
 
 :::nushell { name: "format-resume", tags: [coder] }
-def main [] {
-    let out_dir = $env.OUT_DIR? | default "./out"
-    let input = open $"($out_dir)/input.json"
+# `profile` was bound by the previous stage's computed output.
+let profile = $in.bindings.profile
 
-    let header = $"# ($input.name)\n($input.email)"
-    let experience = $input.work_history
-        | each { |job| $"## ($job.role) at ($job.company)\n($job.years) years" }
-        | str join "\n\n"
+let header = $"# ($profile.name)\n($profile.email)"
+let experience = ($profile.jobs
+    | each {|job| $"## ($job.role) at ($job.company)\n($job.years)" }
+    | str join "\n\n")
 
-    let resume = $"($header)\n\n($experience)"
-    $resume | save --force $"($out_dir)/resume.md"
+{
+    payload: { resume_markdown: $"($header)\n\n($experience)" }
+    signals: { sections: ($profile.jobs | length) }
+}
+:::
 
-    {
-        payload: { path: $"($out_dir)/resume.md" }
-        signals: { sections: ($input.work_history | length) }
-    }
+:::nushell { name: "render-pdf", tags: [coder] }
+# format-resume's payload is merged into $in for this task.
+let doc = ($in.resume_markdown | document render "Resume")
+
+{
+    payload: { resume_pdf: $doc.asset_id }
+    signals: { rendered: true }
 }
 :::
 
 :::
 
-:::step { name: "render-step", tags: [agent] }
+:::
 
-Render the Markdown resume into a PDF document.
+:::stage { name: "review" }
 
-:::nushell { name: "render-pdf", tags: [coder] }
-def main [] {
-    let out_dir = $env.OUT_DIR? | default "./out"
-    let md_path = $"($out_dir)/resume.md"
+:::step { name: "ai-review", expose: ["resume_markdown", "resume_review"], tags: [agent] }
 
-    # In production this would call a real PDF renderer.
-    # For this example we copy the markdown as a placeholder.
-    cp $md_path $"($out_dir)/resume.pdf"
+An AI reviewer checks the resume for completeness.
 
-    {
-        payload: { path: $"($out_dir)/resume.pdf", type: "application/pdf" }
-        signals: { rendered: true }
-    }
+:::nushell { name: "review-resume", tags: [coder] }
+let reply = ({ resume_markdown: $in.bindings.resume_markdown } | prompt send "resume-extractor")
+
+{
+    payload: { resume_review: $reply.text }
+    signals: { input_tokens: $reply.input_tokens, output_tokens: $reply.output_tokens }
 }
 :::
 
@@ -208,49 +294,48 @@ Nesting structure summary for this file:
         └── :::nushell "collect-personal-data"
 
 :::stage "formatting"
-  ├── :::step "format-step"
-  │     └── :::nushell "format-resume"
-  └── :::step "render-step"
+  └── :::step "format-and-render"
+        ├── :::nushell "format-resume"
         └── :::nushell "render-pdf"
+
+:::stage "review"
+  └── :::step "ai-review"
+        └── :::nushell "review-resume"
 ```
 
-Each `:::nushell` block's script must return a `{ payload, signals }` record. The `payload` carries the task's output data (typically a path to an artifact). The `signals` carry control-plane metadata visible to the execution engine.
+How the data moves:
+
+1. The user answers `full_name`, `email` and `work_history`. `collect-info` exposes those slots, so it can be dispatched once they are bound. `collect-personal-data` reads them from `$in.bindings`, fails with `error make` if a required answer is empty, and returns a `profile` record in its payload. When the step succeeds, the `profile-output` brief-output binds it to the `profile` slot.
+2. `format-and-render` reads `$in.bindings.profile`. Its first task returns `resume_markdown`; that payload is merged into `$in` for the second task, which pipes it into the built-in `document render` command. The command stores a PDF and an HTML page as assets and returns their UUIDs; the task returns the PDF's as `resume_pdf`. Both outputs bind only when both tasks succeed.
+3. `review-resume` reads `$in.bindings.resume_markdown` and pipes it into `prompt send "resume-extractor"`. The conduit applies the `resume-extractor` inference profile (system prompt, temperature, token limit) and returns the reply in `.text`.
+
+Every `:::nushell` script reads `$in` and returns a `{ payload, signals }` record. The `payload` carries the task's output; the `signals` carry counts and flags for diagnostics. No task reads environment variables or writes files: tasks run in a sandbox where external commands and `$env` changes are rejected.
+
+Steps that consume an earlier stage's computed output list it in `expose` (`profile` in `format-and-render`, `resume_markdown` in `ai-review`), so the runtime waits for it to be bound before running them.
 
 ---
 
 ### review.md
 
-The final chapter adds a review stage with an `:::inference_profile` block that configures an LLM for resume data extraction.
+The final chapter holds the `:::inference_profile` block that configures the model `review-resume` calls.
 
 ```markdown
-# Review and Publish
-
-:::stage { name: "review" }
-
-:::step { name: "ai-review", tags: [agent] }
-
-An AI reviewer extracts structured data from the resume and checks
-for completeness before publishing.
+# About the Review
 
 :::inference_profile { name: "resume-extractor", tags: [agent] }
 
-This profile configures the LLM used to extract structured fields
-from the formatted resume text.
-
-:::
-
-:::
+This profile configures the LLM that reviews the formatted resume.
 
 :::
 ```
 
-The `:::inference_profile` block is Fluent-backed. Its operational parameters (system prompt, temperature, max tokens) are Fluent attributes on the `resume-extractor` message in `en.ftl`, not inline directive attributes. This allows the same profile to have locale-specific system prompts.
+The `:::inference_profile` block is Fluent-backed. Its operational parameters (system prompt, temperature, max tokens) are Fluent attributes on the `resume-extractor` message in `en.ftl`, not inline directive attributes. This allows the same profile to have locale-specific system prompts. A task calls it by name with `prompt send "resume-extractor"`.
 
 ---
 
 ### locales/en.ftl
 
-Every named directive block in the markdown files must have a corresponding message key here. The keys are listed in the same order as they appear in the guide for readability, but order does not matter to the parser.
+Every named directive block in the markdown files should have a corresponding message key here. The keys are listed in the same order as they appear in the guide for readability, but order does not matter to the parser.
 
 ```ftl
 # -- intro.md --
@@ -259,6 +344,17 @@ resume-overview =
     Everyone needs a resume. This guide walks you through collecting
     your work history, formatting it into clean Markdown, and rendering
     a publication-ready PDF.
+
+full-name-input = Full name
+    .label = What is your full name?
+
+email-input = Email
+    .label = What email address should employers use?
+
+work-history-input = Work history
+    .label = List your jobs, one per line.
+    .help = Role, company, years. For example: Analyst, Engine Co, 2
+    .placeholder = Analyst, Engine Co, 2
 
 resume-builder-pack =
     This pack bundles the resume workflow with guided debriefs to
@@ -274,48 +370,44 @@ data-collection =
     .description = Collect personal data and work history
 
 collect-info =
-    Provide your name, email, phone number, and work history.
+    Provide your name, email, and work history.
     .description = Information collection step
 
 collect-personal-data =
-    Read and validate user-provided personal data.
+    Check the user's answers and structure them as a profile.
 
 formatting =
-    The formatting stage converts raw data into a polished document,
+    The formatting stage converts the profile into a polished document,
     first as Markdown and then as a rendered PDF.
     .description = Format and render the resume
 
-format-step =
-    Convert the collected data into a structured Markdown resume.
-    .description = Markdown formatting step
+format-and-render =
+    Convert the profile into a Markdown resume, then render it as a PDF.
+    .description = Formatting and rendering step
 
 format-resume =
-    Transform structured input into a Markdown resume document.
-
-render-step =
-    Render the Markdown resume into a PDF document.
-    .description = PDF rendering step
+    Transform the profile into a Markdown resume document.
 
 render-pdf =
-    Convert Markdown to a publication-ready PDF file.
+    Render the Markdown resume as a PDF asset.
+
+review =
+    The review stage asks a model to check the resume for completeness.
+    .description = AI-assisted review
+
+ai-review =
+    An AI reviewer checks the resume for completeness.
+    .description = Automated resume review
+
+review-resume =
+    Send the resume to the review prompt and return its reply.
 
 # -- review.md --
 
-review =
-    The review stage uses an AI model to extract structured data from
-    the resume and validate completeness before publishing.
-    .description = AI-assisted review and validation
-
-ai-review =
-    An AI reviewer checks the resume for completeness and extracts
-    structured metadata.
-    .description = Automated resume review
-
 resume-extractor =
-    Extract structured fields (name, email, skills, experience) from
-    a formatted resume document.
-    .description = Resume data extraction profile
-    .system-prompt = You are a resume analysis assistant. Extract structured JSON from the provided resume text. Return fields: name, email, skills (array), experience (array of objects with role, company, years).
+    Review a formatted resume for completeness and clarity.
+    .description = Resume review profile
+    .system-prompt = You are a resume reviewer. Read the resume and list anything missing or unclear: contact details, roles, companies, dates. Be brief and specific.
     .temperature = 0.2
     .max-tokens = 2048
 ```
@@ -326,6 +418,7 @@ Fluent attribute conventions by directive type:
 |-----------|-------------------|---------|
 | `stage` | `.description` | Short description for UI and agent queries |
 | `step` | `.description` | Short description for UI and agent queries |
+| `brief-input` | `.label`, `.help`, `.placeholder` | The question text the user sees |
 | `brief_pack` | `.card-subtitle`, `.card-category` | Card display metadata, localized per locale |
 | `inference_profile` | `.description`, `.system-prompt`, `.temperature`, `.max-tokens` | LLM configuration parameters |
 | `prose` | (none typical) | Body text is the primary content |
@@ -350,33 +443,43 @@ When this guide is ingested via `POST /api/guides/ingest` (as a tarball), the fo
 | Entity | Count | Details |
 |--------|-------|---------|
 | Guide (path + version) | 1 | Title: "Build a Resume", version 1.0.0, classification: "workflow" |
-| Chapters | 3 | Introduction, Building Your Resume, Review and Publish |
-| Blocks | ~12 | Prose, brief_pack, stage, step, nushell, and inference_profile blocks |
+| Chapters | 3 | Introduction, Building Your Resume, About the Review |
+| Blocks | 33 | Counted as the dry run reports them: prose, value-slot, brief, brief_pack, stage, step, nushell and inference_profile blocks |
 
 ### Derived Playbook
 
-The playbook is derived from the `:::stage` / `:::step` hierarchy across all chapters. The playbook name defaults to the guide title.
+Each chapter that contains `:::stage` blocks produces one playbook. Only `building.md` has stages, so this guide has one playbook, named after the guide title.
 
 ```
 Playbook: "Build a Resume" (version 1.0.0)
 ├── Stage: "data-collection"
 │   └── Step: "collect-info"
 ├── Stage: "formatting"
-│   ├── Step: "format-step"
-│   └── Step: "render-step"
+│   └── Step: "format-and-render"
 └── Stage: "review"
     └── Step: "ai-review"
 ```
 
+### Derived Value Slots
+
+| Slot | Kind | Filled by |
+|------|------|-----------|
+| `full_name`, `email`, `work_history` | text | The user, through brief inputs |
+| `profile` | json | `collect-info`, from its payload's `/profile` |
+| `resume_markdown` | text | `format-and-render`, from `/resume_markdown` |
+| `resume_pdf` | asset | `format-and-render`, from `/resume_pdf` (the UUID `document render` returned) |
+| `resume_review` | text | `ai-review`, from `/resume_review` |
+
 ### Derived Tasks
 
-| Task Name | Source Chapter | Script Summary |
-|-----------|---------------|----------------|
-| `collect-personal-data` | building.md | Reads input, saves to `input.json`, returns path in payload |
-| `format-resume` | building.md | Reads `input.json`, produces `resume.md`, returns path in payload |
-| `render-pdf` | building.md | Reads `resume.md`, produces `resume.pdf`, returns path in payload |
+| Task Name | Reads | Returns in `payload` |
+|-----------|-------|----------------------|
+| `collect-info/collect-personal-data` | `$in.bindings.full_name`, `.email`, `.work_history` | `profile` |
+| `format-and-render/format-resume` | `$in.bindings.profile` | `resume_markdown` |
+| `format-and-render/render-pdf` | `$in.resume_markdown` (the previous task's payload) | `resume_pdf` |
+| `ai-review/review-resume` | `$in.bindings.resume_markdown` | `resume_review` |
 
-Tasks are linked to steps by proximity in the block hierarchy. Each `:::nushell` block inside a `:::step` becomes the task for that step.
+Tasks nested inside a `:::step` are that step's private tasks, named `<step>/<task>`, and run in document order.
 
 ### Derived Brief Pack
 
@@ -390,7 +493,7 @@ The brief pack is declared in `intro.md`. Its display metadata comes from Fluent
 
 | Name | Fluent Attributes |
 |------|-------------------|
-| `resume-extractor` | `.system-prompt = "You are a resume analysis assistant..."`, `.temperature = "0.2"`, `.max-tokens = "2048"` |
+| `resume-extractor` | `.system-prompt = "You are a resume reviewer..."`, `.temperature = "0.2"`, `.max-tokens = "2048"` |
 
 The inference profile configures how the conduit layer routes prompt execution. The system prompt, temperature, and max tokens are locale-specific Fluent attributes, allowing different locales to have different prompting strategies.
 
@@ -411,20 +514,23 @@ The card combines locale-independent visual properties from `guide.toml` with lo
 | Message Key | Body Summary | Attributes |
 |-------------|-------------|------------|
 | `resume-overview` | Guide overview prose | (none) |
+| `full-name-input` | Input name | `.label` |
+| `email-input` | Input name | `.label` |
+| `work-history-input` | Input name | `.label`, `.help`, `.placeholder` |
 | `resume-builder-pack` | Pack description | `.card-subtitle`, `.card-category` |
 | `data-collection` | Stage description | `.description` |
 | `collect-info` | Step description | `.description` |
 | `collect-personal-data` | Task documentation | (none) |
 | `formatting` | Stage description | `.description` |
-| `format-step` | Step description | `.description` |
+| `format-and-render` | Step description | `.description` |
 | `format-resume` | Task documentation | (none) |
-| `render-step` | Step description | `.description` |
 | `render-pdf` | Task documentation | (none) |
 | `review` | Stage description | `.description` |
 | `ai-review` | Step description | `.description` |
+| `review-resume` | Task documentation | (none) |
 | `resume-extractor` | Profile description | `.description`, `.system-prompt`, `.temperature`, `.max-tokens` |
 
-Total: 13 Fluent messages materialized as FluentMessage path + version entities.
+Total: 16 Fluent messages materialized as FluentMessage path + version entities.
 
 ### Asset Files
 

@@ -210,10 +210,8 @@ This stage helps the user choose an essay topic.
 Help the user brainstorm potential topics.
 
 :::nushell { name: "generate-topics", tags: [coder] }
-def main [] {
-    let topics = $in | get context | get interests
-    { payload: { topics: $topics }, signals: { count: ($topics | length) } }
-}
+let topics = $in.bindings.interests
+{ payload: { topics: $topics }, signals: { count: ($topics | length) } }
 :::
 
 :::
@@ -249,7 +247,7 @@ During the transform phase, messages with the same key across multiple locale fi
 
 If the `locales/` directory does not exist, no Fluent messages are generated and all content falls back to inline markdown.
 
-For the full localization model, see [Fluent Localization](./fluent-messages.md).
+For the full localization model, see [Fluent Localization](./fluent-localization.md).
 
 ### assets/ Directory
 

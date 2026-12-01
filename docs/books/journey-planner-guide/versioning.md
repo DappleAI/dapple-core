@@ -182,7 +182,7 @@ Guides support the standard deprecation pattern via DELETE with three levels:
 
 The `object_id` in DELETE requests refers to the **path** object ID (not the version object ID). Deprecation can also be declared in `guide.toml` via the `[deprecation]` table, which is applied during ingest.
 
-For full API examples, see the [API Consumer Guide — Guides and Directives](../api-consumer-guide/guides-and-directives.md).
+For full API examples, see the [API Consumer Guide — Guide Ingest API](../api-consumer-guide/ingest-api.md).
 
 ---
 
@@ -231,28 +231,15 @@ BriefPack v1.0.0
 
 ### Upgrading Prompt Versions
 
-```nushell
-# Old: hardcoded version
-let prompt_id = "resume-extractor.v1"
-
-# New: use environment variable with fallback
-let prompt_id = $env.PROMPT_ID? | default "resume-extractor.v2"
-```
-
-### Handling Version Mismatches
+A task names its prompt in `prompt send`. The engine gives tasks no environment variables, so there is no runtime switch: to move a task to a new prompt, change the name in the script and re-ingest the guide.
 
 ```nushell
-def main [] {
-    let expected_version = "2"
-    let actual = $env.PROMPT_VERSION? | default "unknown"
-
-    if $actual != $expected_version {
-        print $"Warning: Expected prompt v($expected_version), got v($actual)"
-    }
-
-    # Continue with version-aware logic...
-}
+# Before: let reply = ($in.bindings.resume_text | prompt send "resume-extractor.v1")
+let reply = ($in.bindings.resume_text | prompt send "resume-extractor.v2")
+{ payload: { extracted: $reply }, signals: { prompt: "resume-extractor.v2" } }
 ```
+
+Re-ingesting creates a new guide version. Journeys already pinned to the old version keep calling the old prompt; new journeys use the new one.
 
 ---
 

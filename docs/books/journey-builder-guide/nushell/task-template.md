@@ -2,159 +2,104 @@
 
 > **Audience:** Backend Developers · Prompt Engineers
 
-Recommended conventions for scripts that become Tasks.
+Recommended conventions for `:::nushell` blocks that become Tasks. For how the engine runs them, see [Nushell Execution Model](../flow/nushell-execution.md).
 
 ## Task Contract
 
-All Tasks must return a record with this structure:
+A task reads its input from `$in` and its last expression must be a record with this structure:
 
 ```nushell
 {
-    payload: <any>,      # Your output data (required)
-    signals: { }         # Control signals (optional)
+    payload: <any>,      # The task's output (required)
+    signals: { }         # Control-plane metadata (optional)
 }
 ```
 
+The block is evaluated as-is. Do not wrap it in `def main [] { ... }`; `main` is never called and the task fails with a contract violation.
+
 ## 1. Inputs
 
-- Accept inputs via environment variables or stdin as JSON
-- Document expected inputs in a header comment
+- Read inputs from `$in.bindings.<slot>`, keyed by value-slot name. Bindings hold the operator's answers and the computed outputs of earlier steps and stages.
+- An unbound slot is absent: use `?` and `default` for optional inputs.
+- Bind `$in` to a variable if you read it more than once.
+- Document the slots the task expects in a header comment.
 
 ```nushell
 # TASK: collect-personal-data
-# Inputs: expects $env.OUT_DIR, accepts JSON on stdin with keys: name, email
-```
-
-**Input methods:**
-
-```nushell
-# Method 1: Pipeline input (recommended)
-$in | each { |item| ... }
-
-# Method 2: Bind the pipeline once, then reference the binding
-# (required when the input is read more than once)
+# Reads: $in.bindings.name (required), $in.bindings.email (optional)
 let input = $in
-
-# Method 3: Previous artifact file
-let prev = open $env.IN_ARTIFACT
-let data = open $prev.path
+let name = ($input.bindings.name? | default "" | str trim)
+let email = ($input.bindings.email? | default "")
 ```
+
+`$in` also carries the dispatch intent, the flattened payloads of earlier tasks and the stage/step `params` at the top level. Prefer `$in.bindings`: it is the stable interface, while top-level keys depend on what ran before.
 
 ## 2. Outputs
 
-- Write artifacts to `$env.OUT_DIR`
-- Emit `artifact.json` with artifact path and metadata
+- Return everything later tasks and computed outputs need in `payload`. It is stored as the attempt's `context_data` and merged into `$in` for later tasks.
+- Shape the payload so each computed `:::brief-output` can find its value by `source_path` (`.` for the whole payload, or a JSON pointer such as `/email`).
+- Files are not outputs. To produce a PDF, image or audio file, call a command such as `document render` or `imagine`; it stores the asset in the database and returns its UUID, which you put in the payload.
 
 ```nushell
-# Write artifact metadata
 {
-    path: $"($env.OUT_DIR)/resume.pdf"
-    type: "application/pdf"
-} | save --force $"($env.OUT_DIR)/artifact.json"
+    payload: { name: $name, email: $email }
+    signals: { has_email: ($email | is-not-empty) }
+}
 ```
 
-## 3. Exit Codes and Errors
+## 3. Errors
 
-- Return contract-compliant output on success
-- On failure, write `error.json` to OUT_DIR
+- To fail, raise an error. Any Nushell error fails the attempt; the message is stored as the attempt's `error_detail`.
+- Do not catch an error and return a placeholder payload: the attempt is then recorded as `ok` and the step's computed outputs are extracted from it.
+- To stop the step because the result must not be trusted, return `signals.unsafe = true` with a `reason`. That attempt ends in the terminal `unsafe` phase and the step is not re-dispatched.
 
 ```nushell
-# On error
-{
-    message: "Failed to parse input JSON"
-    code: 400
-} | save --force $"($env.OUT_DIR)/error.json"
-
-# Still return valid contract
-{ payload: null, signals: { error: true } }
+if ($name | is-empty) {
+    error make { msg: "Missing required input: name" }
+}
 ```
 
 ## 4. Idempotency
 
-Tasks should be safe to re-run:
-- Overwrite existing artifacts deterministically
-- Or write to versioned filenames
+A retry re-runs the whole step as a new dispatch, so a task must be safe to run again with the same inputs. Avoid side effects that should happen only once.
 
-## 5. Logging
+## 5. Diagnostics
 
-Write structured logs to `$env.OUT_DIR/log.jsonl`:
+There is no task log file. Put the facts you will want when debugging into `signals`: counts, flags, which branch ran. Signals are stored with the attempt under `context_metadata.signals` and shown by `GET /api/dispatches/{id}/task_attempt`.
 
 ```nushell
-{
-    timestamp: (date now | format date "%Y-%m-%dT%H:%M:%S")
-    level: "info"
-    message: "Processing started"
-} | to json --raw | save --append $"($env.OUT_DIR)/log.jsonl"
+signals: { items_in: ($rows | length), items_kept: ($kept | length), deduped: true }
 ```
 
 ## Task Skeleton
 
 ```nushell
-#!/usr/bin/env nu
-
 # TASK: collect-personal-data
-# Inputs: expects $env.OUT_DIR, accepts JSON on stdin
-# Outputs: writes input.json and artifact.json to OUT_DIR
+# Reads: $in.bindings.name (required), $in.bindings.email (optional)
+# Returns: { name, email }
 
-def main [] {
-    let out_dir = $env.OUT_DIR? | default "./out"
-    mkdir $out_dir
+let input = $in
+let name = ($input.bindings.name? | default "" | str trim)
+let email = ($input.bindings.email? | default "" | str trim)
 
-    # Read input from pipeline
-    let input = $in
+if ($name | is-empty) {
+    error make { msg: "Missing required input: name" }
+}
 
-    # Validate required fields
-    if ($input.name? | is-empty) {
-        {
-            message: "Missing required field: name"
-            code: 400
-        } | save --force $"($out_dir)/error.json"
-
-        return { payload: null, signals: { error: true } }
-    }
-
-    # Process and save artifact
-    $input | save --force $"($out_dir)/input.json"
-
-    # Log success
-    {
-        timestamp: (date now | format date "%Y-%m-%dT%H:%M:%S")
-        level: "info"
-        message: $"Collected data for ($input.name)"
-    } | to json --raw | save --append $"($out_dir)/log.jsonl"
-
-    # Write artifact metadata
-    {
-        path: $"($out_dir)/input.json"
-        type: "application/json"
-        created_at: (date now | format date "%Y-%m-%dT%H:%M:%S")
-    } | save --force $"($out_dir)/artifact.json"
-
-    # Return contract-compliant output
-    {
-        payload: $input,
-        signals: { status: "complete" }
-    }
+{
+    payload: { name: $name, email: $email }
+    signals: { has_email: ($email | is-not-empty) }
 }
 ```
 
-## Environment Variables
+## Sandbox Rules
 
-The runtime provides these environment variables:
-
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `OUT_DIR` | Where to write artifacts and logs | `/tmp/playbook/.../out` |
-| `IN_ARTIFACT` | Path to previous Task's artifact | `/tmp/.../artifact.json` |
-| `PLAYBOOK_ID` | Current Playbook identifier | `build-resume-playbook-123` |
-| `STAGE_ID` | Current Stage identifier | `stage-1` |
-| `STEP_ID` | Current Step identifier | `build-resume-step` |
-| `TASK_ID` | Current Task identifier | `format-resume` |
-| `DAPPLE_METADATA` | Runtime metadata | `{"conduit_url":"..."}` |
+- External commands are rejected when the script is validated (at ingest, and again before it runs). Use Nushell built-ins and Dapple's commands (`prompt send`, `document render`, `dataset open`, ...). See [Custom Commands](./custom-commands.md).
+- Plugins are not available.
+- Changes to `$env` are local to the run and discarded.
 
 ## Notes
 
-- Prefer simple, focused scripts
-- Keep external dependencies minimal
-- Document required binaries in header
-- **Privacy:** Mask PII when storing logs
+- Prefer simple, focused scripts: one job per task.
+- A line starting with `and` / `or` parses as an external command and is rejected. Wrap multi-line boolean expressions in parentheses.
+- **Privacy:** payloads and signals are stored. Do not put secrets in them, and mask PII you do not need downstream.

@@ -91,7 +91,7 @@ Welcome to the simple guide.
 Please provide your business details.
 
 :::nushell { name: "process-info", tags: [coder] }
-def main [] { { payload: {}, signals: {} } }
+{ payload: {}, signals: {} }
 :::
 
 :::
@@ -169,7 +169,7 @@ When this guide is ingested via `POST /api/guides/ingest`, the parser and transf
 | Playbook | 1 | Derived from the `:::stage` / `:::step` hierarchy |
 | Stages | 1 | "onboarding" |
 | Steps | 1 | "gather-info" (linked to the "onboarding" stage) |
-| Tasks | 1 | "process-info" (nushell script: `def main [] { { payload: {}, signals: {} } }`) |
+| Tasks | 1 | "process-info" (nushell script: `{ payload: {}, signals: {} }`) |
 | Fluent Messages | 3 | One per named directive: "onboarding", "gather-info", "process-info" |
 
 ### Content Routing

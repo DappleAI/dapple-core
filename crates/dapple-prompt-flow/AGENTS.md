@@ -415,7 +415,7 @@ StepEngine enforces security at parse time:
 
 - **Permissive mode** (default) - Allows all internal Nushell commands
 - **Allowlist mode** - Only commands in allowlist permitted
-- **Always blocked**: External commands, env mutation, plugin management
+- **Always blocked**: external commands (rejected at parse time). `EnvMutationNotAllowed` / `PluginNotAllowed` exist in `security.rs` but are never raised: no plugins are registered, and each run gets a fresh `Stack`, so `$env` changes don't persist
 
 When adding new commands, consider whether they should be in the standard allowlist (`engine/security.rs`).
 
@@ -436,7 +436,7 @@ When adding new commands, consider whether they should be in the standard allowl
 4. **Built-in tasks** — Avoid mutating `data.<base>.json`
 
 ### Security Rules
-- No external commands or plugin management
+- No external commands (parse-time rejection); no plugins registered
 - Only allow-listed plugins (global policy)
 - No `$env` mutation
 - Parse-time rejection with `DataflowError`

@@ -35,7 +35,7 @@ let name = ($in.bindings.name | str trim)
 - **`payload`** is the task's output. It is stored as the task attempt's `context_data`, passed to the next task in the step, and used to fill the step's computed outputs.
 - **`signals`** reports on the run (counts, flags). `signals.unsafe = true` vetoes the step; see [Step](#step).
 
-Tasks run inside a sandbox: external commands, plugin management and changes to `$env` are blocked when the script is parsed. To call a model, render a document or open a dataset, a task uses Dapple's built-in commands, such as `prompt send`, `document render` and `dataset open`.
+Tasks run inside a sandbox: a script that calls an external command is rejected when it is parsed, no plugins are loaded, and each run starts with a fresh environment, so changes to `$env` don't carry over. To call a model, render a document or open a dataset, a task uses Dapple's built-in commands, such as `prompt send`, `document render` and `dataset open`.
 
 **Good Tasks:**
 - Have a single responsibility.

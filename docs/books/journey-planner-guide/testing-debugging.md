@@ -8,148 +8,104 @@ Author-level testing guidance for Playbooks and Tasks.
 
 ## Local Testing
 
-### Test Individual Tasks
+There is no local harness that reproduces the engine: tasks receive their input as `$in` and return `{ payload, signals }`, and nothing is read from or written to files or environment variables. Test in three layers, cheapest first.
 
-Run each Task script locally with sample JSON input:
+### 1. Parse-check the guide
 
-```bash
-# Set up test environment
-export OUT_DIR=./tmp/out
-mkdir -p $OUT_DIR
-
-# Run with sample input
-echo '{"name": "Test User", "email": "test@example.com"}' | nu collect-personal-data.nu
-
-# Verify outputs
-cat $OUT_DIR/artifact.json
-cat $OUT_DIR/log.jsonl
-```
-
-**Verify each script writes:**
-- `artifact.json` with `path` and `type` fields
-- `log.jsonl` with structured log entries
-- `error.json` on failure (with `message` and `code`)
-
-### Test Task Chains
-
-Simulate Step execution by running Tasks in order, passing `IN_ARTIFACT` from the previous `artifact.json`:
+`guide-validate` runs the same parse and plan steps as ingest, against a guide directory on disk, with no database:
 
 ```bash
-# Task 1
-echo '{"name": "Test"}' | OUT_DIR=./tmp/t1 nu task1.nu
-
-# Task 2 (reads from Task 1)
-IN_ARTIFACT=./tmp/t1/artifact.json OUT_DIR=./tmp/t2 nu task2.nu
-
-# Task 3 (reads from Task 2)
-IN_ARTIFACT=./tmp/t2/artifact.json OUT_DIR=./tmp/t3 nu task3.nu
+cargo run -p dapple-prompt-api --bin guide-validate -- path/to/my-guide
 ```
 
----
+It exits 0 when ingest would accept the guide, and prints warnings and errors otherwise. Task scripts are parsed by the embedded Nushell parser, which is stricter than a system `nu` (for example, it rejects `str lowercase`, which is not a real command). Run it in CI before every ingest.
 
-## Integration Smoke Test
+### 2. Run a task's logic with a fixture
 
-Before registering a Playbook, run an end-to-end smoke test:
+For a task that uses only standard Nushell commands, run its body in a system `nu` with a hand-written `$in`. Save the block body as `task.nu` and the input as `fixture.json`:
+
+```json
+{ "bindings": { "name": "Test User", "email": "test@example.com" } }
+```
 
 ```nushell
-#!/usr/bin/env nu
-
-# smoke-test.nu - Run full pipeline locally
-
-def main [input_file: string] {
-    let base = "./tmp/smoke"
-    rm -rf $base
-    mkdir $base
-
-    # Task 1
-    print "Running collect-personal-data..."
-    open $input_file | nu collect-personal-data.nu
-    let t1_out = $"($base)/t1"
-
-    # Task 2
-    print "Running format-resume..."
-    IN_ARTIFACT=$"($t1_out)/artifact.json" OUT_DIR=$"($base)/t2" nu format-resume.nu
-
-    # Task 3
-    print "Running render-pdf..."
-    IN_ARTIFACT=$"($base)/t2/artifact.json" OUT_DIR=$"($base)/t3" nu render-pdf.nu
-
-    # Verify
-    let final = open $"($base)/t3/artifact.json"
-    if ($final.path | path exists) {
-        print $"Success! Final artifact: ($final.path)"
-    } else {
-        print "FAILED: Final artifact not found"
-        exit 1
-    }
-}
+open fixture.json | do { source task.nu }
+# => { payload: { ... }, signals: { ... } }
 ```
+
+Check that the result is a record with a `payload` and a record of `signals`, and that a missing required binding raises an error.
+
+To simulate a later task in the same step, merge the earlier task's payload into the fixture the way the engine does (payload keys at the top level of `$in`, next to `bindings`):
+
+```nushell
+let first = (open fixture.json | do { source collect-personal-data.nu })
+open fixture.json | merge $first.payload | do { source format-resume.nu }
+```
+
+This does not work for tasks that call Dapple's built-in commands (`prompt send`, `document render`, `dataset open`, `binding open`, ...): those exist only inside the engine. Test those end to end.
+
+### 3. Run it end to end
+
+Ingest the guide, create a journey, bind the operator slots, create a dispatch, and read the result. `examples/run-hello-dapple.sh` does the whole sequence; `examples/README.md` walks through it one call at a time. Use a small, representative set of answers and keep them with the guide so the run is repeatable.
 
 ---
 
 ## Debugging Tips
 
-### Preserve Logs
+### Read the task attempts
 
-Write both human-readable and machine-parseable logs:
+Every run of a task is recorded as a task attempt. Start here (`$API` and `$AUTH` are set up as in `examples/README.md`):
 
-```nushell
-# Human-friendly to stdout
-print $"Processing ($input.name)..."
-
-# Machine-friendly to log.jsonl
-{
-    timestamp: (date now | format date "%Y-%m-%dT%H:%M:%S")
-    level: "debug"
-    task: "format-resume"
-    message: "Starting markdown generation"
-    input_size: ($input | to json | str length)
-} | to json --raw | save --append $"($env.OUT_DIR)/log.jsonl"
+```bash
+curl -s -H "$AUTH" "$API/api/dispatches/$DISPATCH_ID/task_attempt" | jq
 ```
 
-### Use Checkpoints
+Each attempt carries:
 
-Write `checkpoint.json` files at stage boundaries for human review and resuming:
+- `status` — `queued`, `running`, `ok`, `failed`, `canceled` or `unsafe`.
+- `context_data` — the task's `payload`.
+- `context_metadata` — includes `signals` (what the task returned) and, for failures, `error_class` (`deterministic` or `transient`).
+- `error_detail` — the error message when the attempt failed.
 
-```json
+For one attempt, `GET /api/dispatches/{id}/task_attempt/{attempt_id}`; for its full history, `.../{attempt_id}/events`. `GET /api/dispatches/{id}` gives the dispatch's own status, and `GET /api/journeys/{id}/steps` shows which slots are bound and which steps are done.
+
+### Use signals for diagnostics
+
+A task has no log file. Return what you want to see in `signals`: counts, sizes, which branch ran. They are stored on the attempt whether or not the step succeeds.
+
+```nushell
+let items = ($in.bindings.items? | default [])
+let kept = ($items | where {|i| $i.score > 0.5 })
 {
-  "stage": "build",
-  "step": "build-resume-step",
-  "status": "completed",
-  "timestamp": "2024-01-15T10:30:00Z",
-  "artifacts": ["resume.md", "resume.pdf"]
+    payload: { kept: $kept }
+    signals: { received: ($items | length), kept: ($kept | length), threshold: 0.5 }
 }
 ```
 
-### Debug LLM Prompts
+### Fail with a clear message
 
-When debugging prompts, keep a copy of the full prompt and model response:
+When an input is wrong, stop with `error make` and say which task and which binding. The message lands in the attempt's `error_detail`:
 
 ```nushell
-# Write prompt debug info
-{
-    prompt_id: "resume-data-extractor.v1"
-    prompt_text: $substituted_prompt
-    model: "gpt-4"
-    response: $model_response
-    timestamp: (date now | format date "%Y-%m-%dT%H:%M:%S")
-} | save --force $"($env.OUT_DIR)/prompt-debug.json"
+if ($in.bindings.email? | is-empty) {
+    error make { msg: "collect-personal-data: missing required binding 'email'" }
+}
 ```
 
-### Inspect Artifact Chain
+### Debug LLM prompts
 
-When a Task fails, inspect the full artifact chain:
+Every `prompt send` is recorded with the full rendered messages (including the guide frame, dispatch context and retrieved excerpts) and the model's response:
 
 ```bash
-# List all artifacts
-find ./tmp -name "artifact.json" -exec echo "=== {} ===" \; -exec cat {} \;
-
-# Check for errors
-find ./tmp -name "error.json" -exec echo "=== {} ===" \; -exec cat {} \;
-
-# View logs
-find ./tmp -name "log.jsonl" -exec echo "=== {} ===" \; -exec cat {} \;
+curl -s -H "$AUTH" \
+  "$API/api/dispatches/$DISPATCH_ID/task_attempt/$ATTEMPT_ID/prompt_responses" | jq
 ```
+
+Read this before changing a prompt: it shows exactly what the model saw.
+
+### Check what the task received
+
+With `RUST_LOG=debug`, the flow runner logs the keys of each task's `$in` before it runs (`execute_dispatch: task $in keys before execution`). If an expected binding is missing, check `GET /api/journeys/{id}/steps` to see whether the slot is bound at all.
 
 ---
 
@@ -157,13 +113,13 @@ find ./tmp -name "log.jsonl" -exec echo "=== {} ===" \; -exec cat {} \;
 
 Before publishing a Playbook or BriefPack:
 
-- [ ] **Sample inputs included** — Provide example JSON for each Task
-- [ ] **Required binaries documented** — List dependencies (e.g., `pandoc`, `jq`)
-- [ ] **Privacy/PII review completed** — Mask sensitive data in examples and logs
-- [ ] **Artifact schema validated** — All Tasks write valid `artifact.json`
-- [ ] **Error paths tested** — Verify `error.json` is written on failure
+- [ ] **`guide-validate` passes** — The guide parses with the same parser ingest uses
+- [ ] **Sample answers included** — A fixture of bindings for each Task, or a set of answers for an end-to-end run
+- [ ] **Privacy/PII review completed** — Mask sensitive data in examples and in `signals`
+- [ ] **Return contract checked** — Every Task returns `{ payload, signals }`, and each computed output's `source_path` matches a key in the payload
+- [ ] **Error paths tested** — Missing or bad bindings fail with a clear `error make` message
 - [ ] **Idempotency verified** — Tasks can be safely re-run
-- [ ] **End-to-end smoke test passes** — Full pipeline works with sample data
+- [ ] **End-to-end run passes** — Ingest, journey, bindings and dispatch work with sample answers
 
 ---
 
@@ -171,13 +127,12 @@ Before publishing a Playbook or BriefPack:
 
 | Symptom | Likely Cause | Fix |
 |---------|--------------|-----|
-| Task exits 0 but no artifact | Forgot to write `artifact.json` | Add artifact write at end of Task |
-| Next Task can't find input | Wrong `IN_ARTIFACT` path | Check previous Task's `artifact.json` path |
-| JSON parse error | Malformed input | Validate JSON structure before processing |
-| `error.json` not created | Task crashed before error handling | Add try/catch or early validation |
-| Logs missing | Wrote to wrong directory | Always use `$env.OUT_DIR` |
+| Ingest rejects a task script | A command the embedded parser doesn't know, an external command (`^...`), or `$env` mutation | Run `guide-validate` locally; use Nushell built-ins and Dapple commands only |
+| Attempt `failed` with "Contract violation" | Script returned something other than `{ payload, signals }` | Make the last expression a record with `payload` (and a record of `signals`) |
+| Attempt `failed` reading a binding | The slot isn't bound yet, or its name differs from the value-slot name | Check `GET /api/journeys/{id}/steps`; read optional slots with `$in.bindings.slot?` |
+| Step failed and is not re-run automatically | A `deterministic` error (script bug) | Fix the script, re-ingest, and create a new dispatch |
 | Task succeeds but the finished artifact never shows in the Debrief | Assembly step has no computed `:::brief-output` to bind the payload into a value slot | Add `:::brief-output { source: "computed" }` exposed on the producing step — see [A task succeeds but its result never appears](#a-task-succeeds-but-its-result-never-appears) |
-| Step stops partway; later tasks in the step never run; the step won't retry | A task set `signals.unsafe = true` (a deliberate veto) | The step ends in the terminal `unsafe` phase (non-retryable, unlike an ordinary failure which retries). Check the task-attempt event's `signals.reason` for why — see [A task vetoes the step](#a-task-vetoes-the-step-signalsunsafe--true) |
+| Step stops partway; later tasks in the step never run; the step won't retry | A task set `signals.unsafe = true` (a deliberate veto) | The step ends in the terminal `unsafe` phase (non-retryable, unlike an ordinary failure which retries). Check the vetoing attempt's `signals.reason` for why — see [A task vetoes the step](#a-task-vetoes-the-step-signalsunsafe--true) |
 
 ---
 
@@ -189,7 +144,7 @@ A task can **veto** its step by returning `signals.unsafe = true` (optionally wi
 - Because a step is an **ordered, fail-together** unit, any **later tasks in the same step do not run**.
 - A computed `:::brief-output` in that step **never publishes** — computed outputs publish only when the whole step completes successfully. This is why a safety/validation task belongs **in the same step, after the producer**: a veto there keeps the unsafe value from ever going live.
 
-To diagnose: `GET /api/dispatches/{id}/task_attempts` → find the vetoing task's attempt event and read `signals.reason`. If the veto is unexpected, fix the condition in the task script that sets `signals.unsafe`.
+To diagnose: `GET /api/dispatches/{id}/task_attempt` → find the attempt with status `unsafe` and read `context_metadata.signals.reason`. If the veto is unexpected, fix the condition in the task script that sets `signals.unsafe`.
 
 ---
 
@@ -203,8 +158,8 @@ is actually running.
 
 **This is almost never an LLM hang.** Rule that out first:
 
-- `GET /api/dispatches/{id}/task_attempts` → the assembly task's phase is `Ok`
-  (not `Running` / `Failed`). If it is `Ok`, the model finished and the problem is
+- `GET /api/dispatches/{id}/task_attempt` → the assembly task's `status` is `ok`
+  (not `running` / `failed`). If it is `ok`, the model finished and the problem is
   *downstream of execution*.
 - Ignore any `running` you see on a task-attempt **row** in the database. That
   `status` column is an insert-time placeholder the runtime never overwrites; the
@@ -240,7 +195,8 @@ There are two shapes of this bug, told apart by what
   runtime couldn't produce it, so the stage is genuinely stuck at `done: false`
   (the done-rollup counts computed outputs — see the
   [start-vs-done asymmetry](./value-slot-overlays.md#computed-outputs-are-produced-by-a-step-not-bound-by-an-operator)).
-  Read `computed_outputs[].outcome` on the task-attempt for the reason:
+  Read `context_metadata.computed_outputs[].outcome` on the step's last `ok`
+  task attempt for the reason (the external API exposes it as `computed_outputs`):
   `source_path_missing` (your `source_path` matches no key in the payload) or
   `type_mismatch` (the extracted value's shape ≠ the slot's `kind`).
 

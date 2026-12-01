@@ -101,8 +101,9 @@ A Step is a **dynamic sub-interaction within a [Stage](#stage)** — one round-t
 **Multi-step stages are the norm** — that is what Steps are *for*. A single-step stage is the degenerate case (a form with one round-trip), not the model. Author the value slots a *specific* step needs or **produces** at the step level (`:::step { expose: [...] }`).
 
 **Author checklist:**
-- [ ] Define the ordered Task list and expected artifact contract
-- [ ] Document which artifact each Task consumes and produces
+- [ ] Define the ordered Task list
+- [ ] Decide which bindings (`$in.bindings.<slot>`) each Task reads and which payload fields it returns
+- [ ] For each computed `:::brief-output`, set the `source_path` that picks its value out of the step's payload
 - [ ] Expose at the step level the slots this step needs/produces (including any computed `:::brief-output`) — see [Value-Slot Overlays](./value-slot-overlays.md)
 
 **Example:** `build-resume-step` runs `collect-personal-data` -> `format-resume` -> `render-pdf`.
@@ -136,7 +137,7 @@ A step is an **ordered set of tasks executed as one fail-together unit** — a c
 
 - **Referenced.** A `tasks: ["shared-a", "shared-b"]` attribute references shared `:::nushell` blocks defined at stage/chapter level. `task: "x"` is single-task sugar. (There is **no** `task_ref:` attribute.)
 
-Every step that runs tasks needs at least one task (ingest rejects a task-less step that is not a pure operator-input checkpoint). A `:::nushell` with `role: "directive"` is flow control, not a task — see [Directives](./directives.md).
+Every step needs at least one task; ingest rejects a step with none, even one that only collects operator input. A `:::nushell` with `role: "directive"` is flow control, not a task — see [Directives](./directives.md).
 
 **Runtime rules authors must know:**
 
@@ -232,81 +233,58 @@ Guide (versioned, path-level title + slug)
 
 ## Artifacts & Files
 
+Tasks don't write files. A task's results are the payload it returns, the bindings made from that payload, and any assets created by built-in commands.
+
 <a id="artifact"></a>
-### Artifacts & artifact.json
+### Payload, Bindings & Assets
 
-Artifacts are files produced by Tasks (Markdown, PDFs, JSON). The minimal artifact contract is `artifact.json`:
+A task returns `{ payload, signals }`. The **payload** is its output: it is stored as the task attempt's `context_data` and merged into `$in` for the next task in the step. When the whole step succeeds, each computed `:::brief-output` the step exposes takes its value from the step's payload by `source_path` and **binds** it to a value slot, where every later task reads it as `$in.bindings.<slot>`.
 
-```json
-{
-  "path": "./out/resume.pdf",
-  "type": "application/pdf"
-}
+```markdown
+:::value-slot { name: "greeting", kind: "text" }
+:::
+
+:::brief-output { name: "greeting-output", slot: "greeting", source: "computed", source_path: "/greeting" }
+:::
 ```
 
-Authors should write artifact metadata consistently so downstream Tasks and the runtime can locate and use produced files.
+Files are **assets**. A task produces one with a built-in command, such as `document render` for Markdown to PDF and HTML, and puts the returned asset UUID in its payload:
+
+```nushell
+let doc = ($in.bindings.resume_markdown | document render "Resume")
+{ payload: { resume_pdf: $doc.asset_id }, signals: {} }
+```
+
+Bind that UUID to an `asset` value slot with a computed `:::brief-output` to show it to the user.
 
 <a id="checkpoint"></a>
-### checkpoint.json & Human Review
+### Human Review
 
-Use `checkpoint.json` to record human approvals or review decisions at Step/Stage boundaries:
-
-```json
-{
-  "approved": true,
-  "notes": "Looks good."
-}
-```
-
-The runtime uses checkpoint files to pause or resume Playbooks where configured.
+Human review is a step that exposes an operator input (for example a `textarea` bound to a `review_notes` slot). The step can't be dispatched until the user answers, and the answer becomes a binding that the step's own task and later tasks read from `$in.bindings`. Like every step, it needs at least one task, even if that task only returns the answer in its payload. There is no checkpoint file.
 
 <a id="logs"></a>
 ### Logging & Traces
 
-| File | Purpose |
-|------|---------|
-| `log.jsonl` | Newline-delimited structured logs for machine consumption |
-| `prompt-debug.json` | Records substituted prompts and raw model responses for LLM calls |
-| `fluent-trace.json` | Serialized Fluent Message exchanges (system/user/assistant/tool) |
-
-Write these artifacts to `OUT_DIR` for consistent collection.
+Report counts and flags in `signals`. Everything else is recorded for you: each task attempt's status, payload, signals and error are available from `GET /api/dispatches/{id}/task_attempt`, and the messages and replies of every `prompt send` from `GET /api/dispatches/{id}/task_attempt/{attempt_id}/prompt_responses`.
 
 <a id="async"></a>
-### Async / pending.json
+### Long-Running Work
 
-When a model call is long-running or async, Tasks should write `pending.json` with request metadata (e.g., `request_id`) so a separate worker can resume processing when the model result is ready.
+A task runs until it returns; `prompt send` waits for the model's reply. Clients follow progress by polling the dispatch and `GET /api/journeys/{id}/steps`. There is no pending file or resume worker.
 
 <a id="errors"></a>
-### Errors & error.json
+### Errors
 
-If a Task fails, prefer writing `error.json` with a small payload so the runtime can display friendly diagnostics:
-
-```json
-{
-  "message": "Failed to connect to PDF renderer",
-  "code": 503
-}
-```
+A script error fails the task attempt; its message is stored in the attempt's `error_detail`, the step stops, and nothing is bound. Fail on purpose with `error make { msg: "..." }`. To reject a result that ran fine but must not be used, return `signals.unsafe = true` instead. Retry a failed step by creating a new dispatch.
 
 ---
 
 ## Environment Variables
 
 <a id="env-vars"></a>
-### Runtime Environment Variables
+### Tasks Get No Environment Variables
 
-The runtime exposes these env vars to Tasks:
-
-| Variable | Description |
-|----------|-------------|
-| `OUT_DIR` | Where Tasks should write artifacts and logs |
-| `IN_ARTIFACT` | Path to the previous Task's artifact (if any) |
-| `PLAYBOOK_ID` | Identifier for the current Playbook |
-| `STAGE_ID` | Identifier for the current Stage |
-| `STEP_ID` | Identifier for the current Step |
-| `TASK_ID` | Identifier for the current Task |
-| `PROMPT_ID` | When a Task invokes prompts via the conduit |
-| `CONDUIT_OPTIONS` | JSON blob with provider/model/options for conduit calls |
+Tasks have no environment variables to read and cannot change `$env`. Inputs come from `$in.bindings`; outputs go in the returned `payload`; model settings come from inference profiles. The services themselves are configured with environment variables, but operators set those, not guide authors.
 
 ---
 
@@ -328,7 +306,7 @@ In the guide authoring workflow, inference profiles replace hardcoded model refe
 <a id="conduit"></a>
 ### Conduit (dapple-prompt-conduit)
 
-The conduit is the runtime bridge that routes prompt text to configured providers and returns model responses. Authors should treat the conduit as a provider-agnostic layer that supplies `CONDUIT_OPTIONS` and `PROMPT_ID` to Tasks.
+The conduit is the runtime bridge that routes prompt text to configured providers and returns model responses. Tasks reach it through the `prompt send` built-in command; the model and its settings come from the journey's inference profiles, so the task itself names only the prompt. See [Prompt Execution and Routing](./dapple-prompt-conduit.md).
 
 <a id="overlays"></a>
 ### Overlays & overlay_id
@@ -342,7 +320,7 @@ Authors should include `overlay_id` in debug traces and design prompts to be pro
 <a id="fluent"></a>
 ### Fluent Message
 
-Fluent Messages are a structured exchange model (system/user/assistant/tool) for LLM interactions. Use Fluent Messages when you need typed or tool-enhanced conversations and persist the trace to `fluent-trace.json`.
+Fluent Messages are a structured exchange model (system/user/assistant/tool) for LLM interactions. The rendered messages of every `prompt send` are stored with the task attempt and can be read back from the API.
 
 In the guide authoring workflow, all localizable text lives in Fluent `.ftl` files under `locales/`. Message keys use kebab-case and correspond to directive block `name` attributes. See [Fluent Localization](./fluent-localization.md) for the full specification.
 

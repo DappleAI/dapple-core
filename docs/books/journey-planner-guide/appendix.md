@@ -13,7 +13,8 @@ Quick reference for codebase locations and key concepts.
 | Location | Contents |
 |----------|----------|
 | `crates/dapple-data/migrations/` | Database migrations |
-| `crates/dapple-data/assets/sql/**` | SQL query files |
+| `crates/dapple-data/assets/sqlc/**` | SQL query sources (`.sqlc`) |
+| `crates/dapple-data/assets/.sql/**` | Generated SQL query files (do not edit) |
 | `crates/dapple-data/src/model/**` | Rust model definitions |
 | `crates/dapple-data/src/query/**` | Query functions |
 
@@ -30,7 +31,7 @@ Quick reference for codebase locations and key concepts.
 
 | Location | Contents |
 |----------|----------|
-| `crates/dapple-data/assets/sql/guides/**` | Guide SQL queries |
+| `crates/dapple-data/assets/sqlc/guides/**` | Guide SQL query sources |
 | `crates/dapple-data/src/model/guides.rs` | Guide model definitions |
 | `crates/dapple-data/src/query/guides.rs` | Guide query functions |
 | `crates/dapple-prompt-api/src/handler/guides.rs` | Guide API handlers |
@@ -41,6 +42,9 @@ Quick reference for codebase locations and key concepts.
 | Location | Contents |
 |----------|----------|
 | `crates/dapple-prompt-flow/` | Workflow execution engine |
+| `crates/dapple-prompt-flow/src/dispatch_runner.rs` | Runs a dispatch's steps and tasks; builds each task's `$in` |
+| `crates/dapple-prompt-flow/src/engine/` | Nushell engine, `{ payload, signals }` contract check, security policy |
+| `crates/dapple-prompt-flow/src/commands/` | Dapple's built-in Nushell commands |
 | `crates/dapple-prompt-conduit/` | LLM routing service |
 
 ---
@@ -51,9 +55,11 @@ Quick reference for codebase locations and key concepts.
 |----------------|----------|-------------|
 | `guide.toml` | Yes | Guide metadata (title, description, version, card, deprecation) |
 | `SUMMARY.md` | Yes | Chapter ordering and hierarchy |
+| `CONDUITS.md` | Yes | Guide frame given to the model on every prompt (guide root only) |
 | `src/*.md` (or `*.md`) | Yes | Chapter content with directive blocks |
 | `locales/*.ftl` | No | Fluent localization files (one per locale) |
 | `assets/` | No | Binary assets (images, documents) |
+| `scripts/<name>.nu` | No | Script for the `:::nushell` block named `<name>`, used instead of its inline content |
 
 ### Directive Block Types
 
@@ -78,11 +84,11 @@ Quick reference for codebase locations and key concepts.
 | **Playbook** | Authored workflow composed of Stages, Steps, and Tasks |
 | **Stage** | Major phase in a Playbook (e.g., data collection, review) |
 | **Step** | Ordered group of Tasks within a Stage |
-| **Task** | Atomic unit of work (script or program) |
+| **Task** | Atomic unit of work: one Nushell script that reads `$in` and returns `{ payload, signals }` |
 | **Brief** | Versioned container for debrief UI elements |
 | **BriefGroup** | Atomic grouping of Briefs (must complete together) |
 | **BriefPack** | Versioned bundle of BriefGroups assigned to Journeys |
-| **Dispatch** | Runtime execution of a Playbook |
+| **Dispatch** | A run of one or more Steps of a Journey |
 | **Debrief** | User interview to collect input data |
 | **Guide** | Versioned structured documentation entity (chapters, blocks, tags) |
 | **Guide Directory** | On-disk structure containing `guide.toml`, `SUMMARY.md`, chapters, `locales/`, and `assets/` |
@@ -98,47 +104,25 @@ Quick reference for codebase locations and key concepts.
 
 ## Key Schemas
 
-### artifact.json
+### Task return value
 
-```json
+```nushell
 {
-  "path": "./out/resume.pdf",
-  "type": "application/pdf"
+    payload: { greeting: "Hello, Ada!" }   # stored as the attempt's context_data
+    signals: { greeted: true }             # stored as context_metadata.signals
 }
 ```
 
-### error.json
+### Task attempt (`GET /api/dispatches/{id}/task_attempt`)
 
-```json
-{
-  "message": "Failed to render PDF",
-  "code": 500
-}
-```
+| Field | Contents |
+|-------|----------|
+| `status` | `queued`, `running`, `ok`, `failed`, `canceled` or `unsafe` |
+| `context_data` | The task's `payload` |
+| `context_metadata` | Includes `signals`, and `error_class` on failure |
+| `error_detail` | The error message when the attempt failed |
 
-### checkpoint.json
-
-```json
-{
-  "approved": true,
-  "notes": "Looks good"
-}
-```
-
----
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `OUT_DIR` | Output directory for artifacts |
-| `IN_ARTIFACT` | Path to previous Task's artifact |
-| `PLAYBOOK_ID` | Current Playbook identifier |
-| `STAGE_ID` | Current Stage identifier |
-| `STEP_ID` | Current Step identifier |
-| `TASK_ID` | Current Task identifier |
-| `PROMPT_ID` | Prompt template identifier |
-| `CONDUIT_OPTIONS` | JSON blob for provider config |
+Related: `.../task_attempt/{attempt_id}/events` (event history) and `.../task_attempt/{attempt_id}/prompt_responses` (every `prompt send` with its rendered messages and response).
 
 ---
 
@@ -161,5 +145,5 @@ See `AGENTS.md` for documented API gaps:
 - [Task Execution Runtime](./dapple-prompt-flow.md) -- Nushell task execution
 - [Prompt Execution and Routing](./dapple-prompt-conduit.md) -- LLM routing layer
 - **API Consumer Guide:** [SDK Overview](../api-consumer-guide/sdk-overview.md), [API Patterns](../api-consumer-guide/api-patterns.md), [API Cookbook](../api-consumer-guide/api-cookbook.md)
-- [CLAUDE.md](../../../../CLAUDE.md) -- Development guidelines
-- [AGENTS.md](../../../../AGENTS.md) -- Agent-specific guidance
+- [CLAUDE.md](https://github.com/DappleAI/dapple-core/blob/main/CLAUDE.md) -- Development guidelines
+- [AGENTS.md](https://github.com/DappleAI/dapple-core/blob/main/AGENTS.md) -- Agent-specific guidance

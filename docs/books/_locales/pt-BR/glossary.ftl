@@ -4,9 +4,9 @@
 
 # Core Execution Model
 term-task = Tarefa
-term-task-def = Uma única unidade de trabalho implementada como um
-    pequeno script. Tarefas têm entradas, saídas e comportamento
-    de saída claros.
+term-task-def = A menor unidade de trabalho: um script Nushell. Ela
+    lê suas entradas de $in.bindings e retorna um registro com um
+    payload (sua saída) e signals (diagnósticos).
 
 term-step = Etapa de Configuração
 term-step-def = Uma subinteração dinâmica dentro de um Estágio (um ciclo
@@ -54,13 +54,24 @@ term-pack-manifest-def = O arquivo de manifesto (YAML/JSON) na raiz
 
 # Artifacts & Files
 term-artifact = Artefato
-term-artifact-def = Qualquer arquivo ou saída estruturada produzida
-    por uma Tarefa (ex: um currículo Markdown, um PDF, um arquivo
-    de metadados JSON).
+term-artifact-def = Nome informal para qualquer coisa que uma Tarefa
+    produz: um payload, um vínculo criado a partir dele ou um ativo.
+    Tarefas não gravam arquivos de saída.
 
-term-artifact-json = artifact.json
-term-artifact-json-def = O arquivo de contrato mínimo que uma Tarefa
-    deve escrever ao produzir um artefato principal.
+term-payload = Payload
+term-payload-def = O campo de saída do registro que uma Tarefa retorna.
+    Ele é passado para a próxima tarefa da etapa e é a origem das
+    saídas calculadas da etapa.
+
+term-signals = Signals
+term-signals-def = O campo de diagnóstico do registro que uma Tarefa
+    retorna: contagens e indicadores. Definir unsafe como true veta
+    a etapa.
+
+term-asset = Ativo
+term-asset-def = Um arquivo armazenado (PDF, página HTML, imagem,
+    áudio), referenciado por UUID. Tarefas criam ativos com comandos
+    integrados como document render.
 
 # Prompts & LLM
 term-prompt = Prompt

@@ -2,115 +2,78 @@
 
 > **Audience:** Prompt Engineers · Developers · Agents
 
-This document describes the runtime environment variables available to Tasks during execution.
+This document covers two things: what a Task can expect from its environment (nothing), and the environment variables that configure the Dapple Core services themselves.
 
 ---
 
 <!-- ANCHOR: runtime-env-vars -->
-## Runtime Environment Variables
+## Tasks Get No Environment Variables
 
-The runtime exposes these environment variables to Tasks:
+A Task has no environment variables to read. Everything it needs arrives in `$in`, and everything it produces leaves in the record it returns:
 
-| Variable | Description |
-|----------|-------------|
-| `OUT_DIR` | Directory where Tasks should write artifacts, logs, and traces |
-| `IN_ARTIFACT` | Path to the previous Task's artifact (if any) |
-| `PLAYBOOK_ID` | Identifier for the current Playbook |
-| `STAGE_ID` | Identifier for the current Stage |
-| `STEP_ID` | Identifier for the current Step |
-| `TASK_ID` | Identifier for the current Task |
-| `PROMPT_ID` | Prompt identifier when a Task invokes prompts via the conduit |
-| `CONDUIT_OPTIONS` | JSON blob with provider/model/options for conduit calls |
+```nushell
+# Inputs come from $in.bindings, keyed by value-slot name.
+let name = ($in.bindings.name | str trim)
+
+# Outputs go in payload; diagnostics go in signals.
+{
+    payload: { greeting: $"Hello, ($name)!" }
+    signals: { greeted: true }
+}
+```
+
+| You might look for | Where it actually is |
+|--------------------|----------------------|
+| The user's answers | `$in.bindings.<slot>` |
+| Outputs of earlier steps and stages | `$in.bindings.<slot>`, once their step has bound them |
+| The previous task's output in the same step | Merged into `$in` (the top-level keys of its payload) |
+| A place to write output files | None. Return data in `payload`; produce files as assets with a built-in command such as `document render` |
+| Model, provider and sampling settings | The guide's `:::inference_profile` blocks, resolved by the conduit when the task calls `prompt send` |
+| Identifiers of the current playbook, stage, step or task | Not given to the script. Use the API to see which dispatch and task attempt ran |
+
+Tasks also cannot reach outside the engine: a script that calls an external command is rejected when it is parsed, no plugins are loaded, and each run starts with a fresh environment, so changes to `$env` don't carry over. The engine uses the environment internally to give its own built-in commands (such as `prompt send`) their context; that is not part of the task contract, and scripts should not read it.
+
+The Task section of the Core Execution Model has the full task contract, and Artifacts & Files covers where outputs go.
 <!-- ANCHOR_END: runtime-env-vars -->
 
 ---
 
-<!-- ANCHOR: out-dir -->
-## OUT_DIR
+<!-- ANCHOR: service-env-vars -->
+## Service Environment Variables
 
-The `OUT_DIR` variable points to the directory where the current Task should write all its outputs:
+These variables configure the Dapple Core services. Operators set them on the API, flow and conduit deployments; guide authors never set them.
 
-```bash
-# Example Task script
-echo '{"path": "./resume.pdf", "type": "application/pdf"}' > "$OUT_DIR/artifact.json"
-cp /tmp/rendered.pdf "$OUT_DIR/resume.pdf"
-```
+### Core
 
-**Contents typically written to OUT_DIR:**
-- `artifact.json`: Primary artifact metadata
-- The actual artifact files (PDFs, JSON, etc.)
-- `log.jsonl`: Structured logs
-- `prompt-debug.json`: LLM debugging info
-- `error.json`: Error details on failure
-<!-- ANCHOR_END: out-dir -->
+| Variable | Used by | Description |
+|----------|---------|-------------|
+| `DAPPLE_PROMPT_DATABASE_URL` | API, flow, conduit | PostgreSQL connection string. Required. |
+| `DAPPLE_PROMPT_CONDUIT_URL` | API, flow | URL of the conduit service. When unset, guide search and embedding generation are disabled. |
+| `DAPPLE_PROMPT_API_URL` | Flow, conduit | URL the flow runner and the conduit use to call the API. |
+| `RUST_LOG` | All | Log level (`info`, `debug`, ...). At `debug`, the flow runner logs the `$in` keys each task received. |
+| `SQLX_OFFLINE` | Builds | Set to `true` to build against the committed query cache instead of a live database. |
 
----
-
-<!-- ANCHOR: in-artifact -->
-## IN_ARTIFACT
-
-The `IN_ARTIFACT` variable points to the previous Task's primary artifact, enabling data flow between Tasks:
-
-```bash
-# Read the previous task's artifact
-PREVIOUS_DATA=$(cat "$IN_ARTIFACT")
-
-# Process it
-echo "$PREVIOUS_DATA" | jq '.name' > "$OUT_DIR/name.txt"
-```
-
-**Note:** `IN_ARTIFACT` may be unset if this is the first Task in a Step or if the previous Task didn't produce an artifact.
-<!-- ANCHOR_END: in-artifact -->
-
----
-
-<!-- ANCHOR: identifiers -->
-## Identifiers
-
-Stable identifiers are exposed for observability, logging, and correlation:
-
-| Variable | Example Value | Use Case |
-|----------|---------------|----------|
-| `PLAYBOOK_ID` | `build-resume-playbook` | Identify which playbook is running |
-| `STAGE_ID` | `data-collection` | Identify current stage |
-| `STEP_ID` | `build-resume-step` | Identify current step |
-| `TASK_ID` | `format-resume` | Identify current task |
-
-Include these in logs and traces for debugging:
-
-```json
-{
-  "level": "info",
-  "message": "Starting extraction",
-  "playbook_id": "build-resume-playbook",
-  "step_id": "build-resume-step",
-  "task_id": "format-resume"
-}
-```
-<!-- ANCHOR_END: identifiers -->
-
----
-
-<!-- ANCHOR: conduit-vars -->
-## Conduit Variables
-
-When a Task invokes prompts via the conduit:
+### Model backends (conduit)
 
 | Variable | Description |
 |----------|-------------|
-| `PROMPT_ID` | The prompt template identifier (e.g., `resume-data-extractor.v1`) |
-| `CONDUIT_OPTIONS` | JSON blob with provider, model, and options |
+| `ANTHROPIC_API_KEY` | Enables the Anthropic backend. |
+| `MISTRAL_ENABLED` | Set to `true` to enable local Mistral inference. |
+| `HF_TOKEN` | Hugging Face token for gated models. |
 
-**CONDUIT_OPTIONS example:**
+### Embeddings (conduit)
 
-```json
-{
-  "provider": "anthropic",
-  "model": "claude-3-sonnet",
-  "max_tokens": 4096,
-  "temperature": 0.7
-}
-```
+| Variable | Description |
+|----------|-------------|
+| `EMBEDDING_ENABLED` | Set to `true` to enable the embedding service (default `false`). |
+| `EMBEDDING_MODEL_ID` | Hugging Face model ID (default `lightonai/modernbert-embed-large`). |
 
-Tasks can read `CONDUIT_OPTIONS` to understand the configured LLM settings, or pass it through to conduit calls.
-<!-- ANCHOR_END: conduit-vars -->
+### API surfaces
+
+| Variable | Description |
+|----------|-------------|
+| `DAPPLE_PROMPT_API_SIGNING_KEY` | JWT signing key for the internal API. |
+| `DAPPLE_PROMPT_EXTERNAL_API_SIGNING_KEY` | JWT signing key for the external API. Must differ from the internal key; the external API refuses to start without it. |
+| `DAPPLE_PROMPT_EXTERNAL_API_PORT` | Listener port for the external API (default `8081`). |
+| `EXTERNAL_JWT_EXPIRY_SECS` | Lifetime of external API JWTs, in seconds (default `3600`). |
+<!-- ANCHOR_END: service-env-vars -->

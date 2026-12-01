@@ -3,8 +3,9 @@
 
 # Core Execution Model
 term-task = Task
-term-task-def = A single unit of work implemented as a small script.
-    Tasks have clear inputs, outputs, and exit behavior.
+term-task-def = The smallest unit of work: one Nushell script. It
+    reads its inputs from $in.bindings and returns a record with a
+    payload (its output) and signals (diagnostics).
 
 term-step = Setup Step
 term-step-def = A dynamic sub-interaction within a Stage (one round-trip
@@ -51,12 +52,23 @@ term-pack-manifest-def = The manifest file (YAML/JSON) at the root
 
 # Artifacts & Files
 term-artifact = Artifact
-term-artifact-def = Any file or structured output produced by a
-    Task (e.g., a Markdown resume, a PDF, a JSON metadata file).
+term-artifact-def = Informal name for anything a Task produces: a
+    payload, a binding made from it, or an asset. Tasks write no
+    output files.
 
-term-artifact-json = artifact.json
-term-artifact-json-def = The minimal contract file a Task should
-    write when producing a primary artifact.
+term-payload = Payload
+term-payload-def = The output field of the record a Task returns.
+    It is passed to the next task in the step and is the source of
+    the step's computed outputs.
+
+term-signals = Signals
+term-signals-def = The diagnostics field of the record a Task returns:
+    counts and flags. Setting unsafe to true vetoes the step.
+
+term-asset = Asset
+term-asset-def = A stored file (PDF, HTML page, image, audio),
+    referenced by UUID. Tasks create assets with built-in commands
+    such as document render.
 
 # Prompts & LLM
 term-prompt = Prompt

@@ -223,17 +223,17 @@ curl -X POST https://api.example.com/api/tasks/ \
       {
         "name": "collect-user-info",
         "description": "Collect basic user information",
-        "function": "nushell_script",
+        "function": "nushell",
         "function_input": {
-          "script": "def main [] { { status: \"ok\" } }"
+          "script": "{ payload: { status: \"ok\" }, signals: {} }"
         }
       },
       {
         "name": "validate-info",
         "description": "Validate collected information",
-        "function": "nushell_script",
+        "function": "nushell",
         "function_input": {
-          "script": "def main [] { { status: \"ok\" } }"
+          "script": "{ payload: { status: \"ok\" }, signals: {} }"
         }
       }
     ]
@@ -796,7 +796,7 @@ curl -X POST https://api.example.com/api/journeys/ \
 }
 ```
 
-**Note:** The `inference_profile_ids` field is optional. When provided, it specifies which model configurations to use for prompt execution in this journey. See [Model Taxonomy](../../_foundation/concepts/model-taxonomy.md) for details.
+**Note:** The `inference_profile_ids` field is optional. When provided, it specifies which model configurations to use for prompt execution in this journey.
 
 **2. Fetch debrief content:**
 
@@ -1183,5 +1183,5 @@ let favorites = client.guides().favorites().await?;
 
 - Read [Runtime Operations](./runtime-operations.md) for detailed flow explanations
 - See [API Patterns & Reference](./api-patterns.md) for endpoint documentation
-- Check [Authentication](./authentication.md) for token management strategies
-- Review [Testing & Debugging](./testing-debugging.md) for troubleshooting workflows
+- Check [Authentication](./getting-started/authentication.md) for token management strategies
+- Review [Error Handling](./error-handling.md) for troubleshooting workflows

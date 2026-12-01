@@ -156,7 +156,6 @@ Guide the user to select their best topic.
 | `kind` | No | What kind of pane this stage is, from a closed vocabulary: `intake`, `fetch`, `analyze`, `decide`, `review`, `compare`, `assemble`, `deliver`. Semantic, not pictorial — clients map it to their own icon/presentation; journey status endpoints (`/steps`, `/stages`) carry it per stage. An unrecognized value produces an ingest warning and is stored as absent (clients render their neutral fallback). Folds into the stage content hash, so adding or changing a kind re-versions the stage on re-ingest; a stage with no `kind` keeps its existing hash. |
 | `icon` | No | Up to **five** icon names, in your order, distinguishing this stage from its siblings *within* a kind (a fifteen-stage guide can honestly be nine `analyze` panes; `kind` alone draws nine identical discs). **Open vocabulary** — nothing is validated, and an unrecognized name is not an error: a drawing client falls back to the `kind` glyph, and a client that draws nothing ignores it. Accepts an array or a bare string (`icon: "radar"`). A client reads the first five and ignores the rest — authoring more warns at ingest but stores all of them. Order matters (it decides which five are read), so it is kept verbatim: no sorting, no dedup. Folds into the stage content hash, so adding, changing, **or reordering** icons re-versions the stage; a stage with no `icon` keeps its existing hash. See [Stage icon names](#stage-icon-names). |
 | `tags` | No | Audience tags for filtering. |
-| `version` | No | Semver string for idempotent ingest deduplication. |
 | `expose` / `mask` | No | Value-slot names the stage needs / hides. Drives per-stage completion and the operator form — see [Value-Slot Overlays](./value-slot-overlays.md). Without them the stage has no gating. Use stage-level `expose` only for a slot the *whole* stage shares; slots a specific step needs or produces belong on the `:::step`. |
 
 Stage description text comes from the Fluent message body matching the `name` key.
@@ -194,10 +193,8 @@ Defines a step within a stage — a **dynamic sub-interaction** (one round-trip 
 Please provide your business details.
 
 :::nushell { name: "process-info", tags: [coder] }
-def main [] {
-    let details = $in | get context
-    { payload: $details, signals: { collected: true } }
-}
+let details = ($in.bindings | select business_name industry)
+{ payload: $details, signals: { collected: true } }
 :::
 
 :::
@@ -209,7 +206,6 @@ def main [] {
 |-----|----------|-------------|
 | `name` | Yes | Step name. Must match a Fluent message key in `.ftl` files. |
 | `tags` | No | Audience tags for filtering. |
-| `version` | No | Semver string for idempotent ingest deduplication. |
 | `expose` / `mask` | No | Value-slot names this step needs **or produces**, overriding the stage's set for this step's tasks — see [Value-Slot Overlays](./value-slot-overlays.md). In a multi-step stage, a computed `:::brief-output` MUST be exposed here (on its producing step), not at the stage level — that is how the runtime knows which step owns it. |
 
 Step description text comes from the Fluent message body matching the `name` key.
@@ -220,11 +216,9 @@ Contains a Nushell script. The content is retained inline (not Fluent-backed) be
 
 ```
 :::nushell { name: "format-resume", tags: [coder] }
-def main [] {
-    let input = $in | get data
-    let formatted = $input | select name email skills | to md
-    { payload: { resume: $formatted }, signals: { sections: 3 } }
-}
+let input = ($in.bindings | select name email skills)
+let formatted = ($input | to md)
+{ payload: { resume: $formatted }, signals: { sections: 3 } }
 :::
 ```
 
@@ -234,9 +228,8 @@ def main [] {
 |-----|----------|-------------|
 | `name` | Yes | Task name. Becomes the `TaskDef` name in the ingest plan. |
 | `tags` | No | Audience tags for filtering. |
-| `version` | No | Semver string for idempotent ingest deduplication. |
 
-All nushell scripts must return a `{ payload, signals }` record. See [Nushell Task Template](./nushell-task-template.md) for the full contract.
+All nushell scripts must return a `{ payload, signals }` record. See [Writing Nushell Tasks](./writing-nushell-tasks.md) for the full contract.
 
 ### brief_pack
 
@@ -469,7 +462,7 @@ Directives can be nested to express containment relationships:
 Collect user information.
 
 :::nushell { name: "process-info" }
-def main [] { { payload: {}, signals: {} } }
+{ payload: {}, signals: {} }
 :::
 
 :::
@@ -509,7 +502,7 @@ Verify all collected data meets compliance requirements.
 :::
 
 :::nushell { name: "validate-fields", tags: [coder] }
-def main [] { { payload: { valid: true }, signals: {} } }
+{ payload: { valid: true }, signals: {} }
 :::
 ```
 
@@ -523,7 +516,6 @@ Beyond `tags`, several attributes have special meaning across directive types:
 |-----------|---------|-------------|
 | `name` | All types | Identifies the block. Required for most directive types. Links to Fluent message keys. |
 | `tags` | All types | Audience classification array. |
-| `version` | `stage`, `step`, `nushell` | Semver string for idempotent ingest deduplication. When present, allows the ingest pipeline to skip re-creation of unchanged objects. |
 | `ref` | Any directive | Path to shared content (e.g., `"common/validate-output"`). Mutually exclusive with `name`. Indicates the block references shared content from a `_shared/` library rather than defining new content. |
 | `slug` | `ref` | The slug of the referenced object. |
 | `type` | `ref` | The type of the referenced object (default: `"guide"`). |
@@ -598,10 +590,8 @@ This chapter walks through the resume building workflow.
 Collect the user's name, email, and contact information.
 
 :::nushell { name: "collect-info", tags: [coder] }
-def main [] {
-    let info = $in | get context | select name email phone
-    { payload: { info: $info }, signals: { fields: 3 } }
-}
+let info = ($in.bindings | select name email phone)
+{ payload: { info: $info }, signals: { fields: 3 } }
 :::
 
 :::
