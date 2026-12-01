@@ -3766,6 +3766,17 @@ dependencies = [
 
 [[package]]
 name = "fancy-regex"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72cf461f865c862bb7dc573f643dd6a2b6842f7c30b07882b56bd148cc2761b8"
+dependencies = [
+ "bit-set 0.8.0",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
+name = "fancy-regex"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1e1dacd0d2082dfcf1351c4bdd566bbe89a2b263235a2b50058f1e130a47277"
@@ -4399,9 +4410,9 @@ dependencies = [
 
 [[package]]
 name = "gemini-rust"
-version = "1.7.1"
+version = "2.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c9b9a88aad13b28ae83c5b8db1d8662f0e1e9114272861d7f6cd2c8419ddc22"
+checksum = "fca1a73c4de6ddcacdf4463cf166b41b3f6330ce0e5143d88110f2df67cbee17"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -10242,17 +10253,26 @@ dependencies = [
 
 [[package]]
 name = "rath-rs"
-version = "0.2.4"
+version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f172d796031efcf27018449d8d6544b4d9f6c9b648c781e65e33d7bad6ce605"
+checksum = "1a0c57493424bb7f349fc6a4676b4073b4aff67fc0ed26a4339cc3bce8b63a43"
 dependencies = [
- "async-trait",
+ "async-stream",
  "base64 0.22.1",
+ "ed25519-dalek",
+ "eventsource-stream",
+ "futures-core",
+ "futures-util",
  "gemini-rust",
+ "hmac 0.12.1",
+ "http",
+ "regex",
  "reqwest 0.13.4",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.18",
+ "tiktoken-rs",
  "tokio",
  "tracing",
  "uuid 1.29.3",
@@ -12971,6 +12991,21 @@ dependencies = [
  "quick-error 2.0.1",
  "weezl 0.1.12",
  "zune-jpeg 0.5.15",
+]
+
+[[package]]
+name = "tiktoken-rs"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "027853bbf8c7763b77c5c595f1c271c7d536ced7d6f83452911b944621e57fc2"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "bstr",
+ "fancy-regex 0.17.0",
+ "lazy_static",
+ "regex",
+ "rustc-hash 2.1.2",
 ]
 
 [[package]]

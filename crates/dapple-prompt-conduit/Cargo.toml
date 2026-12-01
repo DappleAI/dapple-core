@@ -34,7 +34,7 @@ rig-core = { version = "0.39.0", features = ["derive"] }
 # rath's ImageClient/VideoClient behind the ImageBackend/VideoBackend traits, with
 # Fal as the provider (LayerDiffuse images, LTX video). Shared plumbing lives in
 # service/rath_util.rs so a future Fal text backend can reuse it.
-rath-rs = "0.2.4"
+rath-rs = "0.3.6"
 
 # HTTP client for other conduit backends (conduit-llm sub-service, etc.) and for
 # fetching Fal result URLs returned by the rath image/video backends.
