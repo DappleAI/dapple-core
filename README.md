@@ -1,39 +1,62 @@
-# Dapple Prompt
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" alt="Dapple" width="320">
+  </picture>
+</p>
 
-[![Docker quick start](https://github.com/DappleAI/dapple-core/actions/workflows/quickstart.yml/badge.svg?branch=main)](https://github.com/DappleAI/dapple-core/actions/workflows/quickstart.yml)
+<h1 align="center">Dapple Core</h1>
 
-A Rust-based monorepo for building workflow-driven prompt engineering systems with PostgreSQL persistence and Nushell-based task execution.
+<p align="center"><strong>The open-source engine for AI workflows that people move through, step by step.</strong></p>
 
-## Overview
+<p align="center">
+  <a href="https://github.com/DappleAI/dapple-core/actions/workflows/rust-tests.yml"><img alt="CI" src="https://github.com/DappleAI/dapple-core/actions/workflows/rust-tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/DappleAI/dapple-core/actions/workflows/quickstart.yml"><img alt="Docker quick start" src="https://github.com/DappleAI/dapple-core/actions/workflows/quickstart.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/DappleAI/dapple-core/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DappleAI/dapple-core"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+</p>
 
-Dapple Prompt provides a comprehensive platform for managing structured prompts, playbooks, journeys, and workflows. The system is designed around principles of data integrity, batch operations, and immutable versioning.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="examples/README.md">Example</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="https://github.com/DappleAI/dapple-core/discussions">Discussions</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
-## Architecture
+Dapple Core runs multi-step AI workflows that a person works through, like a guided interview that does real work at each step. You describe the workflow in a **guide**, a set of Markdown files with a few small scripts, and Dapple turns it into a backend your app can call. It asks the user for what each step needs, runs the step, calls a language model with the right context, and keeps every answer and result.
 
-This is a Cargo workspace containing the following crates:
+## Why Dapple
 
-**Services**
+- **Workflows are documents, not code.** A guide is Markdown that a writer can read and review. Its text lives in translation files, so one workflow can speak many languages.
+- **People stay in the loop.** Dapple knows what each step needs. It asks for exactly that, and runs the step only once it has it.
+- **Nothing is lost or silently changed.** Every version of a workflow, every answer and every result is kept. A session stays on the version it started with, even after the workflow is updated.
+- **No lock-in to one model.** The same workflow runs on Claude, OpenAI or a local model. Switching is a configuration change.
 
-- **[dapple-prompt-api](crates/dapple-prompt-api/README.md)** — Internal-tier REST API service built with Axum, exposing OpenAPI 3.1 endpoints
-- **[dapple-prompt-external-api](crates/dapple-prompt-external-api/AGENTS.md)** — External-tier REST API for customer companies, cryptographically and data-isolated from the internal surface
-- **[dapple-prompt-conduit](crates/dapple-prompt-conduit/AGENTS.md)** — Prompt rendering and LLM routing service with multi-backend support
-- **[dapple-prompt-flow](crates/dapple-prompt-flow/README.md)** — Workflow execution engine with Nushell integration
-- **[dapple-prompt-mock-api](crates/dapple-prompt-mock-api/)** — In-memory, fixture-driven mock of the API for client development
-- **[conduit-llm](crates/conduit-llm/AGENTS.md)**, **[conduit-onnx](crates/conduit-onnx/AGENTS.md)** — Inference sub-services behind conduit (local LLM, ONNX models)
-- **[conduit-media-gateway](crates/conduit-media-gateway/AGENTS.md)**, **[conduit-oximedia](crates/conduit-oximedia/AGENTS.md)** — Opt-in media pipeline and audio-analysis services
+## Key capabilities
 
-**Libraries**
+- **Guide ingest.** Upload a guide and get versioned, content-addressed playbooks, with a dry-run mode that validates without saving.
+- **Journeys, stages and steps.** Typed values (text, numbers, JSON, files, spreadsheets) flow between steps, and clients poll which step is waiting for input.
+- **Sandboxed tasks.** Each step runs [Nushell](https://www.nushell.sh) scripts in order, with external commands blocked. A failed step can be re-run without losing history.
+- **Model routing with context.** Prompts go to Anthropic, OpenAI or local models, framed by the guide's own instructions and by passages retrieved from it with pgvector.
+- **Document rendering.** Markdown becomes branded PDF and HTML, with charts, diagrams and callouts.
+- **APIs and an SDK.** A REST API with an OpenAPI 3.1 reference, a typed Rust SDK, and a separate, namespace-isolated API for third-party companies.
 
-- **[dapple-data](crates/dapple-data/README.md)** — Data access layer with SQLx, PostgreSQL models, and query functions
-- **[dapple-parser](crates/dapple-parser/AGENTS.md)** — Guide content parser (markdown directives, TOML metadata, Fluent messages)
-- **[dapple-render](crates/dapple-render/AGENTS.md)** — Content rendering (markdown-to-HTML, PDF generation, tag-based filtering)
-- **[dapple-fluent](crates/dapple-fluent/AGENTS.md)** — Fluent template parsing, rendering, and modeling
-- **[dapple-hash](crates/dapple-hash/README.md)** — Content-addressable hashing for versioned objects
-- **[dapple-types](crates/dapple-types/README.md)** — Public DTO types shared by the API and the SDK
-- **[dapple-sdk](crates/dapple-sdk/)** — Typed Rust client for the Dapple Prompt API
-- **[fluent-syntax-unicode](crates/fluent-syntax-unicode/README.md)** — Vendored `fluent-syntax` fork with Unicode identifiers
+## How it works
 
-## Quick Start
+```mermaid
+flowchart LR
+    author["Author writes a guide<br/>(Markdown + scripts)"] -->|ingest| api
+    app["Your app"] <-->|"start a journey,<br/>answer questions,<br/>read results"| api["Dapple API"]
+    api -->|run a step| flow["Flow engine<br/>(sandboxed tasks)"]
+    flow -->|prompt with context| conduit["Conduit<br/>(Claude, OpenAI, local models)"]
+    api --- db[("PostgreSQL<br/>+ pgvector")]
+    flow --- db
+```
+
+An author writes a guide and ingests it. Your app starts a **journey** on it, which is one person's session. At each **step** the API reports what it still needs. Once your app sends those answers, the flow engine runs the step's tasks, which can call a model through the conduit. The results are stored, and later steps can use them. The [concepts](docs/CONCEPTS.md) page explains each of these terms.
+
+## Quick start
 
 There are two ways to run Dapple Core locally. Neither needs Kubernetes or Nushell.
 
@@ -54,7 +77,7 @@ This builds one image with every service, starts PostgreSQL with pgvector, appli
 curl http://localhost:8001/api/health_check
 ```
 
-Now run the [worked example](#worked-example) inside the stack. It creates an API token, ingests a guide, runs a journey and prints the result:
+Now run the [example](#example) inside the stack. It creates an API token, ingests a guide, runs a journey and prints the result:
 
 ```bash
 docker compose run --rm example Ada
@@ -80,6 +103,7 @@ This gets the API server running against a local database and answering a reques
 #### Requirements
 
 - **Rust** via [rustup](https://rustup.rs). The repo pins Rust 1.98 in `rust-toolchain.toml`, and rustup installs it on the first `cargo` command.
+- **A C compiler and linker**, which Rust needs to build: `build-essential` on Debian and Ubuntu, or the Xcode Command Line Tools (`xcode-select --install`) on macOS.
 - **PostgreSQL 18 with the pgvector and PostGIS extensions.** The easiest way to get this is Docker, using the image defined in `assets/docker/prompt-db/Dockerfile` (step 1). To use your own server instead, install both extensions and skip to step 2.
 - **sqlx-cli 0.9**, which runs the migrations:
 
@@ -135,26 +159,12 @@ The conduit service is optional at this stage. Without it, the API logs that `DA
 
 To stop and remove the database afterwards, run `docker rm -f dapple-db`.
 
-## Worked Example
+## Example
 
-This runs a complete workflow against the Quick Start: ingest a guide, start a journey, answer its one question, and read back what the task computed. No LLM is involved, so it works without the conduit service.
-
-To run it all in one go, with the Quick Start API still running:
-
-```bash
-examples/run-hello-dapple.sh Ada
-```
-
-With the Docker quick start, run `docker compose run --rm example Ada` instead.
-
-It ends with `== greeting: Hello, Ada! Welcome to Dapple.` The steps below do the same thing by hand. They need `curl` and `jq`.
-
-### The guide
-
-[`examples/guides/hello-dapple/`](examples/guides/hello-dapple/) is a complete guide: one stage, one step and one Nushell task. The step exposes two value slots. The operator fills in `name`, and the task computes `greeting` from it:
+[`examples/guides/hello-dapple/`](examples/guides/hello-dapple/) is the smallest complete guide. It has one step, which asks for a name and computes a greeting with this task:
 
 ```nushell
-# The operator's answer arrives in $in.bindings, keyed by value-slot name.
+# The person's answer arrives in $in.bindings, keyed by value-slot name.
 let name = ($in.bindings.name | str trim)
 {
     payload: {
@@ -166,311 +176,88 @@ let name = ($in.bindings.name | str trim)
 }
 ```
 
-A `:::brief-output` with `source_path: "/greeting"` binds the payload's `greeting` field to the `greeting` slot once the task succeeds. The rest of the guide is its metadata (`guide.toml`, `SUMMARY.md`, `CONDUITS.md`) and display text (`locales/en.ftl`).
-
-### 1. Create an API token
-
-Every endpoint needs a bearer token. A fresh database has no users, so create the first user and a token with the `dapple-admin` CLI. It connects to the database directly (there is no HTTP route for this, by design) and prints only the token:
+With the API from the quick start running, this script creates a token, ingests the guide, starts a journey, answers its question and prints the result:
 
 ```bash
-export DAPPLE_TOKEN=$(SQLX_OFFLINE=true cargo run -q -p dapple-prompt-api --bin dapple-admin -- \
-  create-token --email me@example.com)
-AUTH="Authorization: Bearer $DAPPLE_TOKEN"
-API=http://localhost:8001
+examples/run-hello-dapple.sh Ada     # with Docker: docker compose run --rm example Ada
 ```
 
-It reads `DAPPLE_PROMPT_DATABASE_URL` from the Quick Start. Running it again with the same email reuses the user and adds another token.
-
-### 2. Ingest the guide
-
-Ingest takes a tarball of the guide directory:
-
-```bash
-tar czf hello-dapple.tar.gz -C examples/guides hello-dapple
-curl -s -H "$AUTH" -F file=@hello-dapple.tar.gz $API/api/guides/ingest > ingest.json
-GUIDE_ID=$(jq -r '.guide.id' ingest.json)
-PLAYBOOK_ID=$(jq -r '.derived_objects.playbook_ids[0]' ingest.json)
+```
+== greeting: Hello, Ada! Welcome to Dapple.
 ```
 
-Ingest turns the guide into a versioned playbook, its stage, step and task, and the brief pack that describes the inputs. The ids are exact versions: a journey is pinned to the guide version it starts on.
+[`examples/README.md`](examples/README.md) walks through the same run one API call at a time.
 
-Ingesting the same guide a second time returns `409 GUIDE_ALREADY_EXISTS`, with the existing guide's `path_id`. To update it, use `PATCH /api/guides/{path_id}/ingest`, as the script does.
+## Core methods
 
-### 3. Start a journey and see what it needs
+The calls an app makes to run a journey. Every endpoint needs a bearer token, which `dapple-admin create-token` creates.
 
-```bash
-JOURNEY_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/journeys \
-  -d "{\"objs\":[{\"name\":\"My first journey\",\"guide_id\":\"$GUIDE_ID\",\"playbook_id\":\"$PLAYBOOK_ID\"}]}" \
-  | jq -r '.objs[0].id')
+| Call | What it does |
+|---|---|
+| `POST /api/guides/ingest` | Upload a guide as a tarball. Returns the guide and the playbook it produced. |
+| `POST /api/journeys` | Start a journey on an exact guide and playbook version. |
+| `GET /api/journeys/{id}/steps` | List each step, whether it's done, and which values it still needs, with what to show the user. |
+| `POST /api/dispatches` | Ask to run one or more steps. A dispatch waits until its inputs are bound. |
+| `POST /api/dispatch-intent-bindings` | Send the user's answers. Binding the last missing input starts the dispatch. |
+| `GET /api/dispatches/{id}/task_attempt` | Read each task's status and output. |
 
-curl -s -H "$AUTH" $API/api/journeys/$JOURNEY_ID/steps > steps.json
-jq '.objs[0] | {stage_name, done, slots: [.exposed_slots[] | {name, producer, bound, label: .input.label_text}]}' steps.json
-```
+The running API serves its full OpenAPI 3.1 reference at `/docs`. The [API consumer guide](docs/books/api-consumer-guide/SUMMARY.md) covers authentication, errors and every endpoint, and [`dapple-sdk`](crates/dapple-sdk/) wraps them in a typed Rust client.
 
-```json
-{
-  "stage_name": "say-hello",
-  "done": false,
-  "slots": [
-    { "name": "name", "producer": "operator", "bound": false, "label": "What should we call you?" },
-    { "name": "greeting", "producer": "computed", "bound": false, "label": null }
-  ]
-}
-```
+## Architecture
 
-`operator` slots are the ones a client asks the user for, using the `input` render spec. `computed` slots are filled in by the server.
+Dapple Core is a Rust workspace. Several crates still carry the project's original name, `dapple-prompt-*`.
 
-### 4. Create a dispatch, then answer
+| Component | Crate | Role |
+|---|---|---|
+| API | `dapple-prompt-api` | REST API, guide ingest, journeys and dispatches |
+| Flow | `dapple-prompt-flow` | Runs each step's tasks in a Nushell sandbox |
+| Conduit | `dapple-prompt-conduit` | Builds prompts and routes them to models; embeddings and retrieval |
+| Data | `dapple-data` | PostgreSQL schema, migrations and compile-time-checked queries |
+| Parser | `dapple-parser` | Turns a guide's files into an ingest plan |
+| Render | `dapple-render` | Markdown to PDF and HTML |
 
-A dispatch runs one or more steps. It names each step's tasks by `step_task_id`, which `/steps` lists:
+Everything is stored in PostgreSQL 18 with pgvector. Redis is an optional cache. [DEVELOPMENT.md](docs/DEVELOPMENT.md) lists every crate and explains how to build and test them.
 
-```bash
-STAGE_STEP_ID=$(jq -r '.objs[0].stage_step_id' steps.json)
-NAME_SLOT_ID=$(jq -r '.objs[0].exposed_slots[] | select(.name=="name") | .value_slot_id' steps.json)
-STEP_TASK_ID=$(jq -r '.objs[0].tasks[0].step_task_id' steps.json)
+## Roadmap
 
-DISPATCH_ID=$(curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatches \
-  -d "{\"objs\":[{\"journey_id\":\"$JOURNEY_ID\",\"intent\":{},\"steps\":[{\"stage_step_id\":\"$STAGE_STEP_ID\",\"params\":{},\"tasks\":[{\"step_task_id\":\"$STEP_TASK_ID\"}]}]}]}" \
-  | jq -r '.objs[0].id')
-```
+Planned work is tracked as [issues labelled `roadmap`](https://github.com/DappleAI/dapple-core/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap). Next up:
 
-The dispatch waits, because `name` isn't bound yet. Binding the answer is what starts it:
+- More example guides, including ones that call a model.
+- A documentation site.
+- Monthly releases with signed, attested artifacts.
+- OpenSSF Scorecard and Best Practices.
+- Flow control: conditions, retries and branches authored in the guide.
 
-```bash
-curl -s -H "$AUTH" -H 'Content-Type: application/json' $API/api/dispatch-intent-bindings \
-  -d "{\"objs\":[{\"dispatch_id\":\"$DISPATCH_ID\",\"value_slot_id\":\"$NAME_SLOT_ID\",\"text_items\":[{\"value\":\"Ada\"}]}]}"
-```
+Ideas and requests are welcome in [Discussions › Ideas](https://github.com/DappleAI/dapple-core/discussions/categories/ideas).
 
-### 5. Read the result
+## Team
 
-The task runs in the background inside the API process, and takes about a second. Poll its attempts until `status` is `ok`:
+Dapple Core is built and maintained by [DappleAI Co.](https://dappleai.com) Its co-founders are the maintainers:
 
-```bash
-curl -s -H "$AUTH" $API/api/dispatches/$DISPATCH_ID/task_attempt \
-  | jq '.objs[-1] | {status, context_data, computed_outputs: .context_metadata.computed_outputs}'
-```
+- **Ebony Belhumeur** ([@BelleEbony](https://github.com/BelleEbony)): vision, product, roadmap and community
+- **Kenny Flegal** ([@soulstompp](https://github.com/soulstompp)): the engine, data layer and architecture
+- **Brian Belhumeur** ([@BrianBelhumeur](https://github.com/BrianBelhumeur)): UX, infrastructure, tooling and developer docs
 
-```json
-{
-  "status": "ok",
-  "context_data": { "greeting": "Hello, Ada! Welcome to Dapple.", "letters": 3, "shout": "ADA" },
-  "computed_outputs": [ { "name": "greeting", "outcome": "produced", "value_slot_id": "…" } ]
-}
-```
+We want community maintainers too. [MAINTAINERS.md](MAINTAINERS.md) explains how to become one.
 
-`context_data` is the task's payload. `computed_outputs` shows that the `greeting` slot was bound from it. Fetching `/api/journeys/$JOURNEY_ID/steps` again now shows both slots bound and the step `done`. `/api/journeys/$JOURNEY_ID/bindings` returns every value the journey holds.
+## Open source and hosted
 
-## Core Concepts
+This repository is the whole engine: the API, the flow engine, the conduit, the parser and the renderer, under the Apache-2.0 license. You can run it yourself, in production, without asking anyone.
 
-### Data Model Principles
-
-1. **Append-Only Architecture** — Mutations create new records instead of updating existing ones
-2. **Batch Operations** — All operations use set-wise processing with `UNNEST WITH ORDINALITY`
-3. **Versioned Objects** — Immutable versioning with path tracking for historical queries
-4. **Type Safety** — SQLx compile-time query verification
-
-### Object Types
-
-- **Principal Objects** — Top-level entities (Playbook, Journey, Step, Task)
-- **Owned Dependents** — Lifecycle tied to parent object
-- **Shared Dependents** — Referenced across multiple principals
-- **Versioned Objects** — Immutable versions with `(major, minor, patch)` semantics
-
-### Model Taxonomy
-
-Models are organized in a hierarchy that separates concerns:
-
-```
-Provider → Lineage → Tier → Release → Variant
-```
-
-- **Provider** — Where the model is hosted (Anthropic, self-hosted)
-- **Lineage** — The "prompting language" a model family understands (claude-3-5, vits, flan-t5)
-- **Tier** — Capability level within a lineage (sonnet, opus, haiku)
-- **Release** — Version snapshot (20241022, v0.1)
-- **InferenceProfile** — Journey-level model configuration
-
-This architecture allows Playbooks to be model-agnostic. The same workflow can run on Claude, Mistral, or self-hosted models by changing the InferenceProfile attached to the Journey.
-
-## Philosophy: Journey-Centric Design
-
-Dapple Prompt follows a journey-centric design philosophy:
-
-### What Users Experience
-
-Users interact with **Journeys**, not internal objects. The flow:
-
-1. **Pick a workflow** (Playbook)
-2. **Complete an interview** (Debrief) to gather needed information
-3. **Execute** (Dispatch) the workflow
-4. **Review results** and iterate if needed
-
-### Internal vs User-Facing
-
-| Internal | User Experience |
-|----------|-----------------|
-| Playbook | Workflow to pick |
-| Journey | User's session |
-| Stage | A form / pane the user advances between |
-| Step | A sub-interaction *on* a pane (generate → pick → refine) |
-| Brief, BriefPack, BriefGroup | The debrief interview |
-| Dispatch | Background execution |
-
-### Stages are panes; steps are the interactions on them
-
-A **Stage** is a static *form / pane* the user lands on; advancing to the next
-stage is the real navigation to the next pane. **Steps** are the dynamic, AJAXy
-sub-interactions *within* a pane (generate candidates → pick one → refine) before
-the user navigates on. **Multi-step stages are the norm** — that's what steps are
-for. Clients poll `GET /api/journeys/{id}/steps` for the fine-grained "which
-sub-interaction is awaiting input" signal and `/stages` for the per-pane roll-up.
-Value-slot overlays (`expose`/`mask`) are authored per node: a slot a specific
-step needs or *produces* (a computed output) is exposed at the **step** level;
-stage-level `expose` is for a slot the whole pane shares.
-
-API consumers should hide internal terminology from end users. See the [Journey Planner's Guide - API Consumer Chapters](crates/dapple-prompt-api/docs/journey-planners-guide/14-authentication.md) for implementation guidance.
-
-### API Design
-
-REST endpoints follow a consistent pattern:
-- `POST /resource` — Create batch of resources
-- `GET /resource` — Query resources with filters
-- `PATCH /resource` — Update (creates new version for versioned objects)
-
-All operations preserve ordering and return results in the same order as inputs.
-
-## Development Workflow
-
-### Running Tests
-
-```bash
-# Integration tests (requires DATABASE_URL)
-cargo test --package dapple-prompt-api --test user-lifecycle
-
-# Unit tests
-cargo test --package dapple-data --lib
-
-# With logging
-RUST_LOG=debug cargo test
-```
-
-### Code Quality
-
-```bash
-# Format code
-cargo fmt --all
-
-# Lint
-cargo clippy --workspace -- -D warnings
-
-# Prepare SQLx metadata (preferred: `dapple sqlx prepare`, which adds
-# `--all-targets` so test-target inline queries are cached too)
-cargo sqlx prepare --workspace -- --all-targets
-```
-
-### Database Migrations
-
-Migrations live in `crates/dapple-data/migrations/`. Always apply them with sqlx, which records each one in `_sqlx_migrations` and runs it exactly once. Never apply them with `psql -f`.
-
-```bash
-# Apply pending migrations (reads DATABASE_URL)
-sqlx migrate run --source crates/dapple-data/migrations
-
-# Show which migrations are applied
-sqlx migrate info --source crates/dapple-data/migrations
-```
-
-## Project Structure
-
-```
-dapple-prompt/
-├── crates/
-│   ├── dapple-data/
-│   │   ├── assets/sql/         # SQL query files
-│   │   ├── migrations/         # Database migrations
-│   │   └── src/
-│   │       ├── model/          # Rust models
-│   │       └── query/          # Query functions
-│   ├── dapple-prompt-api/
-│   │   ├── src/
-│   │   │   ├── handler/        # Axum handlers
-│   │   │   ├── route/          # Route definitions
-│   │   │   └── schema/         # Request/response schemas
-│   │   └── tests/              # Integration tests
-│   ├── dapple-prompt-conduit/
-│   │   └── src/
-│   │       ├── handler/        # Prompt execution endpoints
-│   │       └── service/        # LLM backends, templates, embeddings
-│   ├── dapple-prompt-flow/
-│   │   └── src/                # Workflow engine
-│   ├── dapple-parser/
-│   │   └── src/
-│   │       ├── lib.rs             # Guide parser entry point
-│   │       └── transform/         # Pure transform layer
-│   └── dapple-render/
-│       └── src/                   # Content rendering
-├── docs/
-│   ├── changes/                # Completed implementation plans (changelog)
-│   └── plans/                  # Internal design notes
-├── CLAUDE.md                   # Comprehensive development guide
-├── AGENTS.md                   # Agent-specific instructions
-└── Cargo.toml                  # Workspace definition
-```
-
-## Documentation
-
-- **[CLAUDE.md](CLAUDE.md)** — Comprehensive development guide and patterns
-- **[AGENTS.md](AGENTS.md)** — Instructions for LLM agents
-- **[Journey Planner's Guide](crates/dapple-prompt-api/docs/journey-planners-guide/SUMMARY.md)** — Complete guide for playbook authoring and API consumption
-- **[dapple-data README](crates/dapple-data/README.md)** — Data layer documentation
-- **[dapple-prompt-api README](crates/dapple-prompt-api/README.md)** — API service documentation
-- **[Redis Caching](assets/docs/redis-object-caching.md)** — Caching strategy
-
-## Key Features
-
-- **OpenAPI 3.1 Documentation** — Automatic API docs via `aide`
-- **Batch-First Design** — All operations optimized for bulk processing
-- **Redis Caching** — Configurable object caching layer
-- **Nushell Workflows** — Secure, sandboxed task execution
-- **Type-Safe Queries** — Compile-time SQL verification with SQLx
-- **Multi-Backend LLM** — Anthropic Claude, local Mistral (via Candle), extensible
-- **Local Embeddings** — ModernBERT embeddings via Candle for semantic context selection
-- **Guide Ingest Pipeline** — Tarball-based guide ingestion with atomic transaction and dry-run support
-- **Fluent-Native Content** — Locale-independent guide structure with Fluent (.ftl) message files
-- **Content Rendering** — Markdown rendering with tag-based filtering for audience-specific output
+DappleAI Co. builds its own products on Dapple Core at [dappleai.com](https://dappleai.com). Their user interfaces aren't part of this repository.
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); every commit needs a DCO sign-off (`git commit -s`). Please report security issues privately as described in [SECURITY.md](SECURITY.md), and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and issues labelled [`good first issue`](https://github.com/DappleAI/dapple-core/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Every commit needs a DCO sign-off (`git commit -s`).
 
-The codebase follows strict conventions documented in [CLAUDE.md](CLAUDE.md) and each crate's `AGENTS.md`:
+Report security issues privately, as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-1. All SQL lives in `.sqlc` source files under `crates/dapple-data/assets/sqlc/`; the generated `assets/.sql/` is never edited by hand
-2. No inline SQL in Rust code
-3. Batch operations must preserve ordinality
-4. Integration tests verify POST/GET consistency
+## License and trademarks
 
-## Environment Variables
+Dapple Core is licensed under the [Apache License, Version 2.0](LICENSE). Copyright 2025-2026 DappleAI Co. Third-party notices are in [NOTICE](NOTICE).
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `DAPPLE_PROMPT_DATABASE_URL` | PostgreSQL connection string the services use | Yes |
-| `DATABASE_URL` | The same connection string, read by `sqlx-cli` and by `#[sqlx::test]` integration tests | For migrations and tests |
-| `SQLX_OFFLINE` | Enable offline query verification | No |
-| `RUST_LOG` | Logging level (`debug`, `info`, `warn`) | No |
-| `REDIS_URL` | Redis connection string | No |
-| `ANTHROPIC_API_KEY` | Anthropic API key for Claude models | No |
-| `MISTRAL_ENABLED` | Enable local Mistral inference (`true`/`false`) | No |
-| `MISTRAL_DEVICE` | Inference device: `cpu`, `cuda:0`, `metal` | No |
-| `HF_TOKEN` | HuggingFace token for gated models | No |
-
-## License
-
-Dapple Prompt is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`).
-Copyright 2025-2026 DappleAI Co. Third-party notices are in [NOTICE](NOTICE).
-
-"Dapple", "DappleAI" and the Dapple logos are trademarks of DappleAI Co. and are not covered by the Apache license; see [TRADEMARK.md](TRADEMARK.md).
+"Dapple", "DappleAI" and the Dapple logos are trademarks of DappleAI Co. and aren't covered by the Apache license. See [TRADEMARK.md](TRADEMARK.md).
 
 ## Support
 
-Questions go to [Discussions](https://github.com/DappleAI/dapple-core/discussions), bugs to [issues](https://github.com/DappleAI/dapple-core/issues), and security reports to the private channel in [SECURITY.md](SECURITY.md). See [SUPPORT.md](SUPPORT.md) for which channel fits, and what to include. A maintainer replies within one week.
+Ask questions in [Discussions](https://github.com/DappleAI/dapple-core/discussions) and report bugs as [issues](https://github.com/DappleAI/dapple-core/issues). [SUPPORT.md](SUPPORT.md) explains which channel fits. A maintainer replies within one week.
