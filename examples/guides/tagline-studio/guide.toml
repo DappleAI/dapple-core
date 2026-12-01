@@ -1,0 +1,8 @@
+title = "Tagline Studio"
+description = "Generate tagline options with a model, pick one, and get it polished: the generate, pick, refine pattern in one stage."
+author = "Dapple Team"
+classification = "workflow"
+source_path = "tagline-studio"
+
+[chapters."tagline.md"]
+subtitle = "One stage, two steps: generate options, then pick one and refine it."

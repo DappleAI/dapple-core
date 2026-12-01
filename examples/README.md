@@ -1,5 +1,26 @@
 # Examples
 
+| Guide | Shows | Model |
+|---|---|---|
+| [`hello-dapple`](guides/hello-dapple/) | The smallest complete guide: one question, one task, one computed answer | No |
+| [`trip-budget`](guides/trip-budget/) | Two stages, `int` and `number` inputs, an optional answer, and a later stage reading an earlier one | No |
+| [`tagline-studio`](guides/tagline-studio/) | Generate → pick → refine on one pane: a model drafts options, you pick one, the model polishes it | Yes |
+
+## Run any example
+
+`run-guide.py` runs a guide the way a client app would: it ingests the guide, starts a journey, walks the steps in order answering from a JSON file, and prints each task's payload and signals. It needs Python 3 and the API from the [Docker quick start](../README.md#with-docker):
+
+```bash
+export DAPPLE_TOKEN=$(docker compose exec api dapple-admin create-token --email me@example.com)
+examples/run-guide.py examples/guides/trip-budget examples/answers/trip-budget.json
+```
+
+Each guide's answers are in [`answers/`](answers/). For a pick between generated options, the answer is the index of the option to choose.
+
+`tagline-studio` calls a model. Without an API key, the quick start's conduit answers from a stub model that echoes the prompt; the guide's tasks notice and fall back to placeholder options, reporting `"model": "stub"` in their signals. Put `ANTHROPIC_API_KEY=sk-ant-...` in `.env` and restart the stack for real taglines.
+
+CI runs every guide here with a dry-run ingest, and runs each one that has an answers file end to end in the Docker quick start.
+
 ## hello-dapple
 
 [`guides/hello-dapple/`](guides/hello-dapple/) is the smallest complete guide: one stage, one step and one Nushell task. It asks for a name and computes a greeting. No LLM is involved, so it runs without an API key.

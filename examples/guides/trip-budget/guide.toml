@@ -1,0 +1,8 @@
+title = "Trip Budget"
+description = "Plan a trip's cost in two stages: price the stay, then split the whole budget per traveler. No model needed."
+author = "Dapple Team"
+classification = "workflow"
+source_path = "trip-budget"
+
+[chapters."budget.md"]
+subtitle = "Two stages, numeric inputs, an optional answer, and a later stage reading an earlier one."
