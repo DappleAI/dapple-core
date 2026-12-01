@@ -13,57 +13,83 @@ In the guide authoring workflow, Nushell tasks are defined as inline `:::nushell
 Every Nushell script executed by the workflow engine **must** return a record with two keys:
 
 - `payload` — The task output (any JSON-serializable value)
-- `signals` — Control-plane metadata (a record/map)
+- `signals` — Control-plane metadata (a record)
 
 ```nushell
-let result = $in | process-data
-{ payload: $result, signals: { completed: true, items_processed: ($result | length) } }
+let name = ($in.bindings.name | str trim)
+{
+    payload: { greeting: $"Hello, ($name)!" }    # the task's output
+    signals: { greeted: true }                   # control-plane metadata
+}
 ```
 
-This contract is enforced by the `StepEngine`. Scripts that do not return this shape will fail at runtime.
+This contract is enforced by the `StepEngine`. A script that returns anything else (not a record, no `payload` field, or `signals` that is not a record) fails with a contract violation.
+
+What happens to the return value:
+
+- **`payload`** is stored as the task attempt's `context_data`, merged into `$in` for the next task in the step, and, once the whole step succeeds, used to fill the step's computed `:::brief-output`s (via their `source_path`).
+- **`signals`** is stored under the attempt's `context_metadata.signals`. Use it for diagnostics, counts and flags. `signals.unsafe = true` (optionally with a `reason`) vetoes the step: the attempt ends in the terminal `unsafe` phase and the step must not be re-run.
 
 ## 2. Inputs
 
-- Accept inputs via the pipeline (`$in`) as JSON for complex structures
-- Document expected input shape in a short header comment
+A task reads everything from `$in`. Read its inputs from **`$in.bindings`**: every value the journey has bound so far, keyed by value-slot name. That includes the operator's answers and the computed outputs of earlier steps and stages, whatever order they ran in. This is the stable interface.
 
 ```nushell
 # TASK: collect-personal-data
-# Inputs: JSON on stdin with keys: name, email, work_history
+# Reads: $in.bindings.name, $in.bindings.email, $in.bindings.work_history (optional)
+let b = $in.bindings
+let name = ($b.name | str trim)
+let history = ($b.work_history? | default "")
 ```
 
-## 3. Exit Codes and Errors
+A slot with no binding is simply absent from `$in.bindings`, so read optional slots with `?` and `default`.
 
-- Exit 0 for success, non-zero for failure
-- On failure, write a short error message to stderr and prefer machine-readable JSON in `error.json` in OUT_DIR
+`$in` also carries a few other keys, merged in this order (a later source wins on a key clash): the dispatch's intent, the payloads of earlier successful tasks in the journey (including earlier tasks in the same step), `bindings`, and the stage's and step's `params`. Prefer `$in.bindings` unless you specifically need one of the others.
+
+Some slot kinds arrive as a handle rather than a value:
+
+| Slot | `$in.bindings.<slot>` holds | Read the value with |
+|------|-----------------------------|---------------------|
+| `dataset` | an envelope `{ asset_id, tables, sample? }` | `dataset open $asset_id --wait` (rows), `dataset schema $asset_id` (columns) |
+| `json` with `constraints.delivery = "envelope"` | a handle `{ delivery: "envelope", binding_id, ... }` | `binding open $binding_id` |
+| `asset` | an asset UUID | the `asset` commands |
+
+Tasks run in a sandbox. They cannot run external commands (`^curl`, `^pandoc`), change `$env`, or manage plugins; scripts that try are rejected when they are parsed. There is no input file, output directory or environment variable to read. To call a model, render a document or open a dataset, use Dapple's built-in commands, such as `prompt send`, `document render` and `dataset open`.
+
+## 3. Errors
+
+Any Nushell error fails the task attempt: a failing command, a missing field, or an error you raise yourself. The attempt ends in the `failed` phase, the error text is stored in its `error_detail`, and the rest of the step does not run. To fail on purpose with a clear message, use `error make`:
 
 ```nushell
-# On error
-{
-    message: "Failed to parse input JSON"
-    code: 400
-} | save --force $"($env.OUT_DIR)/error.json"
-exit 1
+let email = ($in.bindings.email? | default "")
+if ($email | is-empty) {
+    error make { msg: "collect-personal-data: missing required binding 'email'" }
+}
 ```
+
+A failed step can be retried by creating a new dispatch for it. Language and shape errors (a misspelled command, reading a field that isn't there) are classed as `deterministic`: re-running the same script fails the same way, so the runtime does not re-dispatch them automatically. Fix the script, re-ingest the guide, and create a new dispatch.
+
+An error you raise with `error make` is classed as `transient`, like a failed network call, so a step the runtime dispatches on its own (one with no operator input) is retried automatically, up to three dispatches. If retrying can't help, because the result itself is unacceptable, return `signals: { unsafe: true, reason: "..." }` instead: that ends the step in the `unsafe` phase and it is never re-dispatched.
 
 ## 4. Idempotency
 
-- Tasks should be safe to re-run
-- If they produce an artifact that already exists, either overwrite deterministically or write to a versioned filename
+- Tasks should be safe to re-run: a retry re-runs the whole step.
+- Nothing rolls back. Every attempt, its payload and any assets it produced are kept as history, and the newest binding of each value wins. Don't rely on side effects of an earlier attempt.
 
-## 5. Logging
+## 5. Diagnostics
 
-- Write human-friendly logs to stdout
-- Write machine-friendly logs (JSON lines) to `$env.OUT_DIR/log.jsonl` when running in CI or under Playbook orchestration
+Put what you would want to see when debugging into `signals`: counts, which branch ran, sizes, flags. Signals are stored on every attempt and can be read through `GET /api/dispatches/{id}/task_attempt`.
 
 ```nushell
-# Append to log
+let all = $in.bindings.suppliers
+let rows = ($all | where active)
 {
-    timestamp: (date now | format date "%Y-%m-%dT%H:%M:%S")
-    level: "info"
-    message: "Processing started"
-} | to json --raw | save --append $"($env.OUT_DIR)/log.jsonl"
+    payload: { suppliers: $rows }
+    signals: { input_count: ($all | length), kept: ($rows | length) }
+}
 ```
+
+Every `prompt send` call is also recorded, with the full rendered messages and the response, under `GET /api/dispatches/{id}/task_attempt/{attempt_id}/prompt_responses`. See [Testing & Debugging](./testing-debugging.md).
 
 ## 6. Tasks that feed or consume keep-N picks
 
@@ -73,7 +99,7 @@ A **keep-N** (`cardinality: "multi"`) pick lets the operator curate a *subset* o
 
 ```nushell
 # TASK: extract-suppliers  — feeds the `supplier_candidates` (kind:json) slot
-let drafts = $in.text | extract-supplier-drafts
+let drafts = ($in.bindings.supplier_notes | prompt send "extract-suppliers" | from json)
 {
     payload: {
         choices: ($drafts | each {|d| { label: $d.name, description: $d.why, value: $d.name } })
@@ -89,7 +115,7 @@ The operator sees `label`/`description` on the tiles and the chosen `value`s bec
 ```nushell
 # TASK: provision-suppliers — kept_suppliers is cardinality:"multi"
 let kept = $in.bindings.kept_suppliers      # => ["Recheio", "talho do João"]
-let rows = $kept | each {|name| provision-one $name }
+let rows = ($kept | each {|name| { supplier: $name, status: "pending" } })
 { payload: { provisioned: $rows }, signals: { count: ($kept | length) } }
 ```
 
@@ -102,8 +128,8 @@ let rows = $kept | each {|name| provision-one $name }
 In guide authoring, Nushell tasks are embedded directly in markdown chapters using fenced directive blocks:
 
 ```markdown
-:::nushell { name: "validate-input", version: "1.0.0", tags: [agent] }
-let input = $in
+:::nushell { name: "validate-input", tags: [agent] }
+let input = $in.bindings
 # ... validation logic ...
 { payload: $input, signals: { validated: true } }
 :::
@@ -113,100 +139,71 @@ let input = $in
 
 | Attribute | Required | Description |
 |-----------|----------|-------------|
-| `name` | Yes | The task's slug, used for deduplication across ingests |
-| `version` | Yes | Semver string enabling idempotent ingest (same slug + version = reuse existing task) |
+| `name` | Yes | The task's name. Steps refer to it (`:::step { task: "..." }` or `tasks: [...]`). A block without a name produces no task. |
 | `tags` | No | Audience filtering tags (e.g., `[agent]`, `[agent, coder]`) |
+| `role` | No | `"directive"` (together with `for`) marks the block as flow logic for a stage or step rather than a task. See [Directives and JSONLogic](./directives.md). |
 
 ### How It Works
 
-- The `name` attribute becomes the task's slug in the database. If a task with the same slug and version already exists, the ingest pipeline reuses it rather than creating a duplicate.
-- The `version` attribute enables idempotent ingest. Bumping the version creates a new task version; keeping it the same reuses the existing one.
+- Each named block becomes a Task. Ingest is content-addressed: re-ingesting an unchanged script reuses the existing task version, and a changed script creates a new one. There is no version attribute to bump.
+- A `:::nushell` block nested directly inside a `:::step` is private to that step, so two steps can each nest a task with the same name without colliding.
+- If the guide has a `scripts/<name>.nu` file, its content is used as the script for the block named `<name>` instead of the inline content. This lets you keep longer scripts in ordinary `.nu` files.
 - Tags (e.g., `tags: [agent]`) control audience filtering via render profiles. Blocks tagged `[agent]` only appear in agent-facing renders.
-- The content between `:::nushell` and the closing `:::` becomes the script body that the workflow engine executes. It must conform to the `{ payload, signals }` return contract.
+- The script must conform to the `{ payload, signals }` return contract.
 
-### Example: Multi-step Task Pipeline
+### Example: Multi-task Step
+
+Tasks in a step run in authored order. Each task's `payload` is merged into `$in` for the next one, so a later task can read an earlier task's fields directly:
 
 ```markdown
-:::nushell { name: "collect-personal-data", version: "1.0.0" }
-let input = $in
-# Validate required fields
-if ($input.name? | is-empty) {
-    error make { msg: "Missing required field: name" }
+:::nushell { name: "collect-personal-data" }
+let b = $in.bindings
+if ($b.name? | is-empty) {
+    error make { msg: "Missing required binding: name" }
 }
-{ payload: $input, signals: { fields_collected: ($input | columns | length) } }
+{
+    payload: { name: ($b.name | str trim), work_history: ($b.work_history? | default "") }
+    signals: { has_history: ($b.work_history? | is-not-empty) }
+}
 :::
 
-:::nushell { name: "format-resume", version: "1.0.0", tags: [agent] }
-let data = $in
-let markdown = $"# ($data.name)\n\n($data.work_history)"
-{ payload: { markdown: $markdown }, signals: { formatted: true } }
+:::nushell { name: "format-resume", tags: [agent] }
+# `name` and `work_history` arrive from the previous task's payload.
+let markdown = $"# ($in.name)\n\n($in.work_history)"
+{ payload: { markdown: $markdown }, signals: { chars: ($markdown | str length) } }
 :::
 ```
 
 ---
 
-## Standalone Testing
+## Testing a Task Before Ingest
 
-When developing and testing tasks outside the guide ingest pipeline, you can use the `OUT_DIR` and `IN_ARTIFACT` environment model.
+There is no standalone harness that reproduces the engine. Three things do work:
 
-### Environment Variables
+1. **Parse-check the whole guide** with the same parser ingest uses, without a database:
 
-| Variable | Description |
-|----------|-------------|
-| `OUT_DIR` | Directory where the task writes output artifacts |
-| `IN_ARTIFACT` | Path to an upstream artifact (for chained tasks) |
+   ```bash
+   cargo run -p dapple-prompt-api --bin guide-validate -- path/to/my-guide
+   ```
 
-### Standalone Task Skeleton
+   It exits 0 when ingest would accept the guide. It catches commands the embedded parser rejects, including some that a system `nu` accepts.
 
-```nushell
-#!/usr/bin/env nu
+2. **Run a task's pure-Nushell logic** in a system `nu`, with a hand-written `$in`. Save the block body as `task.nu` and a fixture such as `{"bindings": {"name": "Ada"}}` as `fixture.json`, then:
 
-# TASK: collect-personal-data
-# Inputs: expects $env.OUT_DIR, accepts JSON on stdin with keys: name, email, work_history
-# Outputs: writes input.json and artifact.json to OUT_DIR
+   ```nushell
+   open fixture.json | do { source task.nu }
+   ```
 
-def main [] {
-    let out_dir = $env.OUT_DIR? | default "./out"
-    mkdir $out_dir
+   This only works for scripts that use standard Nushell commands. Dapple's built-ins (`prompt send`, `document render`, `dataset open`, ...) exist only inside the engine.
 
-    # Read JSON from stdin
-    let input = $in | from json
+3. **Run it end to end**: ingest the guide, create a journey, bind the slots, create a dispatch, and read the attempt from `GET /api/dispatches/{id}/task_attempt`. `examples/run-hello-dapple.sh` and `examples/README.md` show the full sequence.
 
-    # Validate required fields
-    if ($input.name? | is-empty) {
-        {
-            message: "Missing required field: name"
-            code: 400
-        } | save --force $"($out_dir)/error.json"
-        exit 1
-    }
-
-    # Write input to file
-    $input | save --force $"($out_dir)/input.json"
-
-    # Log success
-    {
-        timestamp: (date now | format date "%Y-%m-%dT%H:%M:%S")
-        level: "info"
-        message: $"Collected data for ($input.name)"
-    } | to json --raw | save --append $"($out_dir)/log.jsonl"
-
-    # Write artifact metadata
-    {
-        path: $"($out_dir)/input.json"
-        type: "application/json"
-        created_at: (date now | format date "%Y-%m-%dT%H:%M:%S")
-    } | save --force $"($out_dir)/artifact.json"
-
-    print $"Artifact written to ($out_dir)/artifact.json"
-}
-```
+See [Testing & Debugging](./testing-debugging.md) for more.
 
 ---
 
 ## Notes
 
-- Prefer simple, focused scripts; keep external dependencies minimal
-- Document required binaries in the Task header comment
-- **Privacy:** If processing resumes, mask PII when storing logs or example data in shared Brief Packs
-- When migrating standalone scripts to guide `:::nushell` blocks, replace file I/O patterns (`OUT_DIR`, `artifact.json`) with the `{ payload, signals }` return contract
+- Prefer simple, focused scripts: one clear job per task.
+- Document the bindings a task reads in a short header comment.
+- **Privacy:** If processing resumes, mask PII in signals and in example data in shared Brief Packs.

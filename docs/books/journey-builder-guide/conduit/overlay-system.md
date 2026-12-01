@@ -2,16 +2,11 @@
 
 > **Audience:** Backend Developers · Platform Engineers
 
-Overlays let you change routing behavior without editing prompts.
+Overlays decide which value slots a node of the playbook shows. An overlay is an `expose` or `mask` entry for one value slot, authored on a stage, a step or a task (`rev.playbook_stage_overlays`, `rev.playbook_step_overlays`, `rev.playbook_task_overlays`). The conduit uses them for two things: the visible-slot list in the template context, and the binding blinders described below.
 
-## Scope Precedence
+## Cascade
 
-| Scope | Precedence | Use Case |
-|-------|------------|----------|
-| Prompt | Highest | Override for specific prompt |
-| Playbook | High | Override for all prompts in a playbook |
-| Pack | Medium | Override for all prompts in a pack |
-| Global | Lowest | Platform-wide defaults |
+A task's overlays are resolved along its stage → step → task cascade; the narrowest node that mentions a slot wins. The same cascade drives the per-step and per-stage DONE rollups and the dispatch-ready gate. See `docs/books/journey-planner-guide/value-slot-overlays.md` for how authors write them.
 
 ## Visible Slots
 
@@ -65,10 +60,10 @@ asymmetry is intentional; the stub is not a withholding mechanism.
 
 ## Use Cases
 
-- Use cheaper model for development/testing
-- Route to different provider by region
-- Enable debug logging for specific prompts
+- Show a step's pane only the slots that step needs or produces
 - Keep distractor bindings out of a prompt's view (blinders — see above)
+
+Overlays do not choose the model or provider; that comes from the task's inference profile.
 
 ## Tracing & Storage
 
@@ -78,10 +73,10 @@ Each prompt execution is stored in the database:
 
 | Field | Description |
 |-------|-------------|
-| `attempt_id` | Links to Journey attempt |
+| `attempt_id` | The task attempt that called `prompt send` |
 | `prompt_id` | Which prompt was executed |
-| `playbook_task_id` | Task context |
-| `lineage_key`, `provider_key` | Backend used |
+| `step_task_id` | Task context |
+| `maker_key`, `engine_key`, `engine_version` | Backend used |
 | `request_messages` | Rendered prompt messages (JSON) |
 | `response_content` | Complete response text |
 | `input_tokens`, `output_tokens` | Token counts |
@@ -89,36 +84,12 @@ Each prompt execution is stored in the database:
 | `finish_reason` | Why generation stopped |
 | `started_at`, `completed_at` | Timestamps |
 
-### Debug Files
+### Reading Stored Responses
 
-Write these files to `OUT_DIR` for debugging:
+Tasks do not need to save prompts or responses themselves. Read them through the API:
 
-**prompt-debug.json:**
-```json
-{
-  "prompt_id": "resume-data-extractor.v1",
-  "provider": "anthropic",
-  "model": "claude-3-sonnet",
-  "prompt_text": "SYSTEM: You are...\nUSER: Hi, I'm John...",
-  "response_text": "{\"name\": \"John Doe\"...}",
-  "latency_ms": 1523,
-  "tokens": { "input": 150, "output": 45 },
-  "timestamp": "2024-01-15T10:30:00Z"
-}
-```
-
-**fluent-trace.json:**
-```json
-{
-  "conversation_id": "conv-123",
-  "messages": [
-    { "role": "system", "content": "You are a helpful assistant..." },
-    { "role": "user", "content": "Hi, I'm John Doe..." },
-    { "role": "assistant", "content": "{\"name\": \"John Doe\"...}" }
-  ],
-  "timestamp": "2024-01-15T10:30:00Z"
-}
-```
+- `GET /api/dispatches/{id}/task_attempt/{attempt_id}/prompt_responses` — every prompt the attempt sent, with the full rendered `request_messages` (platform frame, guide frame, dispatch context, reference context, template messages, user message) and the response.
+- `GET /api/dispatches/{id}/prompt_responses` — the same for a whole dispatch.
 
 ## Error Handling
 
@@ -135,29 +106,18 @@ Write these files to `OUT_DIR` for debugging:
 
 ### Handling Errors in Tasks
 
+When the conduit reports an error, `prompt send` raises a Nushell error. If the script does not catch it, the task fails: the message is stored as the attempt's `error_detail`, and the failure is classified `transient`, so a pure-compute step can be re-dispatched automatically within its retry cap. Usually that is what you want:
+
 ```nushell
-def main [] {
-    try {
-        let response = ($input | prompt send "my-prompt")
-        { payload: $response, signals: {} }
-    } catch { |err|
-        # Check if retryable
-        if ($err | str contains "retryable") {
-            # Try again with retry command
-            let response = ($input | prompt retry)
-            { payload: $response, signals: {} }
-        } else {
-            # Write error and fail
-            { message: $err.msg, code: 500 } | to json | save $"($env.OUT_DIR)/error.json"
-            { payload: null, signals: { error: true } }
-        }
-    }
-}
+let notes = $in.bindings.notes
+let summary = ($notes | prompt send "summarize-notes")
+{ payload: { summary: $summary } }
 ```
+
+Do not catch the error and return a placeholder payload: the attempt would be recorded as `ok` and the step's computed outputs extracted from the placeholder. `prompt retry` is not implemented (it always raises an error); to try again, call `prompt send` again.
 
 ## Best Practices for Production
 
-1. **Monitor latency** — Track `latency_ms` in responses
+1. **Monitor latency** — Track `latency_ms` in stored responses
 2. **Check token usage** — Compare `input_tokens` vs `output_tokens`
 3. **Review stored responses** — Use database for analysis
-4. **Set up fallbacks** — Configure multiple backends

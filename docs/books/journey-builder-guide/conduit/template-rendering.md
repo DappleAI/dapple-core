@@ -89,35 +89,19 @@ data: {"event":"done","output_tokens":3,"input_tokens":150,"latency_ms":1523,"fi
 
 ## Using Prompts in Tasks
 
-### Environment Variables
+### What the Task Provides
 
-When the runtime executes your Task, it provides:
-
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `PROMPT_ID` | The prompt template to use | `resume-data-extractor.v1` |
-| `CONDUIT_OPTIONS` | JSON blob with provider/model config | `{"model":"claude-3-sonnet"}` |
-| `CONDUIT_URL` | Conduit service URL | `http://localhost:8081` |
+A task sets no environment variables and passes no model settings. It names the prompt in `prompt send`; the conduit resolves the model and sampling settings from the journey's inference profile, and finds the template from the prompt name.
 
 ### Example Task
 
 ```nushell
-#!/usr/bin/env nu
+# Send the resume text to the conduit under the named prompt.
+let response = ($in.bindings.resume_text | prompt send "resume-data-extractor")
 
-# TASK: extract-resume-data
-# PROMPT_ID: resume-data-extractor.v1
-
-def main [] {
-    let input = $in
-
-    # Send prompt via conduit
-    let response = ($input | prompt send "resume-data-extractor.v1")
-
-    # Return contract-compliant output
-    {
-        payload: $response,
-        signals: {}
-    }
+{
+    payload: { extracted: $response }
+    signals: {}
 }
 ```
 
@@ -133,6 +117,4 @@ def main [] {
 ### For Prompt Authors
 
 1. **Design prompts to be provider-agnostic** — The conduit may route to different providers
-2. **Always include overlay_id in logs** — For debugging and billing correlation
-3. **Handle async gracefully** — Write `pending.json` for long-running calls
-4. **Check response format** — Providers may return differently formatted errors
+2. **Check response format** — Providers may return differently formatted errors

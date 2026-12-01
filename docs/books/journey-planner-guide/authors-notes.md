@@ -66,13 +66,12 @@ These conventions are expected to remain stable:
 
 | Contract | Status | Notes |
 |----------|--------|-------|
-| `{ payload, signals }` task return | Stable | Core Nushell task contract |
+| `{ payload, signals }` task return | Stable | Core Nushell task contract: `payload` → `context_data`, `signals` → `context_metadata.signals` |
 | `guide.toml` format | Stable | `title` required, semver version, `[card]`, `[deprecation]` |
 | `:::directive { attrs }` syntax | Stable | 10 known directive types |
 | `locales/*.ftl` convention | Stable | Kebab-case keys, Fluent attributes |
-| `data.*` / `metadata.*` namespaces | Stable | Canonical payloads vs control-plane |
-| `artifact.json` schema | Stable | `{path, type}` minimum |
-| `OUT_DIR` / `IN_ARTIFACT` env vars | Stable | Core runtime contract |
+| `$in.bindings.<slot>` task input | Stable | Every value bound in the journey, keyed by value-slot name |
+| Task sandbox | Stable | No external commands, `$env` changes or plugins; no input/output files |
 
 ---
 

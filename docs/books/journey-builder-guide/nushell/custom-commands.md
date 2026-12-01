@@ -2,140 +2,115 @@
 
 > **Audience:** Backend Developers · Prompt Engineers
 
-The dapple-prompt-flow runtime provides custom Nushell commands that extend the standard library with AI-powered operations.
+The dapple-prompt-flow runtime registers custom Nushell commands that tasks can call. They are defined in `crates/dapple-prompt-flow/src/commands/` and registered by `register_dapple_commands` in `commands/mod.rs`. They exist only inside the engine: a system `nu` does not have them.
 
 ## Available Commands
 
+This chapter documents a few commands in detail:
+
 | Command | Purpose | Backend |
 |---------|---------|---------|
-| `madlib` | Fill `[MASK]` tokens with contextual predictions | ModernBERT MLM |
-| `summarize` | Compress text into concise summaries | T5 (SAMSum) |
-| `json-schema` | Infer JSON Schema from data | Local (no backend) |
-| `prompt` | Communicate with LLM backends | Conduit service |
+| `prompt send` | Run a prompt bound to the task and return the response | Conduit `/prompt` |
+| `madlib` | Fill `[MASK]` tokens with a masked language model | Conduit `/madlib` (ModernBERT MLM) |
+| `summarize` | Compress text into a short summary | Conduit `/summarize` (T5) |
+| `json-schema` | Infer a JSON Schema from a value | Local (no backend) |
 
-## Environment Setup
+Other commonly used commands include `document render` (Markdown to PDF and HTML assets), `dataset open` and `dataset schema` (read a `dataset` binding), `binding open` (resolve an envelope-delivered binding), `asset ...`, `guide search`, `imagine`, `synth`, and the `fmt ...`, `md ...`, `text ...` and `fluent ...` helpers. Before documenting or relying on a command's flags, check its `signature()` in `commands/<command>.rs`.
 
-All conduit-backed commands use these environment variables:
+## How Commands Find the Conduit
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `CONDUIT_URL` | `http://localhost:8081` | Conduit service URL |
-| `DAPPLE_METADATA` | (none) | JSON with `conduit_url` override |
+Conduit-backed commands read the `DAPPLE_METADATA` record that the engine puts in each task's environment (see [Nushell Execution Model](../flow/nushell-execution.md#engine-environment)). From it they take:
 
-The runtime sets `DAPPLE_METADATA` automatically when executing Tasks.
+| Field | Use |
+|-------|-----|
+| `conduit_url` | Conduit base URL. The flow service fills it from its own `DAPPLE_PROMPT_CONDUIT_URL`; if the field is missing, the command falls back to that environment variable of the flow process |
+| `prompt_data` | The prompts bound to the current task, looked up by name |
+| `attempt_id`, `playbook_task_id` | Link prompt responses to the attempt |
+| `dispatch_id`, `task_id` | Let the conduit fetch the task context (`/api/dispatches/{id}/task_context/{task_id}`) |
+
+Task scripts do not set any of this; the runtime does.
+
+## prompt send - Run a Prompt
+
+```nushell
+<input> | prompt send <name>
+```
+
+| Argument | Description |
+|----------|-------------|
+| `name` | Local name of a prompt bound to the current task |
+
+Sends the pipeline input to the conduit, which resolves the model, renders the prompt and its context frames, and calls the backend. Returns the response text for LLM prompts, or a record (`asset_id`, `duration_seconds`, `sample_rate`, `text`) for TTS prompts. Every call is stored as a prompt response linked to the attempt.
+
+```nushell
+let input = $in
+let notes = $input.bindings.notes
+let summary = ($notes | prompt send "summarize-notes")
+{ payload: { summary: $summary } }
+```
+
+`prompt retry` and `prompt reset` are registered but not implemented: `prompt retry` always raises an error ("requires state tracking (not yet implemented)") and `prompt reset` does nothing. To try again, call `prompt send` again.
 
 ## madlib - Masked Language Model Fill
 
-Fill `[MASK]` tokens using ModernBERT's masked language modeling capability.
-
-### Signature
-
 ```nushell
-"text with [MASK] tokens" | madlib [--top-k <int>] [--verbose]
+"text with [MASK] tokens" | madlib <prompt> [--top-k <int>] [--verbose]
 ```
 
-### Flags
-
-| Flag | Short | Description |
-|------|-------|-------------|
+| Argument / Flag | Short | Description |
+|-----------------|-------|-------------|
+| `prompt` | | Name of an MLM prompt bound to the task (`maker_key = 'mlm'`) — required |
 | `--top-k` | `-k` | Number of predictions per mask (default: 1) |
-| `--verbose` | `-v` | Return full predictions record instead of filled text |
+| `--verbose` | `-v` | Return the full predictions record instead of the filled text |
 
-### Examples
-
-**Basic fill:**
 ```nushell
-"The capital of France is [MASK]." | madlib
-# Output: "The capital of France is Paris."
+"The capital of France is [MASK]." | madlib "fill-blanks"
+# "The capital of France is Paris."
+
+"The [MASK] is very [MASK]" | madlib "fill-blanks" --top-k 3 --verbose
+# { filled_text: "...", predictions: [...] }
 ```
 
-**Multiple masks:**
-```nushell
-"I need to [MASK] the [MASK] before tomorrow" | madlib
-# Output: "I need to finish the report before tomorrow"
-```
-
-**Verbose output with top-k:**
-```nushell
-"The [MASK] is very [MASK]" | madlib --top-k 3 --verbose
-# Output:
-# {
-#   filled_text: "The weather is very nice",
-#   predictions: [
-#     { position: 1, candidates: [...] },
-#     { position: 4, candidates: [...] }
-#   ]
-# }
-```
-
-### Requirements
-
-```bash
-MLM_ENABLED=true cargo run -p dapple-prompt-conduit
-```
+The conduit must run with `MLM_ENABLED=true`.
 
 ## summarize - Text Summarization
 
-Compress text into concise summaries using T5 model fine-tuned on SAMSum dialogue dataset.
-
-### Signature
-
 ```nushell
-$text | summarize [--max-length <int>] [--min-length <int>]
+<input> | summarize <prompt> [--max-length <int>] [--min-length <int>]
 ```
 
-### Flags
-
-| Flag | Short | Default | Description |
-|------|-------|---------|-------------|
+| Argument / Flag | Short | Default | Description |
+|-----------------|-------|---------|-------------|
+| `prompt` | | | Name of a summarization prompt bound to the task (`maker_key = 'summarization'`) — required |
 | `--max-length` | `-m` | 150 | Maximum summary length in tokens |
 | `--min-length` | `-n` | 20 | Minimum summary length in tokens |
-
-### Input Types
 
 | Input Type | Behavior |
 |------------|----------|
 | String | Used directly |
 | List | Elements joined with newlines |
-| Record | Fields formatted as "key: value" lines |
+| Record | Fields formatted as `key: value` lines |
 
-### Examples
-
-**Basic summarization:**
 ```nushell
-"Alice: Hi! How are you?\nBob: Great!\nAlice: Want to grab lunch?" | summarize
-# Output: "Alice and Bob agree to meet for lunch."
+"Alice: Hi! How are you?\nBob: Great!\nAlice: Want to grab lunch?" | summarize "dialogue-summarizer"
+
+$in.bindings.transcript | summarize "document-summarizer" --max-length 50
 ```
 
-**With length constraints:**
-```nushell
-open transcript.txt | summarize --max-length 50
-```
-
-### Requirements
-
-```bash
-SUMMARIZATION_ENABLED=true cargo run -p dapple-prompt-conduit
-```
+The conduit must run with `SUMMARIZATION_ENABLED=true`.
 
 ## json-schema - Schema Inference
 
-Infer a JSON Schema (draft-07) from any Nushell value. Runs locally without conduit.
-
-### Signature
+Infer a JSON Schema (draft-07) from any Nushell value. Runs locally without the conduit.
 
 ```nushell
 $data | json-schema [--title <string>] [--required-all]
 ```
 
-### Flags
-
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--title` | `-t` | Add a title field to the root schema |
 | `--required-all` | `-r` | Mark all object properties as required |
-
-### Type Mappings
 
 | Nushell Type | JSON Schema Type |
 |--------------|------------------|
@@ -147,11 +122,8 @@ $data | json-schema [--title <string>] [--required-all]
 | `list` | `array` |
 | `record` | `object` |
 
-### Examples
-
 ```nushell
 { name: "test", age: 30 } | json-schema --title "User" --required-all
-# Output:
 # {
 #   title: "User",
 #   type: "object",
@@ -163,52 +135,23 @@ $data | json-schema [--title <string>] [--required-all]
 # }
 ```
 
-## prompt - LLM Communication
-
-Send prompts to LLM backends via the conduit service.
-
-### Signature
-
-```nushell
-$data | prompt send <prompt_id>
-$data | prompt retry
-$data | prompt reset
-```
-
-### Examples
-
-```nushell
-# Send prompt
-let response = ($input | prompt send "resume-data-extractor.v1")
-
-# Retry last prompt
-let response = ($input | prompt retry)
-
-# Reset conversation context
-$input | prompt reset
-```
-
 ## Error Handling
 
-All conduit-backed commands provide helpful error messages:
+A conduit-backed command that fails (conduit unreachable, service disabled, unknown prompt name) raises a Nushell error. Unless the script catches it, the task fails: the message becomes the attempt's `error_detail`, and the failure is classified `transient`, so a pure-compute step can be re-dispatched automatically within its retry cap.
+
+Let these errors propagate. Catching one and returning a placeholder payload makes the attempt `ok`, and the step's computed outputs are extracted from the placeholder. If a fallback is genuinely acceptable, record that it was used:
 
 ```nushell
-"test [MASK]" | madlib
-# Error: Madlib failed
-# Check that conduit is running and MLM is enabled
-```
-
-**Best practice:** Check conduit availability at Task start:
-
-```nushell
-def main [] {
-    try {
-        "test" | summarize --max-length 10
-    } catch {
-        { message: "Conduit not available", code: 503 } | to json | save $"($env.OUT_DIR)/error.json"
-        exit 1
-    }
-    # Continue with main logic...
+let notes = $in.bindings.notes
+let summary = try {
+    $notes | summarize "dialogue-summarizer" --max-length 60
+} catch {
+    null
+}
+if $summary == null {
+    { payload: { summary: ($notes | str substring 0..200) }, signals: { summary_fallback: true } }
+} else {
+    { payload: { summary: $summary }, signals: { summary_fallback: false } }
 }
 ```
 
@@ -216,7 +159,7 @@ def main [] {
 
 | Command | Input | Output | Conduit Required |
 |---------|-------|--------|------------------|
-| `madlib` | String with `[MASK]` | String or Record | Yes (MLM) |
-| `summarize` | String, List, Record | String | Yes (Summarization) |
+| `prompt send <name>` | Any | String (LLM) or record (TTS) | Yes |
+| `madlib <prompt>` | String with `[MASK]` | String or record | Yes (MLM) |
+| `summarize <prompt>` | String, list, record | String | Yes (summarization) |
 | `json-schema` | Any | Record (schema) | No |
-| `prompt` | Any | String | Yes (LLM) |

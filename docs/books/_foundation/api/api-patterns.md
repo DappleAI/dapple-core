@@ -29,11 +29,11 @@ The following endpoints do not require authentication:
 
 All other endpoints require a valid JWT in the `Authorization: Bearer <token>` header.
 
-> **Agent Note:** For programmatic access, API tokens (prefixed with `dpl_`) are recommended over JWTs. They are simpler to manage and do not require OAuth flows. See [Authentication](./authentication.md) for token creation.
+> **Agent Note:** For programmatic access, API tokens (prefixed with `dpl_`) are recommended over JWTs. They are simpler to manage and do not require OAuth flows. See [Authentication](./getting-started/authentication.md) for token creation.
 > - API tokens have a rate limit of 60 req/min (vs 300 for web sessions)
 > - Token type is detected by prefix: `dpl_` indicates an API token, no prefix indicates a JWT
 
-> **Typed SDK:** The `dapple-sdk` crate provides typed Rust methods that handle envelope wrapping, query serialization, and error parsing automatically. If you are a Rust consumer, prefer the SDK over raw HTTP. See [The Dapple SDK](../../journey-planner-guide/dapple-sdk.md).
+> **Typed SDK:** The `dapple-sdk` crate provides typed Rust methods that handle envelope wrapping, query serialization, and error parsing automatically. If you are a Rust consumer, prefer the SDK over raw HTTP. See [SDK Overview](./sdk-overview.md).
 
 ---
 
@@ -438,7 +438,7 @@ in the Playbook response — not from the nested `.step.id` or `.task.id` fields
 | `/api/api-tokens/` | GET | Required | List user's API tokens |
 | `/api/api-tokens/` | PATCH | Required | Revoke API token |
 
-See [Authentication](./authentication.md) for details.
+See [Authentication](./getting-started/authentication.md) for details.
 
 ### Setup Endpoints (Admin / Configuration)
 
@@ -959,7 +959,7 @@ POST /api/steps/
 3. POST /api/playbooks/   → Create playbook (stages are inlined, reference step + task IDs)
 ```
 
-See [Composing Steps & Stages](./composing-steps-stages.md) for details.
+Most clients never build this hierarchy by hand: ingesting a guide creates it. See the [Guide Ingest API](./ingest-api.md).
 
 ### Create Debrief Content
 
@@ -1126,4 +1126,4 @@ GET /api/briefs/{id}/units/        → Get units (per brief)
 
 - Read [Runtime Operations](./runtime-operations.md) for journey-centric workflows
 - See [API Cookbook](./api-cookbook.md) for complete examples
-- Check [Authentication](./authentication.md) for token management
+- Check [Authentication](./getting-started/authentication.md) for token management

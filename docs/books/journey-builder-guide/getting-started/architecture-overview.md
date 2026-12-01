@@ -65,14 +65,15 @@ The workflow execution engine.
 
 | Component | Purpose |
 |-----------|---------|
-| StepEngine | Orchestrates task execution |
-| NuExecutor | Runs Nushell scripts in sandbox |
-| Dataflow | Manages data flow between steps |
+| `dispatch_runner` (`execute_dispatch`) | Runs a dispatch: seeds `$in`, runs each step's tasks in order, records attempts, binds computed outputs |
+| `StepEngine` (`engine/`) | Parses, security-checks and runs one Nushell script; enforces the `{ payload, signals }` contract |
+| `NuFunction` (`func/nu_handler.rs`) | The `dataflow-rs` handler that hands a task's script and input to the `StepEngine` |
+| Built-in commands (`commands/`) | `prompt send`, `document render`, `dataset open` and the other commands tasks can call |
 
 **Key patterns:**
-- Scripts must return `{ payload, signals }` record
-- Artifacts pass between tasks via `IN_ARTIFACT` / `OUT_DIR`
-- Sandboxed execution (no external commands, no `$env` mutation)
+- Scripts read their input from `$in` (inputs live in `$in.bindings`) and must return a `{ payload, signals }` record
+- A task's `payload` is merged into `$in` for the tasks after it; nothing is passed through files
+- External commands are rejected when the script is validated (at ingest and again before it runs)
 - A step's tasks run sequentially in authored order and **fail together** — the step stops on the first task failure (no log-and-continue)
 - A step's computed outputs **publish once, together, at step completion** — a failed or vetoed step publishes nothing
 
@@ -129,12 +130,12 @@ The LLM routing and template service.
 |-----------|---------|
 | LlmBackend trait | Provider abstraction |
 | TemplateEngine | Handlebars rendering |
-| OverlaySystem | Runtime configuration |
+| OverlayService | Value-slot visibility (expose/mask) for a task's prompts |
 
 **Key patterns:**
 - Backend selection via `lineage_key` in ModelConfig
 - Templates use Handlebars with context data
-- Overlays override provider/model at multiple scopes
+- Overlays (stage → step → task, expose/mask) decide which value slots and bindings a prompt sees
 
 ### dapple-data
 
@@ -206,19 +207,24 @@ JSON Response
 ```
 POST /api/dispatches/
      ↓
-DispatchHandler::create()
+dispatches handler (once the dispatch is ready, hands it to the flow service,
+                    or runs it in-process if no flow URL is configured)
      ↓
-dapple_prompt_flow::StepEngine::execute()
+dapple_prompt_flow::dispatch_runner::execute_dispatch()
      ↓
-For each Task:
-  NuExecutor::run(script)
+Seed $in: dispatch intent, prior task payloads, $in.bindings, stage/step params
+     ↓
+For each step, for each task (in authored order):
+  StepEngine::execute_script(script, $in)
        ↓
-  Read IN_ARTIFACT, Write OUT_DIR
+  Script returns { payload, signals }
        ↓
-  If prompt needed:
-    dapple_prompt_conduit::execute()
-         ↓
-    LlmBackend::execute_streaming()
+  Attempt event recorded (payload → context_data, signals → context_metadata)
+       ↓
+  If the script calls `prompt send`:
+    conduit POST /prompt → LlmBackend::execute_streaming()
+     ↓
+Step cohered → computed outputs bound from the step's payload
 ```
 
 ## Database Schema

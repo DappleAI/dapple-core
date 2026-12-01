@@ -36,8 +36,8 @@ flowchart TD
 
 1. **Playbook is started** by a user action. The runtime creates a Playbook instance and executes Stages in order.
 2. **For each Stage**, the runtime executes its Setup Steps. Each Step runs its Tasks in the declared order as one **fail-together** unit — the Step stops on the first task failure (later Tasks do not run; it is not log-and-continue). A Task may **veto** the Step via `signals.unsafe = true`, ending the dispatch in the terminal `unsafe` phase (do-not-refire).
-3. **Tasks execute via the StepEngine**. The runtime provides environment variables, input data, and metadata, then collects artifacts and logs after each Task completes.
-4. **After a Step completes coherently**, the runtime publishes the Step's computed outputs once, together (a failed or vetoed Step publishes none), and may create `checkpoint.json` and surface a UI action (for human review) if configured. Retry is re-dispatch of the whole Step (latest-wins).
+3. **Tasks execute via the StepEngine**. The runtime passes the Task its input as `$in` (prior payloads plus `$in.bindings`) and records the returned `payload` and `signals` on the task attempt.
+4. **After a Step completes coherently**, the runtime publishes the Step's computed outputs once, together (a failed or vetoed Step publishes none). Retry is re-dispatch of the whole Step (latest-wins).
 
 ## Key Components
 

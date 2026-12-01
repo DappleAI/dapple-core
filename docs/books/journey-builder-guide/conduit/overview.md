@@ -10,7 +10,7 @@ The conduit is a **provider-agnostic routing layer** that:
 
 ```mermaid
 flowchart LR
-    A[Task] --|PROMPT_ID| B[Conduit]
+    A[Task] --|prompt send| B[Conduit]
     B --> C[Template Service]
     C --> D[Model Service]
     D --> E{Router}

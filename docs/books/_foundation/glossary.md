@@ -80,14 +80,12 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 
 | Term | Definition |
 |------|------------|
-| **Artifact** | Any file or structured output produced by a Task (e.g., a Markdown resume, a PDF, a JSON metadata file). |
-| **artifact.json** | The minimal contract file a Task should write when producing a primary artifact. Schema: `{ "path": "./out/resume.pdf", "type": "application/pdf" }`. |
-| **checkpoint.json** | Optional file written at step or stage boundaries to record human-review decisions or approvals. |
-| **log.jsonl** | Newline-delimited JSON structured logs that Tasks write to `OUT_DIR` for machine consumption and runtime tracing. |
-| **prompt-debug.json** | An optional debug artifact that records the substituted prompt and raw model response for troubleshooting LLM calls. |
-| **fluent-trace.json** | A trace of Fluent Messages (system/user/assistant/tool) exchanged during an LLM interaction. Useful for auditing and replay. |
-| **pending.json** | A small file written by a Task to indicate an async request is outstanding, containing a `request_id` and other metadata. |
-| **error.json** | An optional file that a failing Task can write with `{ "message": "...", "code": 123 }` to explain non-zero exits. |
+| **Artifact** | Informal name for anything a Task produces. In Dapple Core that is always a payload, a binding made from it, or an asset. Tasks write no output files. |
+| **Payload** | The `payload` field of the record a Task returns: its output. Stored as the task attempt's `context_data`, merged into `$in` for the next task in the step, and the source of the step's computed outputs. |
+| **Signals** | The `signals` field of the record a Task returns: counts, flags and other diagnostics, stored under `context_metadata.signals`. `signals.unsafe = true` vetoes the step. |
+| **Binding** | A value bound to a value slot in a journey: a user's answer, or a computed output taken from a step's payload by `source_path`. Tasks read bindings from `$in.bindings.<slot>`. |
+| **Asset** | A stored file (PDF, HTML page, image, audio, dataset), kept in the database in chunks and referenced by UUID. Tasks create assets with built-in commands such as `document render`. |
+| **source_path** | The attribute of a computed `:::brief-output` that says which part of the step's payload to bind: `.` for the whole payload, or a JSON pointer such as `/greeting`. |
 <!-- ANCHOR_END: artifacts-and-files -->
 
 <!-- ANCHOR: environment-variables -->
@@ -95,9 +93,8 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 
 | Term | Definition |
 |------|------------|
-| **IN_ARTIFACT** | Environment variable set by the runtime for the next Task that points to the previous Task's primary artifact path. |
-| **OUT_DIR** | Environment variable where the Task should write artifacts, logs, and debug traces. |
-| **Playbook ID / Stage ID / Step ID / Task ID** | Stable identifiers used to label parts of a Playbook and exposed via environment variables for observability. |
+| **Task environment** | Tasks get no environment variables. Inputs arrive in `$in` (chiefly `$in.bindings`); outputs leave in the returned `{ payload, signals }`. Changes to `$env` are rejected when the script is parsed. |
+| **Service environment variables** | Variables that configure the Dapple Core services, such as `DAPPLE_PROMPT_DATABASE_URL` and `DAPPLE_PROMPT_CONDUIT_URL`. Set by operators, never by guide authors. |
 <!-- ANCHOR_END: environment-variables -->
 
 <!-- ANCHOR: prompts-and-llm -->
@@ -119,7 +116,7 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 | Term | Definition |
 |------|------------|
 | **Conduit (dapple-prompt-conduit)** | The runtime bridge that routes prompt templates and substituted prompts to a configured LLM provider. Handles provider selection, tracing, and retries. |
-| **CONDUIT_CALL / CONDUIT_OPTIONS** | Author-facing runtime hooks (environment variables or wrapper CLI) through which Tasks call the conduit. `CONDUIT_OPTIONS` is a JSON blob that describes provider/model/options. |
+| **`prompt send`** | The built-in command through which a Task calls the conduit: `$input \| prompt send "<prompt-name>"`. Model and sampling settings come from the guide's inference profiles, not from the task. |
 | **Overlay** | A runtime configuration bundle that overrides prompt routing/conduit behavior without editing the prompt. Overlays can be attached at prompt, playbook, pack, or runtime scope. |
 | **overlay_id** | The identifier for an applied overlay; authors should include this id in debug traces to correlate behavior and billing. |
 <!-- ANCHOR_END: conduit-and-routing -->
@@ -153,7 +150,7 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 
 | Term | Definition |
 |------|------------|
-| **Idempotency** | A property of a Task that allows safe retries without unintended side effects. Design Tasks to be idempotent or write clear resume markers. |
+| **Idempotency** | A property of a Task that allows safe retries without unintended side effects. A retry re-runs the whole step, so every Task in it should be safe to run again. |
 | **Versioning** | A naming pattern for prompts, playbooks, and packs. Use dotted suffixes for prompts and semantic versions for packs (e.g., `resume-data-extractor.v1`, `0.1.0`). |
 | **Naming conventions** | Use short, kebab-case ids for Tasks/Steps/Stages/Playbooks (e.g., `format-resume`, `build-resume-step`, `stage-1`, `build-resume-playbook`). |
 | **Human Review / Debrief** | A UX pattern where a Playbook pauses to request human approval or presents a debrief summary after completion. |

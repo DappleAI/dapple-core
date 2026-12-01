@@ -13,7 +13,7 @@ This chapter explains, at an author-facing level, how the prompt conduit routes 
 The conduit is a **provider-agnostic routing layer** that sits between your Playbook tasks and LLM providers. When a task calls `prompt send`, the conduit:
 
 1. **Resolves** the inference profile to determine which model and provider to use
-2. **Renders** the prompt template with context data (Handlebars)
+2. **Renders** the prompt template, substituting `$variable` references with the data the task piped in
 3. **Routes** the rendered prompt to the appropriate LLM backend
 4. **Streams** the response back via Server-Sent Events (SSE)
 5. **Stores** all interactions for debugging and replay
@@ -60,37 +60,25 @@ If no backend matches the resolved configuration, the conduit falls back to the 
 
 ## Prompt Template Rendering
 
-The conduit renders prompt templates using Handlebars syntax.
+Prompt templates use plain `$variable` substitution: each `$name` is replaced by the value of `name` from the template context. Strings are inserted as-is; numbers and booleans as text; arrays and records as JSON. There are no conditionals or loops; put that logic in the task.
 
-### Template Syntax
+```text
+You are a helpful assistant that reviews resumes.
 
-```handlebars
-{{! System message }}
-You are a helpful assistant that extracts data from resumes.
-
-{{! Context variables }}
-User name: {{user_name}}
-Task: {{task}}
-
-{{! Conditional sections }}
-{{#if company_name}}
-Company: {{company_name}}
-{{/if}}
-
-{{! Visible slots }}
-{{#each _visible_slots}}
-Available slot: {{this}}
-{{/each}}
+Candidate: $full_name
+Resume:
+$resume_markdown
 ```
 
 ### Template Context
 
-The template context is built from:
+The context is built from, lowest precedence first:
 
-1. **Context data** -- Data from the attempt (e.g., debrief responses)
-2. **Visible slots** -- Value slots configured for the task
+1. **Attempt context** -- the accumulated data of the current task attempt
+2. **Visible slots** -- the value slots visible to the task (`_visible_slots` lists their names)
+3. **The piped input** -- the record the task pipes into `prompt send`, which wins on any clash
 
-Missing variables render as empty strings (not errors), allowing templates to work with optional data.
+A `$name` the context doesn't hold is left in the text unchanged, not replaced with an empty string. Keys of the piped record that the template doesn't use are still sent to the model, as a JSON message, so every value reaches it exactly once.
 
 ---
 
@@ -112,7 +100,7 @@ The conduit returns responses as Server-Sent Events for real-time streaming.
 The `prompt send` command handles SSE internally:
 
 ```nushell
-{ input: $data } | prompt send "my-prompt"
+{ resume_markdown: $in.bindings.resume_markdown } | prompt send "resume-reviewer"
 ```
 
 ---
@@ -129,30 +117,25 @@ The conduit is accessed from tasks via custom Nushell commands. See [Custom Nush
 
 ### Example Task
 
+A task pipes a record into `prompt send`, names the prompt, and gets back a record: `text` (the reply), `input_tokens`, `output_tokens`, `latency_ms`, `model` and `request_id`.
+
 ```nushell
-def main [] {
-    let input = $in
+let resume = $in.bindings.resume_markdown
 
-    # Send prompt via conduit
-    let response = ($input | prompt send "resume-data-extractor.v1")
+let review = ({ resume_markdown: $resume } | prompt send "resume-reviewer")
 
-    # Return contract-compliant output
-    {
-        payload: $response,
-        signals: {}
+{
+    payload: { review: $review.text }
+    signals: {
+        input_tokens: $review.input_tokens
+        output_tokens: $review.output_tokens
     }
 }
 ```
 
-### Environment Variables
+### What the Task Provides
 
-When the runtime executes your task, it provides:
-
-| Variable | Description |
-|----------|-------------|
-| `PROMPT_ID` | The prompt template to use |
-| `CONDUIT_OPTIONS` | JSON blob with provider/model config |
-| `CONDUIT_URL` | Conduit service URL |
+Only the prompt name and the piped record. The task sets no environment variables and passes no model options: the conduit resolves the model, provider and sampling settings from the journey's inference profiles, and the engine supplies the conduit's address and the current task attempt to `prompt send` itself.
 
 ---
 
@@ -170,22 +153,26 @@ When the runtime executes your task, it provides:
 
 ### Handling Errors in Tasks
 
+If `prompt send` fails, it raises a Nushell error. Left alone, that fails the task attempt: the step stops, nothing is bound, the message lands in the attempt's `error_detail`, and the step can be retried by creating a new dispatch. That is usually what you want.
+
+When a model reply is optional, catch the error and say so in `signals`:
+
 ```nushell
-def main [] {
-    try {
-        let response = ($input | prompt send "my-prompt")
-        { payload: $response, signals: {} }
-    } catch { |err|
-        if ($err | str contains "retryable") {
-            let response = ($input | prompt retry)
-            { payload: $response, signals: {} }
-        } else {
-            { message: $err.msg, code: 500 } | to json | save $"($env.OUT_DIR)/error.json"
-            { payload: null, signals: { error: true } }
-        }
-    }
+let resume = $in.bindings.resume_markdown
+
+let review = try {
+    ({ resume_markdown: $resume } | prompt send "resume-reviewer").text
+} catch {
+    null
+}
+
+{
+    payload: { review: ($review | default "") }
+    signals: { review_skipped: ($review == null) }
 }
 ```
+
+To fail on purpose with your own message, use `error make { msg: "..." }`.
 
 ---
 
@@ -237,23 +224,15 @@ cargo run -p dapple-prompt-conduit
 
 ---
 
-## Debug Files
+## Inspecting Prompts
 
-Write these files to `OUT_DIR` for debugging:
+Every `prompt send` is stored with its task attempt. To see the exact messages sent to the model and the replies, call:
 
-**prompt-debug.json:**
-```json
-{
-  "prompt_id": "resume-data-extractor.v1",
-  "provider": "anthropic",
-  "model": "claude-sonnet-4-5-20250929",
-  "prompt_text": "SYSTEM: You are...\nUSER: Hi, I'm John...",
-  "response_text": "{\"name\": \"John Doe\"...}",
-  "latency_ms": 1523,
-  "tokens": { "input": 150, "output": 45 },
-  "timestamp": "2024-01-15T10:30:00Z"
-}
 ```
+GET /api/dispatches/{id}/task_attempt/{attempt_id}/prompt_responses
+```
+
+`GET /api/dispatches/{id}/task_attempt` lists the attempts, with each one's status, payload (`context_data`), signals and `error_detail`.
 
 ---
 
