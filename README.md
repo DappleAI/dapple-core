@@ -80,6 +80,7 @@ This gets the API server running against a local database and answering a reques
 #### Requirements
 
 - **Rust** via [rustup](https://rustup.rs). The repo pins Rust 1.98 in `rust-toolchain.toml`, and rustup installs it on the first `cargo` command.
+- **A C compiler and linker**, which Rust needs to build: `build-essential` on Debian and Ubuntu, or the Xcode Command Line Tools (`xcode-select --install`) on macOS.
 - **PostgreSQL 18 with the pgvector and PostGIS extensions.** The easiest way to get this is Docker, using the image defined in `assets/docker/prompt-db/Dockerfile` (step 1). To use your own server instead, install both extensions and skip to step 2.
 - **sqlx-cli 0.9**, which runs the migrations:
 
