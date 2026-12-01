@@ -286,7 +286,17 @@ A `:::brief-input`'s **label / help / placeholder** are Fluent-backed (keyed by 
 
 Its **choices** split by where they come from:
 
-- **Static choices** authored on the input are localizable Fluent text.
+- **Static choices** (`choices: [...]` on the input) take their labels from the input's Fluent attributes, one `.choice-<value>` per option:
+
+  ```ftl
+  style-input = Style
+      .label = How do you like to travel?
+      .choice-budget = Budget
+      .choice-comfort = Comfort
+      .choice-luxury = Luxury
+  ```
+
+  An option with no attribute shows its value. Like `.label` and `.help`, these labels are stored with the input when the guide is ingested, so editing one creates a new version of the brief; journeys already running keep the labels they started with. A Fluent attribute name can only contain letters, digits, `-` and `_`, so give options values like `budget` or `first-class` if they need labels.
 - **Dynamic choices** — the tiles a **keep-N** (`cardinality: "multi"`) or single dynamic pick draws from a `candidate_source` slot — are **produced by the generate task at runtime and are NOT localized via `.ftl`**. The `label` / `description` / `value` on each tile are whatever the task put in its `{ payload: { choices: [...] } }`.
 
   To localize dynamic tiles, the **generate task must emit locale-appropriate text** (e.g. branch on the journey locale, or run a localized extraction). There is no `.ftl` binding for runtime-generated choice tiles. See [Writing Nushell Tasks → keep-N](./writing-nushell-tasks.md#6-tasks-that-feed-or-consume-keep-n-picks) and [Value-Slot Overlays → Multi-select picks](./value-slot-overlays.md#multi-select-picks-keep-n--curate-a-subset).

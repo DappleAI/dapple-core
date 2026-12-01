@@ -36,6 +36,26 @@ pub fn extract_brief_input(block: &ParsedBlock, source: &BlockIndex) -> Option<B
         .and_then(|v| v.as_str())
         .map(String::from);
 
+    // Authored static choices: the values a select / radio / checkbox offers.
+    // Strings and numbers are accepted (numbers become their text form, which
+    // is what the pick binds); anything else is skipped. Labels are resolved
+    // at ingest from the input's `.choice-<value>` Fluent attributes.
+    let choices = block
+        .attributes
+        .get("choices")
+        .and_then(|v| v.as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| match item {
+                    serde_json::Value::String(s) => Some(s.clone()),
+                    serde_json::Value::Number(n) => Some(n.to_string()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
     // Author-controlled optional opt-out for single-value inputs. Absent ⇒
     // required (unchanged default). Directive booleans are real JSON bools, so
     // read with `.as_bool()` (not `.as_str()` like the string attrs above).
@@ -83,6 +103,7 @@ pub fn extract_brief_input(block: &ParsedBlock, source: &BlockIndex) -> Option<B
         control,
         slot,
         candidate_source,
+        choices,
         optional,
         item_fields,
         refine_input,
@@ -113,6 +134,37 @@ mod tests {
             chapter_index: 0,
             block_index: 0,
         }
+    }
+
+    #[test]
+    fn test_extract_brief_input_static_choices() {
+        let block = make_brief_input_block(
+            Some("style-input"),
+            serde_json::json!({
+                "name": "style-input",
+                "control": "select",
+                "slot": "style",
+                "choices": ["budget", "comfort", 3, true, null, "luxury"],
+            }),
+        );
+        let def = extract_brief_input(&block, &source()).unwrap();
+
+        // Strings and numbers are kept in order; other JSON types are skipped.
+        assert_eq!(def.choices, vec!["budget", "comfort", "3", "luxury"]);
+    }
+
+    #[test]
+    fn test_extract_brief_input_without_choices() {
+        let block = make_brief_input_block(
+            Some("topic-input"),
+            serde_json::json!({ "name": "topic-input", "control": "text" }),
+        );
+        assert!(
+            extract_brief_input(&block, &source())
+                .unwrap()
+                .choices
+                .is_empty()
+        );
     }
 
     #[test]

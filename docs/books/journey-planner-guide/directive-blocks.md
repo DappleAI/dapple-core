@@ -340,8 +340,14 @@ Declares a typed data slot that brief inputs collect, brief outputs produce, and
 An operator-fillable control inside a brief. Its `slot` names the value slot it writes; the control flavor decides the widget.
 
 ```
-# single pick
-:::brief-input { name: "pick_thesis", control: "select", slot: "chosen_thesis" }
+# single pick from a fixed set of options
+:::brief-input { name: "style-input", control: "radio", slot: "style",
+                 choices: ["budget", "comfort", "luxury"] }
+:::
+
+# single pick from options a task generates
+:::brief-input { name: "pick_thesis", control: "select", slot: "chosen_thesis",
+                 candidate_source: "thesis_options" }
 :::
 
 # keep-N pick over runtime-generated tiles
@@ -355,9 +361,10 @@ An operator-fillable control inside a brief. Its `slot` names the value slot it 
 | `name` | Yes | Brief-input identity (and Fluent key for its label/help, see [Fluent Localization](./fluent-localization.md)). |
 | `control` | No (default `text`) | Widget: `text`, `textarea`, `select`, `radio`, `checkbox`, `number`, `date`, `file`. **`checkbox` is the multi control** — pair it with a `cardinality: "multi"` slot. |
 | `slot` | No | Name of the value slot this input writes (the pin target). A pick must have one. |
+| `choices` | No | A fixed list of options for a `select`, `radio` or `checkbox` control: the values the operator's pick binds, in display order. Each option's label is the input's Fluent attribute `.choice-<value>` (e.g. `.choice-budget = Budget`); an option without one shows its value. Strings and numbers are accepted. Ingest warns about a repeated value (only the first is kept), choices on another control, and choices combined with `candidate_source`. The API does not reject a bound value outside the list; the choices tell the client what to offer. |
 | `candidate_source` | No | Name of a **computed `kind: "json"` value slot** whose bound value supplies this control's choices at runtime (the dynamic generate → curate → refine candidate set). When set, tiles come from that slot's binding instead of authored choices. (`candidate-source` spelling also accepted.) |
 
-> A pick is **always** a `:::brief-input`, never a bare exposed slot — a bare exposed pick slot has no bind target and the operator has nothing to render (ingest warns). For keep-N the control is `checkbox` + `candidate_source`.
+> A pick is **always** a `:::brief-input`, never a bare exposed slot — a bare exposed pick slot has no bind target and the operator has nothing to render (ingest warns). A `select` or `radio` needs `choices` or a `candidate_source`; ingest warns when it has neither. For keep-N the control is `checkbox` + `candidate_source` (or `checkbox` + `choices` for a fixed set).
 
 ### brief-output
 
