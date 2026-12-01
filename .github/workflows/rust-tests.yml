@@ -75,6 +75,51 @@ jobs:
           #     at runtime, not linked), so no ONNX runtime is needed to compile.
           SQLX_OFFLINE=true cargo clippy --workspace --all-targets --locked -- -D warnings
 
+  # The API crate's tests are integration tests: they need Postgres with the
+  # pgvector, PostGIS and hstore extensions and the full migration set. Its own
+  # job so it runs alongside `test` instead of after it.
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The same image the quick start uses, so CI tests against the extensions
+      # the project actually ships. Credentials are throwaway.
+      DATABASE_URL: postgres://dapple:dapple@127.0.0.1:5432/dapple
+      # Tests that share one database (rather than a per-test #[sqlx::test]
+      # one) read this.
+      DAPPLE_PROMPT_DATABASE_URL: postgres://dapple:dapple@127.0.0.1:5432/dapple
+      SQLX_OFFLINE: "true"
+      # Signs the test JWTs the in-process API verifies. Not a secret.
+      DAPPLE_PROMPT_API_SIGNING_KEY: ci-test-signing-key
+      # user-lifecycle defaults to the maintainers' dev-cluster Redis. Point it
+      # at a closed port so it falls back to its no-op cache deterministically
+      # instead of depending on what that hostname resolves to.
+      DAPPLE_REDIS_HOST: redis://127.0.0.1:1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start Postgres
+        run: |
+          docker build -t dapple-test-db assets/docker/prompt-db
+          docker run -d --name dapple-test-db -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=dapple -e POSTGRES_PASSWORD=dapple -e POSTGRES_DB=dapple \
+            dapple-test-db
+          for _ in $(seq 60); do
+            # Over TCP: during first-start init Postgres listens only on its
+            # socket, so this cannot pass until the real server is up.
+            docker exec dapple-test-db pg_isready -h 127.0.0.1 -U dapple -d dapple -q && exit 0
+            sleep 1
+          done
+          docker logs dapple-test-db
+          exit 1
+      - uses: Swatinem/rust-cache@v2
+      - name: Apply migrations
+        run: cargo run -p dapple-prompt-api --bin dapple-admin --locked -- migrate
+      - name: Run dapple-prompt-api tests
+        run: cargo test -p dapple-prompt-api --locked
+      - name: Show Postgres logs
+        if: failure()
+        run: docker logs --tail 200 dapple-test-db
+
   redis-integration:
     runs-on: ubuntu-latest
     needs: test

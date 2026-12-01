@@ -42,7 +42,17 @@ impl StageEndpoint {
     ) -> <StageEndpoint as Endpoint>::CreateSetSchema {
         let fakes = (size).fake::<usize>();
 
-        serde_json::json!({"objs": (0..fakes).map(|_| self.fake_create_schema()).collect::<Vec<Value>>()})
+        // The API names a stage `auto-stage-{playbook_id}`, and stage names are
+        // unique per namespace, so two stages on one playbook in a batch get a
+        // 409. Playbooks are picked at random, so keep only the first stage
+        // per playbook; otherwise this failed whenever the dice repeated.
+        let mut seen = std::collections::HashSet::new();
+        let objs: Vec<Value> = (0..fakes)
+            .map(|_| self.fake_create_schema())
+            .filter(|obj| seen.insert(obj["playbook_id"].to_string()))
+            .collect();
+
+        serde_json::json!({ "objs": objs })
     }
 }
 

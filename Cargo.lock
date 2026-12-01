@@ -160,29 +160,31 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
 name = "alloy-primitives"
-version = "0.8.26"
+version = "1.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "777d58b30eb9a4db0e5f59bc30e8c2caef877fee7dc8734cf242a51a60f22e05"
+checksum = "d5e9dbd49258ac3ab893a481d46be29b58be7f734dcac46cd80b6b13ee36566c"
 dependencies = [
  "alloy-rlp",
  "bytes",
  "cfg-if",
  "const-hex",
  "derive_more",
- "foldhash 0.1.5",
- "hashbrown 0.15.5",
+ "fixed-cache",
+ "foldhash 0.2.0",
+ "hashbrown 0.17.1",
  "indexmap 2.14.2",
  "itoa",
  "k256",
  "keccak-asm",
  "paste",
  "proptest",
- "rand 0.8.6",
+ "rand 0.9.4",
+ "rapidhash",
  "ruint",
  "rustc-hash 2.1.2",
+ "secp256k1",
  "serde",
- "sha3 0.10.9",
- "tiny-keccak",
+ "sha3 0.11.0",
 ]
 
 [[package]]
@@ -1013,6 +1015,42 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e4b40c7323adcfc0a41c4b88143ed58346ff65a288fc144329c5c45e05d70c6"
 
 [[package]]
+name = "bitcoin-consensus-encoding"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9daa31138eb443d5751b207f3f64154e2bb09cd59960562ccc7a7112be38147f"
+dependencies = [
+ "bitcoin-internals",
+ "hex-conservative 1.3.0",
+ "serde",
+]
+
+[[package]]
+name = "bitcoin-internals"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8bea3a9f0cfece4564e37cb49a38cc245ca5184719e50d7d0dda3268722c4e2"
+
+[[package]]
+name = "bitcoin-io"
+version = "0.1.101"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb5de036369d1ac59d3c1819ebc4d850f89466f5401c571a285b6ed564a4cb78"
+dependencies = [
+ "bitcoin-consensus-encoding",
+]
+
+[[package]]
+name = "bitcoin_hashes"
+version = "0.14.101"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bca4c7abb40c8817d77403c880988cfd484f23ab2365726afb2f798363e2c4a2"
+dependencies = [
+ "bitcoin-io",
+ "hex-conservative 0.2.3",
+]
+
+[[package]]
 name = "bitflags"
 version = "1.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1358,9 +1396,9 @@ dependencies = [
 
 [[package]]
 name = "candle-core"
-version = "0.9.2"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c15b675b80d994b2eadb20a4bbe434eabeb454eac3ee5e2b4cf6f147ee9be091"
+checksum = "6bd9895436c1ba5dc1037a19935d084b838db066ff4e15ef7dded020b7c12a4a"
 dependencies = [
  "byteorder",
  "float8",
@@ -1375,6 +1413,7 @@ dependencies = [
  "rayon",
  "safetensors 0.7.0",
  "thiserror 2.0.18",
+ "tokenizers 0.22.2",
  "yoke 0.8.3",
  "zip 7.2.0",
 ]
@@ -1419,11 +1458,11 @@ dependencies = [
 
 [[package]]
 name = "candle-nn"
-version = "0.9.2"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3045fa9e7aef8567d209a27d56b692f60b96f4d0569f4c3011f8ca6715c65e03"
+checksum = "a9317a09d6530b758990ed7f625ac69ff43653bc9ee28b0464644ad1169ada87"
 dependencies = [
- "candle-core 0.9.2",
+ "candle-core 0.10.2",
  "half",
  "libc",
  "num-traits",
@@ -1873,7 +1912,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
 ]
 
 [[package]]
@@ -1892,7 +1931,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.7.1",
  "twitch_api",
  "uuid 1.29.3",
  "whisper-rs",
@@ -1913,9 +1952,9 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.18",
- "tokenizers",
+ "tokenizers 0.21.4",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
 ]
 
 [[package]]
@@ -1929,7 +1968,7 @@ dependencies = [
  "http-body-util",
  "log",
  "oximedia-analysis",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-mir",
  "oximedia-timeline",
  "serde",
@@ -1937,7 +1976,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.7.1",
  "uuid 1.29.3",
 ]
 
@@ -2476,7 +2515,7 @@ dependencies = [
  "thiserror 2.0.18",
  "time",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
  "url",
  "uuid 1.29.3",
 ]
@@ -2515,11 +2554,11 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.18",
  "time",
- "tokenizers",
+ "tokenizers 0.21.4",
  "tokio",
  "tokio-stream",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.7.1",
  "uuid 1.29.3",
  "zune-core 0.5.1",
  "zune-image",
@@ -2555,7 +2594,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
  "uuid 1.29.3",
 ]
 
@@ -2621,7 +2660,7 @@ dependencies = [
  "sha3 0.12.0",
  "thiserror 2.0.18",
  "tokio",
- "tower-http",
+ "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
  "uuid 1.29.3",
@@ -3728,6 +3767,17 @@ dependencies = [
 
 [[package]]
 name = "fancy-regex"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72cf461f865c862bb7dc573f643dd6a2b6842f7c30b07882b56bd148cc2761b8"
+dependencies = [
+ "bit-set 0.8.0",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
+name = "fancy-regex"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1e1dacd0d2082dfcf1351c4bdd566bbe89a2b263235a2b50058f1e130a47277"
@@ -3945,6 +3995,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582"
 
 [[package]]
+name = "fixed-cache"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57b811067c17dd16568d50c522f03fa65227c7f602c88f77d38e7842c51ba964"
+dependencies = [
+ "equivalent",
+ "rapidhash",
+]
+
+[[package]]
 name = "fixed-hash"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3984,9 +4044,9 @@ dependencies = [
 
 [[package]]
 name = "float8"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "719a903cc23e4a89e87962c2a80fdb45cdaad0983a89bd150bb57b4c8571a7d5"
+checksum = "c2d1f04709a8ac06e8e8042875a3c466cc4832d3c1a18dbcb9dba3c6e83046bc"
 dependencies = [
  "half",
  "num-traits",
@@ -4351,9 +4411,9 @@ dependencies = [
 
 [[package]]
 name = "gemini-rust"
-version = "1.7.1"
+version = "2.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c9b9a88aad13b28ae83c5b8db1d8662f0e1e9114272861d7f6cd2c8419ddc22"
+checksum = "fca1a73c4de6ddcacdf4463cf166b41b3f6330ce0e5143d88110f2df67cbee17"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -5240,6 +5300,24 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+
+[[package]]
+name = "hex-conservative"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "db3fef046dca3ca91ee1408a8c1b80ab777e80a4d308d1bf4e7adb3fcb047e08"
+dependencies = [
+ "arrayvec",
+]
+
+[[package]]
+name = "hex-conservative"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "271e0d19bcb473b6675739a2b536076b24a082316cb5199ad918edce10c599e8"
+dependencies = [
+ "arrayvec",
+]
 
 [[package]]
 name = "hf-hub"
@@ -6396,15 +6474,6 @@ dependencies = [
 
 [[package]]
 name = "keccak"
-version = "0.1.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb26cec98cce3a3d96cbb7bced3c4b16e3d13f27ec56dbd62cbc8f39cfb9d653"
-dependencies = [
- "cpufeatures 0.2.17",
-]
-
-[[package]]
-name = "keccak"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
@@ -7133,13 +7202,13 @@ dependencies = [
 
 [[package]]
 name = "mistralrs"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b94ffe881c76d6531a334c729743db91a255267a097e9b20b52f66d8531296d1"
+checksum = "9bb0a83340b4492ebba9760ba6845364de369c7e10c1f91af8733d574c7405fa"
 dependencies = [
  "anyhow",
- "candle-core 0.9.2",
- "candle-nn 0.9.2",
+ "candle-core 0.10.2",
+ "candle-nn 0.10.2",
  "clap",
  "either",
  "futures",
@@ -7152,6 +7221,7 @@ dependencies = [
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -7160,9 +7230,9 @@ dependencies = [
 
 [[package]]
 name = "mistralrs-audio"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a78dd99327fca9c2c59ac8e5aa0a922db076645e4b46a1dbe6cfbb9fe11443b"
+checksum = "5ac5d36f634c7c20c45845bc995be3b6387ab01048410386a5b180cfeaf89c72"
 dependencies = [
  "anyhow",
  "apodize",
@@ -7172,9 +7242,9 @@ dependencies = [
 
 [[package]]
 name = "mistralrs-core"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44fb8dc16443f611d7611c377e3239cd4c41fa4fbbcebdbd40dc80549436b125"
+checksum = "a2b8b9e5c94491d9ceeded3a30291cb6af6ae74810a5776dd55e3bbb8b3429d4"
 dependencies = [
  "ahash",
  "akin",
@@ -7186,8 +7256,8 @@ dependencies = [
  "bm25",
  "bytemuck",
  "bytemuck_derive",
- "candle-core 0.9.2",
- "candle-nn 0.9.2",
+ "candle-core 0.10.2",
+ "candle-nn 0.10.2",
  "cfgrammar",
  "chrono",
  "clap",
@@ -7248,10 +7318,11 @@ dependencies = [
  "symphonia",
  "sysinfo 0.36.1",
  "thiserror 2.0.18",
- "tokenizers",
+ "tokenizers 0.21.4",
  "tokio",
  "tokio-rayon",
  "tokio-tungstenite",
+ "toktrie",
  "toktrie_hf_tokenizers",
  "toml 0.9.12+spec-1.1.0",
  "tqdm",
@@ -7265,9 +7336,9 @@ dependencies = [
 
 [[package]]
 name = "mistralrs-macros"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c4805bae591126918a68c86cb541498ee64e4a584451127e6044643f2fafc1b"
+checksum = "5aa9b4794322d3f89fe61d21f33f67be494c16d5bd869604b111218f32544d32"
 dependencies = [
  "darling 0.23.0",
  "proc-macro2",
@@ -7277,9 +7348,9 @@ dependencies = [
 
 [[package]]
 name = "mistralrs-mcp"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e82edad2da585a3ea817684856b3ffd6d8da2a4996e829c767de2a77c83c1b8"
+checksum = "4fa97d4e3189ed80ebbc730b7da5b2356df0ae004ab489066249340c33c089ab"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7298,13 +7369,13 @@ dependencies = [
 
 [[package]]
 name = "mistralrs-quant"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fb9fb187f2c9397a73f2b00437f6bbedb4c556f1c06d13af2f8d35ec5543a00"
+checksum = "980715493d252e9aaf0779c4c101576d67ef4dd9812bfd77a54987f6f17526f4"
 dependencies = [
  "byteorder",
- "candle-core 0.9.2",
- "candle-nn 0.9.2",
+ "candle-core 0.10.2",
+ "candle-nn 0.10.2",
  "float8",
  "half",
  "hf-hub 0.4.3",
@@ -7324,11 +7395,11 @@ dependencies = [
 
 [[package]]
 name = "mistralrs-vision"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d79247946a50fdac4300e80504bc6950e298a9c2e7e1a2bcd948fe91852b8a7b"
+checksum = "10046a3da2de5b702d3e829b5ddef7aa829ad454819dcc4876dea481a6cb5456"
 dependencies = [
- "candle-core 0.9.2",
+ "candle-core 0.10.2",
  "image",
  "rayon",
 ]
@@ -8606,9 +8677,26 @@ dependencies = [
  "libm",
  "num-complex",
  "num-traits",
- "oxifft-codegen",
+ "oxifft-codegen 0.3.2",
  "rayon",
  "seahash",
+ "serde",
+ "serde_json",
+ "spin 0.12.1",
+]
+
+[[package]]
+name = "oxifft"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d47858f0ced62828f8e665439079356e975cc0cc40c41d2202aeebd05a4b915"
+dependencies = [
+ "hashbrown 0.17.1",
+ "libm",
+ "num-complex",
+ "num-traits",
+ "oxifft-codegen 0.4.2",
+ "rayon",
  "serde",
  "serde_json",
  "spin 0.12.1",
@@ -8620,7 +8708,19 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b6627e29854ccb428fbf56e95c1970882096a53dae8954759ab09eb5d62f8d5"
 dependencies = [
- "oxifft-codegen-impl",
+ "oxifft-codegen-impl 0.3.2",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "oxifft-codegen"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3737a4347877da5f55154b93e892f924f90f0779b202453006e383ab444af7be"
+dependencies = [
+ "oxifft-codegen-impl 0.4.2",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -8638,6 +8738,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxifft-codegen-impl"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ffadf182af87eba316b6761993d74072a6e54ff86efa9611fb0712ea619045cb"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "oximedia-aaf"
 version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8647,7 +8758,7 @@ dependencies = [
  "byteorder",
  "bytes",
  "chrono",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-timecode",
  "serde",
  "thiserror 2.0.18",
@@ -8660,9 +8771,9 @@ version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6763bc1263ab7bdcab50cf0bb9ab72887c5013ad94d080203ce43397c18f7f2c"
 dependencies = [
- "oxifft",
- "oximedia-audio",
- "oximedia-core",
+ "oxifft 0.3.2",
+ "oximedia-audio 0.1.8",
+ "oximedia-core 0.1.8",
  "oximedia-graph",
  "oximedia-metering",
  "rayon",
@@ -8680,9 +8791,21 @@ dependencies = [
  "audioadapter",
  "audioadapter-buffers",
  "bytes",
- "oxifft",
- "oximedia-core",
+ "oxifft 0.3.2",
+ "oximedia-core 0.1.8",
  "rubato 2.0.0",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "oximedia-audio"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "840c0117bc15e9ffab8baed84bd82b5328528ff7ea517ea110fe71927dbeb533"
+dependencies = [
+ "bytes",
+ "oxifft 0.4.2",
+ "oximedia-core 0.2.1",
  "thiserror 2.0.18",
 ]
 
@@ -8695,7 +8818,7 @@ dependencies = [
  "bytes",
  "jpeg-decoder",
  "oxiarc-deflate",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-io",
  "png 0.18.1",
  "rayon",
@@ -8714,7 +8837,7 @@ dependencies = [
  "bytes",
  "md-5 0.11.0",
  "nom 8.0.0",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-io",
  "thiserror 2.0.18",
  "tokio",
@@ -8733,6 +8856,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oximedia-core"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f2d8bde14f183cb87532586e5302646c0ba4ae9e6cb5cc49cb48a565d18f832"
+dependencies = [
+ "bitflags 2.13.0",
+ "crossbeam-deque",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "oximedia-edl"
 version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8740,7 +8875,7 @@ checksum = "afd5b58c8e5129001cf5039247086318899e95f6e9fa502c5485697e6b9a7914"
 dependencies = [
  "bitflags 2.13.0",
  "nom 8.0.0",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-timecode",
  "rayon",
  "serde",
@@ -8756,9 +8891,9 @@ checksum = "59dbc8e296eebba6a6963e56be7691add23a94fd3c24eecb4e8180956b7e0d31"
 dependencies = [
  "bytes",
  "fontdue",
- "oximedia-audio",
+ "oximedia-audio 0.1.8",
  "oximedia-codec",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "thiserror 2.0.18",
  "tokio",
 ]
@@ -8771,7 +8906,7 @@ checksum = "1a1082ae39aec72edfc49cca943b9378ea96250846af3f74251dcecd4187d6f2"
 dependencies = [
  "async-trait",
  "bytes",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "tokio",
 ]
 
@@ -8781,23 +8916,23 @@ version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27e17b4a5c764597411382e5a2dc9784d74e1da0aebaa1d7dc09d602b66c7b3b"
 dependencies = [
- "oxifft",
- "oximedia-audio",
- "oximedia-core",
+ "oxifft 0.3.2",
+ "oximedia-audio 0.1.8",
+ "oximedia-core 0.1.8",
  "rayon",
  "thiserror 2.0.18",
 ]
 
 [[package]]
 name = "oximedia-mir"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b5a2118d87020bde4504836e42f9dbd8d16b88176934989a650a51522769c99"
+checksum = "30730f01388870c7694b578273396f1c4ec4a331245eabe4ca1ea4d40bf4888e"
 dependencies = [
  "bitflags 2.13.0",
- "oxifft",
- "oximedia-audio",
- "oximedia-core",
+ "oxifft 0.4.2",
+ "oximedia-audio 0.2.1",
+ "oximedia-core 0.2.1",
  "rayon",
  "serde",
  "thiserror 2.0.18",
@@ -8809,8 +8944,8 @@ version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "884ca7419528798241c7b2c09264c70092ddda94bbbf984e7b2d6be5e6bc15d9"
 dependencies = [
- "oximedia-audio",
- "oximedia-core",
+ "oximedia-audio 0.1.8",
+ "oximedia-core 0.1.8",
  "serde",
 ]
 
@@ -8824,9 +8959,9 @@ dependencies = [
  "chrono",
  "dashmap",
  "oximedia-aaf",
- "oximedia-audio",
+ "oximedia-audio 0.1.8",
  "oximedia-container",
- "oximedia-core",
+ "oximedia-core 0.1.8",
  "oximedia-edl",
  "oximedia-graph",
  "parking_lot",
@@ -10111,18 +10246,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "973443cf09a9c8656b574a866ab68dfa19f0867d0340648c7d2f6a71b8a8ea68"
 
 [[package]]
-name = "rath-rs"
-version = "0.2.4"
+name = "rapidhash"
+version = "4.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f172d796031efcf27018449d8d6544b4d9f6c9b648c781e65e33d7bad6ce605"
+checksum = "5da7e78a036ce858e8d55b7e7dc8ba3a88b78350fd2155d3591bbd966b58589e"
 dependencies = [
- "async-trait",
+ "rustversion",
+]
+
+[[package]]
+name = "rath-rs"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a0c57493424bb7f349fc6a4676b4073b4aff67fc0ed26a4339cc3bce8b63a43"
+dependencies = [
+ "async-stream",
  "base64 0.22.1",
+ "ed25519-dalek",
+ "eventsource-stream",
+ "futures-core",
+ "futures-util",
  "gemini-rust",
+ "hmac 0.12.1",
+ "http",
+ "regex",
  "reqwest 0.13.4",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.18",
+ "tiktoken-rs",
  "tokio",
  "tracing",
  "uuid 1.29.3",
@@ -10443,7 +10596,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.6.11",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -10489,7 +10642,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "tower 0.5.3",
- "tower-http",
+ "tower-http 0.6.11",
  "tower-service",
  "url",
  "wasm-bindgen",
@@ -11163,6 +11316,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "secp256k1"
+version = "0.31.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c3c81b43dc2d8877c216a3fccf76677ee1ebccd429566d3e67447290d0c42b2"
+dependencies = [
+ "bitcoin_hashes",
+ "rand 0.9.4",
+ "secp256k1-sys",
+]
+
+[[package]]
+name = "secp256k1-sys"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dcb913707158fadaf0d8702c2db0e857de66eb003ccfdda5924b5f5ac98efb38"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11540,12 +11713,12 @@ dependencies = [
 
 [[package]]
 name = "sha3"
-version = "0.10.9"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874"
+checksum = "be176f1a57ce4e3d31c1a166222d9768de5954f811601fb7ca06fc8203905ce1"
 dependencies = [
- "digest 0.10.7",
- "keccak 0.1.6",
+ "digest 0.11.3",
+ "keccak",
 ]
 
 [[package]]
@@ -11555,7 +11728,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
 dependencies = [
  "digest 0.11.3",
- "keccak 0.2.2",
+ "keccak",
  "sponge-cursor",
 ]
 
@@ -12824,6 +12997,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiktoken-rs"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "027853bbf8c7763b77c5c595f1c271c7d536ced7d6f83452911b944621e57fc2"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "bstr",
+ "fancy-regex 0.17.0",
+ "lazy_static",
+ "regex",
+ "rustc-hash 2.1.2",
+]
+
+[[package]]
 name = "time"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12851,15 +13039,6 @@ checksum = "7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85"
 dependencies = [
  "num-conv",
  "time-core",
-]
-
-[[package]]
-name = "tiny-keccak"
-version = "2.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c9d3793400a45f954c52e73d068316d76b6f4e36977e3fcebb13a2721e80237"
-dependencies = [
- "crunchy",
 ]
 
 [[package]]
@@ -12964,6 +13143,39 @@ dependencies = [
  "fancy-regex 0.14.0",
  "getrandom 0.3.4",
  "indicatif 0.17.11",
+ "itertools 0.14.0",
+ "log",
+ "macro_rules_attribute",
+ "monostate",
+ "onig",
+ "paste",
+ "rand 0.9.4",
+ "rayon",
+ "rayon-cond",
+ "regex",
+ "regex-syntax",
+ "serde",
+ "serde_json",
+ "spm_precompiled",
+ "thiserror 2.0.18",
+ "unicode-normalization-alignments",
+ "unicode-segmentation",
+ "unicode_categories",
+]
+
+[[package]]
+name = "tokenizers"
+version = "0.22.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b238e22d44a15349529690fb07bd645cf58149a1b1e44d6cb5bd1641ff1a6223"
+dependencies = [
+ "ahash",
+ "aho-corasick",
+ "compact_str",
+ "dary_heap",
+ "derive_builder",
+ "esaxx-rs",
+ "getrandom 0.3.4",
  "itertools 0.14.0",
  "log",
  "macro_rules_attribute",
@@ -13105,7 +13317,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "tokenizers",
+ "tokenizers 0.21.4",
  "toktrie",
 ]
 
@@ -13279,8 +13491,24 @@ dependencies = [
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
- "tracing",
  "url",
+]
+
+[[package]]
+name = "tower-http"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c"
+dependencies = [
+ "bitflags 2.13.0",
+ "bytes",
+ "http",
+ "http-body",
+ "percent-encoding",
+ "pin-project-lite",
+ "tower-layer",
+ "tower-service",
+ "tracing",
 ]
 
 [[package]]

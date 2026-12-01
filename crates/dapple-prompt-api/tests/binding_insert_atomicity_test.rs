@@ -20,6 +20,7 @@
 //! were committed and stayed behind as orphans that readiness counts as bound
 //! forever; after it, the failure leaves nothing.
 
+mod support;
 use dapple_data::DbPool;
 use dapple_data::model::dispatch_intent_bindings::InsertDispatchIntentBindingArgs;
 use dapple_data::model::dispatch_intent_bindings::binding_items::{
@@ -47,16 +48,17 @@ fn pool() -> DbPool {
 async fn seed_dispatch(db: &DbPool) -> Uuid {
     let sql = db.get_pool();
 
-    let playbook_id: Uuid = sqlx::query_scalar("SELECT id FROM rev.playbooks LIMIT 1")
-        .fetch_one(sql)
-        .await
-        .expect("pick playbook (dev DB needs at least one — re-run a guide ingest)");
-    let principal_id: Uuid = sqlx::query_scalar("SELECT id FROM rev.principals LIMIT 1")
-        .fetch_one(sql)
-        .await
-        .expect("pick principal");
+    let playbook_id: Uuid = support::any_playbook(sql).await;
     // dapple's own org, seeded by Migration 31.
     let dapple_company = Uuid::parse_str("019e132e-2610-7a4a-b64a-77a49e286ac0").unwrap();
+    // A principal of our own rather than whatever an earlier test left behind.
+    let principal_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO rev.principals (owner_company_id) VALUES ($1) RETURNING id",
+    )
+    .bind(dapple_company)
+    .fetch_one(sql)
+    .await
+    .expect("seed principal");
 
     let journey_id: Uuid = sqlx::query_scalar(
         "INSERT INTO rev.journeys

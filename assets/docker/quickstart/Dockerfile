@@ -8,7 +8,7 @@
 #
 # For production-style per-service images, use the root Dockerfile instead.
 
-FROM rust:1.98-trixie AS builder
+FROM rust:1.100-trixie AS builder
 WORKDIR /app
 ENV SQLX_OFFLINE=true \
     CARGO_INCREMENTAL=0 \

@@ -15,7 +15,7 @@ use super::{VideoBackend, VideoGenRequest, VideoGenResult};
 use crate::error::ConduitError;
 use crate::service::rath_util;
 use async_trait::async_trait;
-use rath::video::{VideoOptions, VideoRequest};
+use rath::video::{VideoInput, VideoOptions, VideoRequest};
 use serde_json::{Map, Value};
 use std::time::Duration;
 
@@ -78,17 +78,15 @@ impl Default for RathVideoBackend {
 impl VideoBackend for RathVideoBackend {
     async fn generate(&self, request: &VideoGenRequest) -> Result<VideoGenResult, ConduitError> {
         let url = rath_util::fal_model_url(&request.model);
-        let req = VideoRequest {
-            prompt: request.prompt.clone(),
-            image_url: None,
-            provider_config: Self::provider_config(request),
-        };
-        let client = VideoOptions {
-            provider_config: None,
-            poll_interval: self.poll_interval,
+        let mut req = VideoRequest::new(request.prompt.clone(), VideoInput::TextToVideo);
+        if let Some(cfg) = Self::provider_config(request) {
+            req = req.with_provider_config(cfg);
         }
-        .create(&url)
-        .map_err(rath_util::video_err)?;
+        let client = VideoOptions::default()
+            .with_poll_interval(self.poll_interval)
+            .create(&url)
+            .await
+            .map_err(rath_util::video_err)?;
         // `generate_video` submits then polls to completion (Fal queue).
         let response = client
             .generate_video(&req)

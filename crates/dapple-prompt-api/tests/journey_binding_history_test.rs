@@ -14,6 +14,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 mod consumer;
+mod support;
 use consumer::{spawn_app, test_auth_header, test_auth_user_id};
 
 #[tokio::test]
@@ -36,11 +37,7 @@ async fn binding_history_returns_all_bindings_per_dispatch_ordered_by_created_at
     .await
     .expect("resolve test principal");
 
-    // Reuse any existing playbook (migrations seed at least one).
-    let playbook_id: Uuid = sqlx::query_scalar("SELECT id FROM rev.playbooks LIMIT 1")
-        .fetch_one(sql)
-        .await
-        .expect("pick playbook");
+    let playbook_id: Uuid = support::any_playbook(sql).await;
 
     // Pick an existing value_slot from the dev DB. Migrations + repeated guide
     // ingests guarantee one exists; bail loudly if not so the failure is

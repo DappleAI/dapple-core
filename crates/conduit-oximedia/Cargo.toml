@@ -26,7 +26,7 @@ uuid = { version = "1.18", features = ["v4", "v7", "serde"] }
 thiserror = "2.0"
 log = "0.4"
 env_logger = "0.11"
-tower-http = { version = "0.6", features = ["cors"] }
+tower-http = { version = "0.7", features = ["cors"] }
 
 # WAV decode for audio-analysis input. Optional — only under `oximedia`.
 hound = { version = "3.5", optional = true }
@@ -34,7 +34,7 @@ hound = { version = "3.5", optional = true }
 # OxiMedia — audio analysis + MIR + timeline interchange. Optional, behind the
 # `oximedia` feature, pinned exact (young v0.1.x family). We use only the
 # audio-analysis and OTIO-export paths; none of OxiMedia's codec/mux crates.
-oximedia-mir = { version = "=0.1.8", optional = true }
+oximedia-mir = { version = "=0.2.1", optional = true }
 oximedia-analysis = { version = "=0.1.8", optional = true }
 oximedia-timeline = { version = "=0.1.8", optional = true }
 oximedia-core = { version = "=0.1.8", optional = true }

@@ -11,6 +11,7 @@
 //! pin that contract against a live DB (real slots, journeys, dispatches,
 //! bindings), not a response shape.
 
+mod support;
 use dapple_data::DbPool;
 use dapple_data::model::value_slots::InsertValueSlotArgs;
 use dapple_data::query::dispatch_intent_bindings::{
@@ -87,10 +88,7 @@ async fn seed_principal(pool: &sqlx::PgPool) -> Uuid {
 }
 
 async fn seed_playbook(pool: &sqlx::PgPool) -> Uuid {
-    sqlx::query_scalar("SELECT id FROM rev.playbooks LIMIT 1")
-        .fetch_one(pool)
-        .await
-        .expect("pick playbook (dev DB needs at least one)")
+    support::any_playbook(pool).await
 }
 
 /// Standalone (chain-root, no guide pin) journey — the accumulator is journey-local.

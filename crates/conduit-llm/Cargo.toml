@@ -13,11 +13,11 @@ async-stream = "0.3"
 thiserror = "2.0"
 log = "0.4"
 env_logger = "0.11"
-tower-http = { version = "0.6", features = ["cors"] }
+tower-http = { version = "0.7", features = ["cors"] }
 futures = "0.3"
 
 # mistral.rs inference engine (GGUF local LLM)
-mistralrs = "0.7"
+mistralrs = "0.8"
 
 [features]
 default = []

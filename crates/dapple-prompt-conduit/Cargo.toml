@@ -19,7 +19,7 @@ thiserror = "2.0"
 async-trait = "0.1"
 log = "0.4"
 env_logger = "0.11"
-tower-http = { version = "0.6", features = ["cors"] }
+tower-http = { version = "0.7", features = ["cors"] }
 futures = "0.3"
 time = { version = "0.3", features = ["formatting"] }
 base64 = "0.22"
@@ -34,7 +34,7 @@ rig-core = { version = "0.39.0", features = ["derive"] }
 # rath's ImageClient/VideoClient behind the ImageBackend/VideoBackend traits, with
 # Fal as the provider (LayerDiffuse images, LTX video). Shared plumbing lives in
 # service/rath_util.rs so a future Fal text backend can reuse it.
-rath-rs = "0.2.4"
+rath-rs = "0.3.6"
 
 # HTTP client for other conduit backends (conduit-llm sub-service, etc.) and for
 # fetching Fal result URLs returned by the rath image/video backends.
@@ -55,7 +55,7 @@ hf-hub = { version = "0.5", features = ["tokio"], optional = true }
 rand = { version = "0.8", optional = true }
 
 # mistral.rs inference engine (GGUF local LLM)
-mistralrs = "0.7"
+mistralrs = "0.8"
 
 # CPU detection for ONNX Runtime thread configuration
 num_cpus = "1.16"
