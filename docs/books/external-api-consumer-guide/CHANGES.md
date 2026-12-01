@@ -16,8 +16,7 @@ Task ids on `/steps`. Additive — existing clients that ignore the new field ke
 
 ---
 
-## [Version 0.3.1](#version-031) (Current)
-
+## [Version 0.3.1](#version-031) (Current) {#version-031}
 **Released:** 2026-08-03
 
 Author-set stage icons. Additive — existing clients that ignore the new field keep working.

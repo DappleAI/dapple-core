@@ -9,7 +9,7 @@
 
 ## Books
 
-Long-form documentation, each an [mdBook](https://rust-lang.github.io/mdBook/). See the [books index](books/README.md).
+Long-form documentation, each an [mdBook](https://rust-lang.github.io/mdBook/). The first three are published, with the API reference, at **[dappleai.github.io/dapple-core](https://dappleai.github.io/dapple-core/)**; `docs/site/build.sh` builds the same site locally. See the [books index](books/README.md).
 
 - **[API consumer guide](books/api-consumer-guide/SUMMARY.md)**: using the REST API and the Rust SDK.
 - **[External API consumer guide](books/external-api-consumer-guide/SUMMARY.md)**: the separately authenticated surface for third-party companies.

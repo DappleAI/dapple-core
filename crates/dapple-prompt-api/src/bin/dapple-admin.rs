@@ -4,6 +4,7 @@
 //! dapple-admin migrate
 //! dapple-admin create-token --email <EMAIL> [--user-name <NAME>]
 //!                           [--token-name <NAME>] [--expires-in-secs <N>]
+//! dapple-admin openapi
 //! ```
 //!
 //! `migrate` applies any pending migrations from `crates/dapple-data/migrations`,
@@ -17,7 +18,11 @@
 //! stdout, so `export DAPPLE_TOKEN=$(dapple-admin create-token ...)` works.
 //! Everything else goes to stderr.
 //!
-//! It connects with `DAPPLE_PROMPT_DATABASE_URL`, falling back to
+//! `openapi` prints the API's OpenAPI document as JSON on stdout: the same
+//! document a running server serves at `/api.json`. It needs no database, so
+//! CI uses it to publish the API reference.
+//!
+//! `migrate` and `create-token` connect with `DAPPLE_PROMPT_DATABASE_URL`, falling back to
 //! `DATABASE_URL`. Needing database credentials is the safety boundary: there
 //! is no HTTP route behind this, so it cannot mint tokens for an
 //! unauthenticated caller of a running server.
@@ -35,8 +40,11 @@ use sqlx::postgres::PgPoolOptions;
 const USAGE: &str = "\
 usage: dapple-admin migrate
        dapple-admin create-token --email <EMAIL> [options]
+       dapple-admin openapi
 
 migrate: apply any pending database migrations.
+
+openapi: print the API's OpenAPI document as JSON. Needs no database.
 
 create-token: create (or reuse) the user with EMAIL and print a new dpl_ API token for them.
 Only the token is printed on stdout.
@@ -47,7 +55,7 @@ create-token options:
   --token-name <NAME>      label for the token (default: bootstrap)
   --expires-in-secs <N>    token lifetime in seconds (default: never expires)
 
-environment:
+environment (migrate and create-token):
   DAPPLE_PROMPT_DATABASE_URL, or DATABASE_URL if that is unset";
 
 fn usage_error(msg: &str) -> ExitCode {
@@ -119,6 +127,12 @@ async fn main() -> ExitCode {
             }
             None => Command::Migrate,
         },
+        Some((cmd, rest)) if cmd == "openapi" => {
+            if let Some(extra) = rest.first() {
+                return usage_error(&format!("openapi takes no arguments, got '{extra}'"));
+            }
+            return print_openapi();
+        }
         Some((cmd, _)) if cmd == "-h" || cmd == "--help" || cmd == "help" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;
@@ -232,5 +246,21 @@ mod tests {
         assert!(parse_create_token(&args(&["--email"])).is_err());
         assert!(parse_create_token(&args(&["--email", "a@b.c", "--bogus"])).is_err());
         assert!(parse_create_token(&args(&["--email=a@b.c", "--expires-in-secs", "x"])).is_err());
+    }
+}
+
+/// Print the OpenAPI document. Built from the route types alone, so no
+/// database or running server is needed.
+fn print_openapi() -> ExitCode {
+    let spec = dapple_prompt_api::build_openapi_spec();
+    match serde_json::to_string_pretty(&spec) {
+        Ok(json) => {
+            println!("{json}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: could not serialize the OpenAPI document: {e}");
+            ExitCode::FAILURE
+        }
     }
 }

@@ -360,6 +360,7 @@ pub async fn build_app(_listener: &TcpListener, pool: DbPool) -> Router {
         info: Info {
             title: "Dapple Prompt API".to_string(),
             description: Some("General Access Dapple Prompt API".to_string()),
+            version: env!("CARGO_PKG_VERSION").to_string(),
             ..Info::default()
         },
         ..OpenApi::default()
@@ -457,6 +458,7 @@ pub fn build_openapi_spec() -> OpenApi {
         info: Info {
             title: "Dapple Prompt API".to_string(),
             description: Some("General Access Dapple Prompt API".to_string()),
+            version: env!("CARGO_PKG_VERSION").to_string(),
             ..Info::default()
         },
         ..OpenApi::default()

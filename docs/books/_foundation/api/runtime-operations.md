@@ -71,12 +71,12 @@ This composition allows the same Playbook to run with different models (by swapp
 
 ---
 
-> **SDK alternative:** All HTTP operations shown in this chapter have typed SDK equivalents. For example, `POST /api/journeys/` becomes `client.journeys().create(...)`. See [The Dapple SDK](../../journey-planner-guide/dapple-sdk.md) for the full client reference.
+> **SDK alternative:** All HTTP operations shown in this chapter have typed SDK equivalents. For example, `POST /api/journeys/` becomes `client.journeys().create(...)`. See [SDK Overview](./sdk-overview.md) for the full client reference.
 
 ## Starting a Journey
 
 > **Agent Note:** When creating journeys programmatically:
-> - API tokens (prefixed with `dpl_`) are recommended for authentication. See [Authentication](./authentication.md).
+> - API tokens (prefixed with `dpl_`) are recommended for authentication. See [Authentication](./getting-started/authentication.md).
 > - The journey `id` is the primary reference for all subsequent operations.
 > - Store both the `journey_id` and the assigned `brief_pack_ids` for the session.
 
@@ -848,7 +848,7 @@ let guides = client.guides().list_by_slugs(
 let cards = client.guides().cards(Some(FilterOptions { limit: 50, page: 0 })).await?;
 ```
 
-See [The Dapple SDK](../../journey-planner-guide/dapple-sdk.md) for the full client reference including journey creation, dispatch management, and brief retrieval.
+See [SDK Overview](./sdk-overview.md) for the full client reference including journey creation, dispatch management, and brief retrieval.
 
 ---
 
@@ -856,5 +856,5 @@ See [The Dapple SDK](../../journey-planner-guide/dapple-sdk.md) for the full cli
 
 - Read [API Cookbook](./api-cookbook.md) for complete code examples
 - See [API Patterns & Reference](./api-patterns.md) for endpoint details
-- Check [Authentication](./authentication.md) for token management
-- Review [Testing & Debugging](./testing-debugging.md) for troubleshooting workflows
+- Check [Authentication](./getting-started/authentication.md) for token management
+- Review [Testing and Debugging](../journey-planner-guide/testing-debugging.md) for troubleshooting workflows

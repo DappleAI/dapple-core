@@ -154,5 +154,5 @@ Set `max_attempts` and `retry_delay_ms` on the directive. Step directives may on
 | You want to… | Go to |
 |--------------|-------|
 | Call the API to ingest, search, or run journeys | [`../api-consumer-guide/AGENTS.md`](../api-consumer-guide/AGENTS.md) |
-| Understand parser/ingest internals or extend them | [`../journey-builder-guide/AGENTS.md`](../journey-builder-guide/AGENTS.md) |
-| Look up shared concepts (auth, data model, briefs) | [`../_foundation/`](../_foundation/) |
+| Understand parser/ingest internals or extend them | [`../journey-builder-guide/AGENTS.md`](https://github.com/DappleAI/dapple-core/blob/main/docs/books/journey-builder-guide/AGENTS.md) |
+| Look up shared concepts (auth, data model, briefs) | [`../_foundation/`](https://github.com/DappleAI/dapple-core/tree/main/docs/books/_foundation) |

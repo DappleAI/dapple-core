@@ -98,6 +98,6 @@ GET /api/{resource}/?query=all&options={"limit":50,"offset":0}
 | You want to… | Go to |
 |--------------|-------|
 | Author a Guide (write directives, Fluent files, guide.toml) | [`../journey-planner-guide/AGENTS.md`](../journey-planner-guide/AGENTS.md) |
-| Understand the API internally (handler patterns, sql-composer, schema design) | [`../journey-builder-guide/AGENTS.md`](../journey-builder-guide/AGENTS.md) |
-| Learn the auth model in depth | [`../_foundation/authentication/`](../_foundation/authentication/) |
-| Look up platform terminology | [`../_foundation/glossary.md`](../_foundation/glossary.md) |
+| Understand the API internally (handler patterns, sql-composer, schema design) | [`../journey-builder-guide/AGENTS.md`](https://github.com/DappleAI/dapple-core/blob/main/docs/books/journey-builder-guide/AGENTS.md) |
+| Learn the auth model in depth | [`../_foundation/authentication/`](https://github.com/DappleAI/dapple-core/tree/main/docs/books/_foundation/authentication) |
+| Look up platform terminology | [`../_foundation/glossary.md`](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/glossary.md) |

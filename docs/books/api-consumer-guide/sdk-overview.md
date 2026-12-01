@@ -2,7 +2,9 @@
 
 > **Audience:** SDK Consumers · API Consumers · Agents
 
-The `dapple-sdk` crate provides a typed Rust HTTP client for the Dapple Prompt API. All request and response types are auto-generated from the OpenAPI specification at build time via `typify`, and resource clients expose ergonomic RPC-style methods over the standard REST envelope.
+The `dapple-sdk` crate provides a typed Rust HTTP client for the Dapple Core API. Its response types come from the `dapple-types` crate, which the API server uses too, so client and server share one definition of every DTO. Resource clients expose RPC-style methods over the standard REST envelope.
+
+New to the SDK? [Getting Started with the Rust SDK](./sdk-getting-started.md) walks through a complete journey.
 
 ---
 
@@ -12,9 +14,9 @@ Add the SDK to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-dapple-sdk = { path = "../dapple-sdk" }
+dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0" }
 # Enable optional features as needed:
-# dapple-sdk = { path = "../dapple-sdk", features = ["tarball", "service-auth"] }
+# dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0", features = ["tarball", "service-auth"] }
 ```
 
 Create a client and start making requests:
@@ -76,7 +78,7 @@ For service-to-service communication. The client signs a token with an Ed25519 p
 Requires the `service-auth` feature:
 
 ```toml
-dapple-sdk = { path = "../dapple-sdk", features = ["service-auth"] }
+dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0", features = ["service-auth"] }
 ```
 
 ```rust

@@ -19,7 +19,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="examples/README.md">Example</a> ·
-  <a href="docs/README.md">Docs</a> ·
+  <a href="https://dappleai.github.io/dapple-core/">Docs</a> ·
   <a href="https://github.com/DappleAI/dapple-core/discussions">Discussions</a> ·
   <a href="#roadmap">Roadmap</a>
 </p>
@@ -201,7 +201,7 @@ The calls an app makes to run a journey. Every endpoint needs a bearer token, wh
 | `POST /api/dispatch-intent-bindings` | Send the user's answers. Binding the last missing input starts the dispatch. |
 | `GET /api/dispatches/{id}/task_attempt` | Read each task's status and output. |
 
-The running API serves its full OpenAPI 3.1 reference at `/docs`. The [API consumer guide](docs/books/api-consumer-guide/SUMMARY.md) covers authentication, errors and every endpoint, and [`dapple-sdk`](crates/dapple-sdk/) wraps them in a typed Rust client.
+The [API reference](https://dappleai.github.io/dapple-core/api-reference/) documents every endpoint, and a running API serves the same OpenAPI 3.1 reference at `/docs`. The [API consumer guide](https://dappleai.github.io/dapple-core/api-consumer-guide/) covers authentication, errors and the runtime loop, and [`dapple-sdk`](crates/dapple-sdk/) wraps the endpoints in a typed Rust client; [its quick start](https://dappleai.github.io/dapple-core/api-consumer-guide/sdk-getting-started.html) runs a journey from Rust.
 
 ## Architecture
 
@@ -223,7 +223,6 @@ Everything is stored in PostgreSQL 18 with pgvector. Redis is an optional cache.
 Planned work is tracked as [issues labelled `roadmap`](https://github.com/DappleAI/dapple-core/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap). Next up:
 
 - More example guides, including ones that call a model.
-- A documentation site.
 - Monthly releases with signed, attested artifacts.
 - OpenSSF Scorecard and Best Practices.
 - Flow control: conditions, retries and branches authored in the guide.

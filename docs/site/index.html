@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dapple Core Documentation</title>
+  <meta name="description" content="Documentation for Dapple Core: run it, call its API, and write guides for it.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #1e293b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --card: #ffffff;
+      --accent: #3f8a10;
+      --accent-soft: #49a01318;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --fg: #e2e8f0;
+        --muted: #94a3b8;
+        --line: #334155;
+        --card: #111c33;
+        --accent: #7cc84a;
+        --accent-soft: #49a01326;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    a { color: var(--accent); }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+    header { background: var(--accent-soft); border-bottom: 1px solid var(--line); padding: 48px 0 40px; }
+    header .wrap { display: flex; gap: 24px; align-items: center; }
+    header img { width: 72px; height: 72px; flex: none; }
+    h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 6px; }
+    header p { margin: 0; color: var(--muted); font-size: 1.1rem; }
+    main { padding: 40px 0 56px; }
+    h2 { font-size: 1.15rem; margin: 0 0 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .card {
+      display: block; text-decoration: none; color: inherit;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
+    }
+    .card:hover, .card:focus-visible { border-color: var(--accent); }
+    .card h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--accent); }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    footer { border-top: 1px solid var(--line); padding: 20px 0 32px; color: var(--muted); font-size: 0.9rem; }
+    @media (max-width: 560px) {
+      header .wrap { flex-direction: column; align-items: flex-start; gap: 16px; }
+      h1 { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <img src="logo.svg" alt="">
+      <div>
+        <h1>Dapple Core Documentation</h1>
+        <p>Turn expert know-how into guided AI workflows. Run it yourself, call its API, and write the guides it runs.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h2>Start here</h2>
+    <div class="grid">
+      <a class="card" href="api-consumer-guide/getting-started/self-hosting.html">
+        <h3>Run Dapple Core</h3>
+        <p>Start the API, flow and conduit with Docker or from source, and get your first API token.</p>
+      </a>
+      <a class="card" href="api-consumer-guide/getting-started/concepts.html">
+        <h3>Concepts</h3>
+        <p>Guides, playbooks, journeys, stages, steps and dispatches, and how a workflow runs.</p>
+      </a>
+      <a class="card" href="api-consumer-guide/sdk-getting-started.html">
+        <h3>Rust SDK quick start</h3>
+        <p>Ingest a guide, run a journey and read its result from one short Rust program.</p>
+      </a>
+    </div>
+
+    <h2>Guides and reference</h2>
+    <div class="grid">
+      <a class="card" href="api-consumer-guide/">
+        <h3>API Consumer Guide</h3>
+        <p>Authentication, the SDK, API patterns, guide ingest and the runtime loop for client developers.</p>
+      </a>
+      <a class="card" href="api-reference/">
+        <h3>API Reference</h3>
+        <p>Every endpoint and type, generated from the API's code as OpenAPI 3.1.</p>
+      </a>
+      <a class="card" href="journey-planner-guide/">
+        <h3>Guide Authoring</h3>
+        <p>Write guides: directives, value slots, Fluent localization and Nushell tasks.</p>
+      </a>
+      <a class="card" href="external-api-consumer-guide/">
+        <h3>External API Guide</h3>
+        <p>The separately authenticated API for third-party companies, isolated by key and by namespace.</p>
+      </a>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Dapple Core is open source under Apache-2.0.
+      <a href="https://github.com/DappleAI/dapple-core">Source on GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

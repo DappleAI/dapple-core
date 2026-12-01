@@ -7,16 +7,19 @@
 
 # Getting Started
 
+- [Running Dapple Core](./getting-started/self-hosting.md)
 - [Glossary and Terms](./getting-started/glossary.md)
 - [Core Concepts](./getting-started/concepts.md)
 - [Authentication](./getting-started/authentication.md)
 
 # The Dapple SDK
 
+- [Getting Started with the Rust SDK](./sdk-getting-started.md)
 - [SDK Overview](./sdk-overview.md)
 
 # API Reference
 
+- [OpenAPI Reference](./api-reference.md)
 - [API Patterns and Semantics](./api-patterns.md)
 - [Endpoint Reference](./endpoint-reference.md)
 - [Guide Ingest API](./ingest-api.md)

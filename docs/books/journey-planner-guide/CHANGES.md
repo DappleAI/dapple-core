@@ -6,8 +6,7 @@ This chapter helps human readers understand what changed between versions so you
 
 ---
 
-## [Version 0.3.6](#version-036) (Current)
-
+## [Version 0.3.6](#version-036) (Current) {#version-036}
 **Released:** 2026-08-03
 
 The `:::stage` directive gains an optional authored `icon`.
@@ -186,7 +185,7 @@ This release is a comprehensive restructure from API-centric to guide-centric do
 - New [Build a Resume -- Guide Authoring Walkthrough](./resume-guide-walkthrough.md) -- end-to-end guide authoring tutorial
 
 **SDK documentation (Part III):**
-- New [The Dapple SDK](./dapple-sdk.md) -- typed Rust client for all API resources
+- New The Dapple SDK -- typed Rust client for all API resources
 
 **Execution and runtime (Part IV):**
 - New [Ingest Pipeline](./ingest-pipeline.md) -- how guide tarballs are parsed, transformed, and materialized
@@ -223,7 +222,7 @@ This release is a comprehensive restructure from API-centric to guide-centric do
 
 If upgrading from 0.2.0:
 1. [Guide Directory Structure](./guide-directory-structure.md) -- start here for guide authoring
-2. [The Dapple SDK](./dapple-sdk.md) -- new typed client documentation
+2. The Dapple SDK -- new typed client documentation
 3. [Ingest Pipeline](./ingest-pipeline.md) -- understand the ingest flow
 4. [Directive Blocks](./directive-blocks.md) -- the `:::directive` syntax reference
 
@@ -240,13 +239,13 @@ This release focuses on authentication documentation improvements and terminolog
 **Authentication terminology standardized:**
 - Introduced **"Opaque Personal Access Token (PAT)"** terminology to distinguish from JWTs
 - Added industry comparisons (GitHub PATs, GitLab PATs, Stripe keys) for clarity
-- See: [Opaque Personal Access Tokens (PAT)](./authentication.md#opaque-personal-access-tokens-pat)
+- See: Opaque Personal Access Tokens (PAT)
 
 **API token documentation corrected to match implementation:**
 - Token creation uses `expires_in_secs` (numeric seconds), not `expires_at`
 - Token revocation uses `DELETE` endpoint (append-only pattern), not `PATCH`
 - Token prefix is `dpl_` (47 chars total, 256 bits entropy)
-- See: [Creating an API Token](./authentication.md#creating-an-api-token)
+- See: Creating an API Token
 
 **Agent-specific callout notes added throughout:**
 - `:robot: API Consumer Agent Note` - Token detection and rate limits
@@ -254,7 +253,7 @@ This release focuses on authentication documentation improvements and terminolog
 - `:robot: Implementation Agent Note` - Storage and validation internals
 - `:robot: External Service Agent Note` - Ethereum auth requirements
 - `:robot: Journey Orchestration Agent Note` - Programmatic journey creation
-- See: [Authentication chapter](./authentication.md), [API Patterns](./api-patterns.md), [Runtime Operations](./runtime-operations.md)
+- See: Authentication chapter, API Patterns, Runtime Operations
 
 **Glossary expanded:**
 - New "Authentication & API Access" section with precise definitions
@@ -265,9 +264,9 @@ This release focuses on authentication documentation improvements and terminolog
 
 If you're upgrading from 0.0.1, read these sections:
 
-1. [Opaque Personal Access Tokens (PAT)](./authentication.md#opaque-personal-access-tokens-pat) - New terminology explanation
-2. [Token Format](./authentication.md#token-format) - Updated with correct `dpl_` prefix details
-3. [Comparison Table](./authentication.md#comparison-table) - Updated with Token Type and Validation columns
+1. Opaque Personal Access Tokens (PAT) - New terminology explanation
+2. Token Format - Updated with correct `dpl_` prefix details
+3. Comparison Table - Updated with Token Type and Validation columns
 4. [Glossary - Authentication](./glossary.md#authentication--api-access) - New authentication terms
 
 ---
@@ -293,10 +292,10 @@ Initial release of the Journey Planners Guide with API Consumer Guide integratio
 - Fluent messages
 
 **API Consumer Guide (Chapters 14-17):**
-- [Authentication](./authentication.md) - Three authentication methods
-- [API Patterns & Reference](./api-patterns.md) - Batch semantics, endpoint reference
-- [Runtime Operations](./runtime-operations.md) - Journey-centric workflows
-- [API Cookbook](./api-cookbook.md) - Production-ready recipes
+- Authentication - Three authentication methods
+- API Patterns & Reference - Batch semantics, endpoint reference
+- Runtime Operations - Journey-centric workflows
+- API Cookbook - Production-ready recipes
 
 **Reference materials:**
 - Cookbook with basic recipes
@@ -324,19 +323,19 @@ This release adds comprehensive documentation for delegated service tokens and J
 - New "Delegated Tokens" section explaining how services act on behalf of users
 - Request schema updated with optional `auth_user_id` parameter
 - JWT claims comparison between service and delegated tokens
-- See: [Service Tokens - Delegated Tokens](../_foundation/authentication/service-tokens.md#delegated-tokens-acting-on-behalf-of-users)
+- See: [Service Tokens - Delegated Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md#delegated-tokens-acting-on-behalf-of-users)
 
 **Token expiry and refresh guidance:**
 - New "Token Expiry & Refresh" section with lifetime summary table
 - TypeScript example for token refresh pattern
 - Troubleshooting guide for unexpected 401 errors
-- See: [Service Tokens - Token Expiry & Refresh](../_foundation/authentication/service-tokens.md#token-expiry--refresh)
+- See: [Service Tokens - Token Expiry & Refresh](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md#token-expiry--refresh)
 
 **Authentication overview updated:**
 - Comparison table now shows `token_use` JWT claim values
 - Service Token lifetime clarified (5 min signed / 1 hr JWT)
 - Note added explaining service vs delegated JWT production
-- See: [Authentication Overview](../_foundation/authentication/overview.md)
+- See: [Authentication Overview](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/overview.md)
 
 **Agent callout notes added:**
 - `:robot: Agent Note` for JWT refresh pattern and 401 troubleshooting
@@ -347,9 +346,9 @@ This release adds comprehensive documentation for delegated service tokens and J
 
 If you're upgrading from 0.0.2, read these sections:
 
-1. [Delegated Tokens](../_foundation/authentication/service-tokens.md#delegated-tokens-acting-on-behalf-of-users) - When and how to use delegated tokens
-2. [Token Expiry & Refresh](../_foundation/authentication/service-tokens.md#token-expiry--refresh) - JWT lifetime and refresh patterns
-3. [Quick Reference](../_foundation/authentication/overview.md#quick-reference) - Updated with `token_use` values
+1. [Delegated Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md#delegated-tokens-acting-on-behalf-of-users) - When and how to use delegated tokens
+2. [Token Expiry & Refresh](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md#token-expiry--refresh) - JWT lifetime and refresh patterns
+3. [Quick Reference](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/overview.md#quick-reference) - Updated with `token_use` values
 
 ---
 
@@ -362,8 +361,8 @@ This release integrates the Guide system into the journey planner documentation.
 ### What's New
 
 **Guide system documentation:**
-- New [Structuring Guide Content](./structuring-guide-content.md) chapter covering the Guide hierarchy, block directive types, audience tags, and authoring best practices
-- See: [Structuring Guide Content](./structuring-guide-content.md)
+- New Structuring Guide Content chapter covering the Guide hierarchy, block directive types, audience tags, and authoring best practices
+- See: Structuring Guide Content
 
 **Concepts expanded:**
 - New "Guides & Structured Content" section with foundation glossary includes
@@ -381,7 +380,7 @@ This release integrates the Guide system into the journey planner documentation.
 
 **Composing Steps & Stages updated:**
 - Guide content documentation for stages/steps
-- See: [Composing Steps & Stages](./composing-steps-stages.md#guide-content-for-stages-and-steps)
+- See: Composing Steps & Stages
 
 **Agent navigation expanded:**
 - Guide content navigation in AGENTS.md
@@ -390,7 +389,7 @@ This release integrates the Guide system into the journey planner documentation.
 ### Quick Links for 0.2.0
 
 If upgrading from 0.1.0:
-1. [Structuring Guide Content](./structuring-guide-content.md) - Start here for the full picture
+1. Structuring Guide Content - Start here for the full picture
 2. [Concepts - Guides](./concepts.md#guides--structured-content) - Definitions and disambiguation
 3. [Versioning - Guide Versioning](./versioning.md#guide-versioning) - Guide-specific versioning
 
@@ -426,7 +425,7 @@ This release introduces the Model Taxonomy architecture, fundamentally changing 
 - See: [Glossary](./glossary.md)
 
 **Foundation documentation:**
-- New [Model Taxonomy](../_foundation/concepts/model-taxonomy.md) concept page
+- New [Model Taxonomy](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/concepts/model-taxonomy.md) concept page
 - Shared across Journey Planners and Journey Builder guides
 
 **Terminology changes:**
@@ -446,7 +445,7 @@ This version documents breaking changes to the underlying platform:
 If you're upgrading from 0.0.3:
 1. [Model Configuration concepts](./concepts.md#model-configuration)
 2. [InferenceProfile glossary entry](./glossary.md#inference-configuration)
-3. [Foundation Model Taxonomy](../_foundation/concepts/model-taxonomy.md)
+3. [Foundation Model Taxonomy](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/concepts/model-taxonomy.md)
 
 ---
 

@@ -4,7 +4,7 @@
 
 This chapter covers writing `.ftl` (Fluent) files that provide localized text for guide directives. Every piece of localizable content in a guide -- stage descriptions, step descriptions, brief pack metadata, inference profile system prompts -- lives in Fluent files rather than inline in the markdown source.
 
-This is distinct from the "Fluent Messages" API entity described in [Fluent Messages](./fluent-messages.md), which covers the structured conversation protocol (system/user/assistant/tool roles) used by dapple-prompt-conduit for LLM interactions. This chapter is about the **authoring-time** localization format, not the runtime conversation model.
+Ingest stores each message as a Fluent Message (`rev.fluent_messages`), which the API exposes at `/api/fluent-messages`. This chapter is about writing the `.ftl` files those records come from.
 
 ---
 
@@ -293,16 +293,9 @@ Its **choices** split by where they come from:
 
 ---
 
-## Fluent Localization vs Fluent Messages API
+## From `.ftl` files to the Fluent Messages API
 
-These are two separate systems that share the word "Fluent":
-
-| Concept | What It Is | Where It Lives |
-|---------|-----------|----------------|
-| **Fluent Localization** (this chapter) | `.ftl` files providing localized text for guide directives | `locales/` directory in guide source, materialized to `rev.fluent_messages` |
-| **Fluent Messages API** | Structured conversation protocol (system/user/assistant/tool roles) for LLM interactions | dapple-prompt-conduit runtime, documented in [Fluent Messages](./fluent-messages.md) |
-
-The naming overlap is historical. When working with guide content, you are working with **Fluent Localization**. When working with LLM conversation turns, you are working with the **Fluent Messages API**.
+The `.ftl` files in a guide's `locales/` directory are the source. On ingest, each message becomes a Fluent Message record in `rev.fluent_messages`, with one localized body per locale. The API serves those records at `/api/fluent-messages`; a record can also carry model-specific engine bodies, keyed by provider, lineage and tier.
 
 ---
 

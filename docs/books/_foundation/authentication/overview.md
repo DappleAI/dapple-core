@@ -20,7 +20,7 @@ The dapple-prompt API supports four authentication mechanisms, each designed for
 > - **Service JWT** (`token_use: "service"`): Service acts as itself
 > - **Delegated JWT** (`token_use: "delegated"`): Service acts on behalf of a user
 >
-> See [Service Tokens - Delegated Tokens](./service-tokens.md#delegated-tokens-acting-on-behalf-of-users) for details.
+> See [Service Tokens - Delegated Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md#delegated-tokens-acting-on-behalf-of-users) for details.
 <!-- ANCHOR_END: comparison -->
 
 ---
@@ -82,8 +82,8 @@ graph TD
 
 ## Detailed Documentation
 
-- [Web Session Tokens](./web-sessions.md): NextAuth.js browser sessions
-- [Opaque Personal Access Tokens](./api-tokens.md): CLI and programmatic access
-- [Service Tokens](./service-tokens.md): Internal service-to-service auth
-- [Ethereum-Signed Tokens](./ethereum-tokens.md): External service delegation
-- [Best Practices](./best-practices.md): Security checklist and guidelines
+- [Web Session Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/web-sessions.md): NextAuth.js browser sessions
+- [Opaque Personal Access Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/api-tokens.md): CLI and programmatic access
+- [Service Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md): Internal service-to-service auth
+- [Ethereum-Signed Tokens](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/ethereum-tokens.md): External service delegation
+- [Best Practices](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/best-practices.md): Security checklist and guidelines

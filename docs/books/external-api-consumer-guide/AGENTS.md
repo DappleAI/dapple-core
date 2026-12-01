@@ -53,6 +53,6 @@ These properties are non-negotiable invariants of the external surface. If any o
 |--------------|-------|
 | Consume the **internal** surface (`api.dapple.x`) | [`../api-consumer-guide/AGENTS.md`](../api-consumer-guide/AGENTS.md) |
 | Author a Guide (directives, Fluent files, guide.toml) | [`../journey-planner-guide/AGENTS.md`](../journey-planner-guide/AGENTS.md) |
-| Understand the surface internally (handlers, isolation invariants) | [`../../../crates/dapple-prompt-external-api/AGENTS.md`](../../../crates/dapple-prompt-external-api/AGENTS.md) |
-| Learn the external auth model in depth | [`../_foundation/authentication/external-service-tokens.md`](../_foundation/authentication/external-service-tokens.md) |
-| Look up platform terminology | [`../_foundation/glossary.md`](../_foundation/glossary.md) |
+| Understand the surface internally (handlers, isolation invariants) | [`../../../crates/dapple-prompt-external-api/AGENTS.md`](https://github.com/DappleAI/dapple-core/blob/main/crates/dapple-prompt-external-api/AGENTS.md) |
+| Learn the external auth model in depth | [`../_foundation/authentication/external-service-tokens.md`](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/external-service-tokens.md) |
+| Look up platform terminology | [`../_foundation/glossary.md`](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/glossary.md) |
