@@ -79,14 +79,13 @@ impl ImageBackend for RathImageBackend {
         // Leave `ImageRequest.size` None: rath stringifies it into Fal's
         // `image_size`, but we set that as a {width,height} object via
         // provider_config instead so any WxH size parses cleanly.
-        let req = ImageRequest {
-            prompt: request.prompt.clone(),
-            model: None,
-            size: None,
-            provider_config: Self::provider_config(request),
-        };
+        let mut req = ImageRequest::new(request.prompt.clone());
+        if let Some(cfg) = Self::provider_config(request) {
+            req = req.with_provider_config(cfg);
+        }
         let client = ImageOptions::default()
             .create(&url)
+            .await
             .map_err(rath_util::image_err)?;
         let response = client
             .generate_image(&req)
