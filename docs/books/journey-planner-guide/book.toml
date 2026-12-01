@@ -16,7 +16,7 @@ git-repository-url = "https://github.com/DappleAI/dapple-core"
 edit-url-template = "https://github.com/DappleAI/dapple-core/edit/main/docs/books/journey-planner-guide/{path}"
 site-url = "/guides/journey-planner/"
 additional-css = ["dapple.css"]
-additional-js = []
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
 
 [output.html.fold]
 enable = true
