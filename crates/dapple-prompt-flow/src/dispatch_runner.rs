@@ -1168,6 +1168,31 @@ pub async fn fail_orphaned_attempts(db: &DbPool, executor: &str) -> usize {
     marked
 }
 
+/// Run [`fail_orphaned_attempts`] once per process and wait for it to finish.
+///
+/// Call this at startup and await it BEFORE the service can start an attempt.
+/// The sweep marks every non-terminal attempt stamped with `executor` as
+/// failed, so if it ran in the background it could catch an attempt this same
+/// process had just started (for example from the boot-time recovery drain)
+/// and record a spurious `failed` event on a live attempt.
+///
+/// The once-per-process guard matters where one process builds the app more
+/// than once: the API's integration tests start an app per test, all under the
+/// identity `"api"`, and a later app's sweep would otherwise fail attempts that
+/// another test's app is running. Concurrent first callers wait for the same
+/// sweep. Returns how many attempts this call marked (0 after the first).
+pub async fn sweep_orphaned_attempts_once(db: &DbPool, executor: &str) -> usize {
+    static SWEEP: tokio::sync::OnceCell<usize> = tokio::sync::OnceCell::const_new();
+    let mut ran_here = false;
+    let marked = *SWEEP
+        .get_or_init(|| async {
+            ran_here = true;
+            fail_orphaned_attempts(db, executor).await
+        })
+        .await;
+    if ran_here { marked } else { 0 }
+}
+
 /// Journeys whose `drain_ready_dispatches` is currently running in THIS process.
 /// The UI polls `/stages` + `/steps` continuously and each poll best-effort spawns a
 /// [`reconcile_journey_dispatches`] drain; without mutual exclusion those concurrent
