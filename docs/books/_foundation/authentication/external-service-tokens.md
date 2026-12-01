@@ -2,7 +2,7 @@
 
 > **Audience:** Backend Developers · DevOps · Customer Integration Engineers
 >
-> **Scope:** This document covers **external** service tokens — the ones used by *customer companies* (third parties such as Acme) to authenticate to `external-api.dapple.x`. The implementation lives in the `dapple-prompt-external-api` crate; see [`crates/dapple-prompt-external-api/AGENTS.md`](../../../../crates/dapple-prompt-external-api/AGENTS.md) for crate-level invariants. For internal-tier tokens used by dapple-owned services, see [service-tokens.md](./service-tokens.md).
+> **Scope:** This document covers **external** service tokens — the ones used by *customer companies* (third parties such as Acme) to authenticate to `external-api.dapple.x`. The implementation lives in the `dapple-prompt-external-api` crate; see [`crates/dapple-prompt-external-api/AGENTS.md`](https://github.com/DappleAI/dapple-core/blob/main/crates/dapple-prompt-external-api/AGENTS.md) for crate-level invariants. For internal-tier tokens used by dapple-owned services, see [service-tokens.md](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md).
 
 External service tokens use the same Ed25519 cryptography as internal service tokens, but are **structurally separated** at every layer: separate database table, separate issuance endpoint, separate signing key, separate router/extractor.
 
@@ -60,7 +60,7 @@ Each token references **exactly one company** via `company_id`. A company may ha
 
 ## Token Structure
 
-The on-the-wire token format is identical to internal tokens — the same 128-byte Ed25519-signed binary structure described in [service-tokens.md](./service-tokens.md#token-structure). The differences are in **where** the public key is registered (`rev.external_service_tokens` instead of `web.service_tokens`) and **which** signing key the issuance endpoint uses.
+The on-the-wire token format is identical to internal tokens — the same 128-byte Ed25519-signed binary structure described in [service-tokens.md](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md#token-structure). The differences are in **where** the public key is registered (`rev.external_service_tokens` instead of `web.service_tokens`) and **which** signing key the issuance endpoint uses.
 
 ## Exchanging for JWT
 
@@ -150,6 +150,6 @@ To revoke an entire customer (all their tokens at once), set `revoked_at` on the
 
 ## Related Documents
 
-- [service-tokens.md](./service-tokens.md) — internal-tier service tokens (`web.service_tokens`).
-- [api-tokens.md](./api-tokens.md) — user-owned bearer tokens (a different mechanism entirely).
-- [`crates/dapple-prompt-external-api/AGENTS.md`](../../../../crates/dapple-prompt-external-api/AGENTS.md) — crate-level invariants and module map for the external API surface.
+- [service-tokens.md](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/service-tokens.md) — internal-tier service tokens (`web.service_tokens`).
+- [api-tokens.md](https://github.com/DappleAI/dapple-core/blob/main/docs/books/_foundation/authentication/api-tokens.md) — user-owned bearer tokens (a different mechanism entirely).
+- [`crates/dapple-prompt-external-api/AGENTS.md`](https://github.com/DappleAI/dapple-core/blob/main/crates/dapple-prompt-external-api/AGENTS.md) — crate-level invariants and module map for the external API surface.

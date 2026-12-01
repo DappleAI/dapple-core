@@ -61,3 +61,8 @@ required-features = ["service-auth"]
 [[example]]
 name = "upsert_guide"
 required-features = ["tarball"]
+
+# Run the hello-dapple guide end to end: cargo run -p dapple-sdk --example hello_dapple --features tarball -- Ada
+[[example]]
+name = "hello_dapple"
+required-features = ["tarball"]
