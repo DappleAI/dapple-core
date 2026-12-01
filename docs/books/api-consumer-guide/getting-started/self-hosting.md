@@ -69,7 +69,7 @@ Start each service in its own terminal, with the same environment:
 
 ```bash
 # conduit (listens on 8081)
-EMBEDDING_BACKEND=stub DAPPLE_PROMPT_API_URL=http://localhost:8001 cargo run -p dapple-prompt-conduit
+LLM_BACKEND=stub EMBEDDING_BACKEND=stub DAPPLE_PROMPT_API_URL=http://localhost:8001 cargo run -p dapple-prompt-conduit
 
 # flow
 DAPPLE_PROMPT_CONDUIT_URL=http://localhost:8081 cargo run -p dapple-prompt-flow
@@ -94,6 +94,7 @@ Before you put Dapple Core in front of users:
 - **Use your own secrets.** Generate a long random `DAPPLE_PROMPT_API_SIGNING_KEY`, and give the database a real password. Anyone who knows the signing key can mint tokens the API accepts.
 - **Put TLS in front of the API.** The services speak plain HTTP. Terminate TLS at a reverse proxy or load balancer, and expose only the API.
 - **Keep flow and conduit private.** Clients never call them directly.
+- **Use real models.** Set a model key such as `ANTHROPIC_API_KEY`, and don't set `LLM_BACKEND=stub`: the stub model echoes prompts instead of answering them.
 - **Turn on real embeddings.** `EMBEDDING_BACKEND=stub` makes search results meaningless. Configure a real embedding model on conduit (below) so guide search and retrieval work.
 - **Apply migrations on every upgrade.** Run `dapple-admin migrate` before starting the new version. It records each migration in `_sqlx_migrations` and applies it exactly once.
 - **Back up the database.** All state is in PostgreSQL. The data model is append-only, so history is never overwritten, but it is not a backup.

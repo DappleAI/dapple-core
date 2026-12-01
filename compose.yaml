@@ -57,6 +57,9 @@ services:
       DAPPLE_PROMPT_DATABASE_URL: *database-url
       CONDUIT_PORT: "8081"
       EMBEDDING_BACKEND: stub
+      # With no model key, answer prompts from the stub model instead of failing.
+      # A key in .env (ANTHROPIC_API_KEY) takes precedence.
+      LLM_BACKEND: stub
       RUST_LOG: info
       # Passed through only when set on the host. With none set, conduit
       # answers prompts from its stub model.

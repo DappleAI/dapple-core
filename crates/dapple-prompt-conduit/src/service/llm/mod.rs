@@ -92,6 +92,10 @@ pub struct LlmConfig {
     /// mistral.rs GGUF model repo (e.g. "bartowski/Mistral-7B-Instruct-v0.3-GGUF")
     /// When set, registers MistralRsBackend instead of legacy Candle backend
     pub mistralrs_model_id: Option<String>,
+    /// `LLM_BACKEND=stub`: when no real backend is configured, answer prompts
+    /// from the stub backend instead of failing. For trying Dapple Core
+    /// offline (the Docker quick start sets it); a configured key still wins.
+    pub stub_fallback: bool,
 }
 
 impl LlmConfig {
@@ -103,6 +107,9 @@ impl LlmConfig {
             openai_api_key: std::env::var("OPENAI_API_KEY").ok(),
             hf_token: std::env::var("HF_TOKEN").ok(),
             mistralrs_model_id: std::env::var("MISTRALRS_MODEL_ID").ok(),
+            stub_fallback: std::env::var("LLM_BACKEND")
+                .map(|v| v.eq_ignore_ascii_case("stub"))
+                .unwrap_or(false),
         }
     }
 

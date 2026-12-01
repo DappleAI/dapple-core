@@ -58,6 +58,7 @@ These variables configure the Dapple Core services. Operators set them on the AP
 | Variable | Description |
 |----------|-------------|
 | `ANTHROPIC_API_KEY` | Enables the Anthropic backend. |
+| `LLM_BACKEND` | Set to `stub` to answer prompts from a stub model, which echoes the prompt, when no model key is set. For trying Dapple Core offline; without it, a prompt with no model fails. |
 | `MISTRAL_ENABLED` | Set to `true` to enable local Mistral inference. |
 | `HF_TOKEN` | Hugging Face token for gated models. |
 

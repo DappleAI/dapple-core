@@ -133,10 +133,17 @@ async fn main() {
     // Load LLM configuration
     let llm_config = LlmConfig::from_env();
     if !llm_config.has_any_backend() {
-        log::warn!(
-            "No LLM API keys configured. Only stub backend will be available. \
-             Set ANTHROPIC_API_KEY or OPENAI_API_KEY environment variables."
-        );
+        if llm_config.stub_fallback {
+            log::warn!(
+                "No LLM API keys configured; LLM_BACKEND=stub, so prompts are answered by \
+                 the stub model. Set ANTHROPIC_API_KEY for real answers."
+            );
+        } else {
+            log::warn!(
+                "No LLM API keys configured: prompts without an inference profile will fail. \
+                 Set ANTHROPIC_API_KEY, or LLM_BACKEND=stub to answer from the stub model."
+            );
+        }
     }
 
     // Create database pool
