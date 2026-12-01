@@ -23,6 +23,9 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
   Dependabot update had moved it to 19 while it still installed the extensions
   built for 18, which a 19 server can't load.
 - `.env` files are ignored by git and kept out of Docker build contexts.
+- Guide ingest no longer reports `embeddings_generated: true` when conduit's embedding
+  service answers 503. No embeddings are written in that case, so the response now says
+  `embeddings_generated: false` with an `embeddings_error` naming the 503.
 
 ## [0.1.0] - 2026-11-30
 

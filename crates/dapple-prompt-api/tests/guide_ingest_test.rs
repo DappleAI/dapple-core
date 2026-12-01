@@ -12916,3 +12916,67 @@ async fn test_guide_ingest_ignores_macos_metadata() {
         "macOS metadata must not mint a new guide version"
     );
 }
+
+// ===========================================================================
+// A conduit whose embedding service answers 503 must not be reported as a
+// successful embedding run. It used to be: the 503 path returned Ok(()), so
+// ingest said `embeddings_generated: true` for a guide with no embeddings,
+// which search then silently never found.
+// ===========================================================================
+#[sqlx::test(migrations = "./../dapple-data/migrations")]
+async fn test_ingest_reports_conduit_503_as_embedding_failure(pool: sqlx::PgPool) {
+    use sqlx::Row;
+
+    // A stand-in conduit that answers every request with 503, the way the real
+    // one does when its embedding service is not configured.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let fake_conduit =
+        axum::Router::new().fallback(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE });
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, fake_conduit).await;
+    });
+
+    let state = std::sync::Arc::new(dapple_prompt_api::AppState {
+        db: std::sync::Arc::new(dapple_data::DbPool::from_pool(pool.clone())),
+        conduit_url: Some(format!("http://{addr}")),
+        flow_url: None,
+    });
+
+    // The playbook fixture has stage and step blocks, so there is something to
+    // embed; a guide with no embeddable blocks legitimately reports success.
+    let tarball = create_playbook_test_tarball(&uuid::Uuid::now_v7().to_string());
+    let response = dapple_prompt_api::handler::guide_ingest::ingest_guide_tarball(
+        &state, &tarball, None, None,
+    )
+    .await
+    .expect("ingest succeeds even when embedding fails");
+
+    assert!(
+        !response.embeddings_generated,
+        "a 503 from conduit must report embeddings_generated: false"
+    );
+    let error = response
+        .embeddings_error
+        .expect("a failed embedding run must say why");
+    assert!(
+        error.contains("503"),
+        "embeddings_error should name the 503: {error}"
+    );
+
+    let row = sqlx::query(
+        "SELECT
+           (SELECT count(*) FROM rev.guide_embedding_generations WHERE guide_id = $1) AS gens,
+           (SELECT count(*) FROM rev.guide_content_embeddings WHERE guide_id = $1) AS rows",
+    )
+    .bind(response.guide.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        row.get::<i64, _>("gens"),
+        0,
+        "no generation row may be written"
+    );
+    assert_eq!(row.get::<i64, _>("rows"), 0, "no embeddings may be written");
+}
