@@ -70,11 +70,9 @@ async fn main() {
     // latest event is still non-terminal, which after a restart means the
     // owning process is gone and they would report `running` forever.
     dapple_prompt_flow::dispatch_runner::set_executor_identity("external-api");
-    let sweep_pool = pool.clone();
-    tokio::spawn(async move {
-        dapple_prompt_flow::dispatch_runner::fail_orphaned_attempts(&sweep_pool, "external-api")
-            .await;
-    });
+    // Awaited, not spawned: the sweep must finish before this process can
+    // start an attempt of its own, or it could mark that live attempt failed.
+    dapple_prompt_flow::dispatch_runner::sweep_orphaned_attempts_once(&pool, "external-api").await;
 
     let state = Arc::new(ExternalAppState::new(pool));
     let router = build_router(state);

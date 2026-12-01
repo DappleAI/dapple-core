@@ -20,6 +20,17 @@ pub async fn any_playbook(pool: &sqlx::PgPool) -> Uuid {
         return id;
     }
 
+    // One ingest at a time per test binary. Two concurrent ingests of the same
+    // guide can deadlock in Fluent message materialization; the loser gets a
+    // 500, and if its re-select runs before the winner commits it finds no
+    // playbook and fails the test. Holding the lock until the winner has
+    // committed, then checking again, means later callers find its playbook.
+    static INGEST: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _ingest = INGEST.lock().await;
+    if let Some(id) = first_playbook(pool).await {
+        return id;
+    }
+
     let state = Arc::new(dapple_prompt_api::AppState {
         db: Arc::new(dapple_data::DbPool::from_pool(pool.clone())),
         conduit_url: None,
@@ -29,9 +40,9 @@ pub async fn any_playbook(pool: &sqlx::PgPool) -> Uuid {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/guides/hello-dapple");
     let tarball = dir_tarball(&guide_dir);
 
-    // Tests in one binary run concurrently, so another may ingest the same
-    // guide first and this ingest gets a 409. Its playbook serves just as well,
-    // so only the re-select below decides success.
+    // Another test binary sharing the database may ingest the same guide first,
+    // and this ingest then gets a 409. Its playbook serves just as well, so
+    // only the re-select below decides success.
     let ingest = dapple_prompt_api::handler::guide_ingest::ingest_guide_tarball(
         &state, &tarball, None, None,
     )

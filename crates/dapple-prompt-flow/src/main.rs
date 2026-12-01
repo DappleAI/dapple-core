@@ -8,8 +8,8 @@ use dapple_data::DbPool;
 use dapple_data::integrations;
 use dapple_data::query::dispatches::select_dispatch_model_by_universal_id;
 use dapple_prompt_flow::dispatch_runner::{
-    execute_dispatch_and_retrigger, fail_orphaned_attempts, reconcile_journey_dispatches,
-    set_executor_identity,
+    execute_dispatch_and_retrigger, reconcile_journey_dispatches, set_executor_identity,
+    sweep_orphaned_attempts_once,
 };
 use serde::Deserialize;
 use std::sync::Arc;
@@ -61,10 +61,9 @@ async fn main() {
     // dead once we are booting, since execution is in-process). Without the
     // sweep those attempts report `running` forever and their journeys stall.
     set_executor_identity("flow");
-    let sweep_pool = pool.clone();
-    tokio::spawn(async move {
-        fail_orphaned_attempts(&sweep_pool, "flow").await;
-    });
+    // Awaited, not spawned: the sweep must finish before this process can
+    // start an attempt of its own, or it could mark that live attempt failed.
+    sweep_orphaned_attempts_once(&pool, "flow").await;
 
     // Spawn the background extraction/embedding worker loop. This is a
     // simple polling worker for the Phase B content pipeline — it claims

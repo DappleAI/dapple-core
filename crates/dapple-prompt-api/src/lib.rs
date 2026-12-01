@@ -387,10 +387,9 @@ pub async fn build_app(_listener: &TcpListener, pool: DbPool) -> Router {
         // the recovery drain skips dispatches that already have attempts).
         // When a flow service is configured, the flow process owns both.
         dapple_prompt_flow::dispatch_runner::set_executor_identity("api");
-        let sweep_pool = db.clone();
-        tokio::spawn(async move {
-            dapple_prompt_flow::dispatch_runner::fail_orphaned_attempts(&sweep_pool, "api").await;
-        });
+        // Awaited, not spawned: the sweep must finish before this process can
+        // start an attempt of its own, or it could mark that live attempt failed.
+        dapple_prompt_flow::dispatch_runner::sweep_orphaned_attempts_once(&db, "api").await;
     }
 
     let state = Arc::new(AppState {

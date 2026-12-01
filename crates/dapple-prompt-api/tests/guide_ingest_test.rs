@@ -6727,6 +6727,93 @@ async fn test_deprecated_pinned_pack_still_produces_and_rolls_up() {
     );
 }
 
+/// Starting another app in the same process must not sweep attempts this
+/// process is running. Every test here starts its own app under the executor
+/// identity `"api"`, and the orphan sweep fails every non-terminal attempt
+/// stamped `"api"`. Before the sweep ran once per process, a second app's boot
+/// sweep marked other tests' live attempts `failed`, which made
+/// `test_failed_later_task_withholds_computed_output` see two `failed` events
+/// for one failing task in CI.
+#[tokio::test]
+#[serial_test::serial(guide_overlay_ingest)]
+async fn test_app_boot_does_not_sweep_live_attempts() {
+    let (base_url, _handle) = spawn_app().await;
+    let suffix = uuid::Uuid::now_v7().to_string();
+    let pool = test_db_pool();
+    let sql = pool.get_pool();
+
+    let SeededComputedDispatch {
+        step_id, dispatch, ..
+    } = seed_computed_output_dispatch(&base_url, &pool, &suffix).await;
+    let dispatch_step_id: uuid::Uuid = sqlx::query_scalar(
+        "SELECT s.id FROM rev.dispatch_steps s \
+         JOIN rev.dispatch_stages st ON s.dispatch_stage_id = st.id \
+         WHERE st.dispatch_id = $1 LIMIT 1",
+    )
+    .bind(dispatch.id)
+    .fetch_one(sql)
+    .await
+    .expect("dispatch step");
+    let task_id: uuid::Uuid = sqlx::query_scalar(
+        "SELECT st.task_id FROM rev.step_tasks st \
+         JOIN rev.stage_steps ss ON ss.step_id = st.step_id \
+         WHERE ss.id = $1 ORDER BY st.ord LIMIT 1",
+    )
+    .bind(step_id)
+    .fetch_one(sql)
+    .await
+    .expect("task");
+
+    // An attempt this process is running, stamped the way the runner stamps it.
+    let attempt = dapple_data::query::dispatch_task_attempts::insert_task_attempt(
+        &pool,
+        dispatch_step_id,
+        task_id,
+        "running",
+        serde_json::json!({}),
+        serde_json::json!({}),
+    )
+    .await
+    .expect("insert attempt");
+    dapple_data::query::dispatch_task_attempts::insert_task_attempt_event(
+        &pool,
+        attempt.id,
+        "running",
+        None,
+        Some(serde_json::json!({ "executor": "api" })),
+        None,
+    )
+    .await
+    .expect("running event");
+
+    // ACTION: another test starts its app while that attempt is live.
+    let (_second_url, _second_handle) = spawn_app().await;
+    // A sweep that ran in the background would need a moment to land.
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+
+    let phases: Vec<String> = sqlx::query_scalar(
+        "SELECT phase_code FROM rev.dispatch_task_attempt_events \
+         WHERE attempt_id = $1 ORDER BY id",
+    )
+    .bind(attempt.id)
+    .fetch_all(sql)
+    .await
+    .expect("events");
+
+    // Leave nothing non-terminal behind for other test processes to sweep.
+    dapple_data::query::dispatch_task_attempts::insert_task_attempt_event(
+        &pool, attempt.id, "canceled", None, None, None,
+    )
+    .await
+    .expect("cancel attempt");
+
+    assert_eq!(
+        phases,
+        vec!["running".to_string()],
+        "a second app's boot must not mark this process's live attempt failed"
+    );
+}
+
 /// Option-A containment: when a producing task is followed by a LATER task that
 /// FAILS in the same step, the step does not cohere, so its computed output is
 /// NEVER published — the (possibly poisoned) value stays out of the binding layer
