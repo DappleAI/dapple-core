@@ -211,6 +211,22 @@ async fn migrate(pool: &DbPool) -> ExitCode {
     }
 }
 
+/// Print the OpenAPI document. Built from the route types alone, so no
+/// database or running server is needed.
+fn print_openapi() -> ExitCode {
+    let spec = dapple_prompt_api::build_openapi_spec();
+    match serde_json::to_string_pretty(&spec) {
+        Ok(json) => {
+            println!("{json}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: could not serialize the OpenAPI document: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,21 +262,5 @@ mod tests {
         assert!(parse_create_token(&args(&["--email"])).is_err());
         assert!(parse_create_token(&args(&["--email", "a@b.c", "--bogus"])).is_err());
         assert!(parse_create_token(&args(&["--email=a@b.c", "--expires-in-secs", "x"])).is_err());
-    }
-}
-
-/// Print the OpenAPI document. Built from the route types alone, so no
-/// database or running server is needed.
-fn print_openapi() -> ExitCode {
-    let spec = dapple_prompt_api::build_openapi_spec();
-    match serde_json::to_string_pretty(&spec) {
-        Ok(json) => {
-            println!("{json}");
-            ExitCode::SUCCESS
-        }
-        Err(e) => {
-            eprintln!("error: could not serialize the OpenAPI document: {e}");
-            ExitCode::FAILURE
-        }
     }
 }
