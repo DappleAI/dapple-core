@@ -117,7 +117,7 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 |------|------------|
 | **Conduit (dapple-prompt-conduit)** | The runtime bridge that routes prompt templates and substituted prompts to a configured LLM provider. Handles provider selection, tracing, and retries. |
 | **`prompt send`** | The built-in command through which a Task calls the conduit: `$input \| prompt send "<prompt-name>"`. Model and sampling settings come from the guide's inference profiles, not from the task. |
-| **Overlay** | A per-node `expose` / `mask` configuration that selects value slots for a stage, step, or task, controls completion roll-ups, and filters conduit bindings. See [Value-Slot Overlays](../journey-planner-guide/value-slot-overlays.md). |
+| **Overlay** | A per-node `expose` / `mask` configuration that selects value slots for a stage, step, or task, controls completion roll-ups, and filters conduit bindings. |
 <!-- ANCHOR_END: conduit-and-routing -->
 
 <!-- ANCHOR: model-taxonomy -->
