@@ -284,6 +284,12 @@ pub struct BriefInputDef {
     /// set, the client reads the candidate tiles from that slot's bound value
     /// instead of from authored static choices.
     pub candidate_source: Option<String>,
+    /// Authored static choices for a `select` / `radio` / `checkbox` control,
+    /// as the values the operator's pick binds (`choices: ["budget", "luxury"]`).
+    /// Each choice's label comes from the input's Fluent attribute
+    /// `.choice-<value>`, falling back to the value. Empty for every input that
+    /// authored none, including dynamic picks (`candidate_source`).
+    pub choices: Vec<String>,
     /// Author-controlled opt-out from the required default for single-value
     /// controls (`text`/`textarea`/`number`/`date`). `true` ⇒ the operator may
     /// submit the field blank. Absent in the directive ⇒ `false` (required) —
@@ -669,6 +675,7 @@ pub fn plan_guide(
     //     candidate_source names a declared slot; a multi slot is collected by
     //     a checkbox. WARN ONLY (same soft-coherence rationale as above).
     warn_cardinality_coherence(&derived_value_slots, &derived_brief_inputs, &mut warnings);
+    warn_static_choices(&derived_brief_inputs, &mut warnings);
 
     // 7. Build FluentMessageSets from the parsed locales
     let fluent_messages = build_fluent_message_sets(&parsed.locales);
@@ -1076,6 +1083,57 @@ fn warn_cardinality_coherence(
                  to read the runtime candidate tiles from. Declare the \
                  candidate-source value slot (a computed json slot).",
                 input.name
+            ));
+        }
+    }
+}
+
+/// Controls that offer the operator a set of options to pick from.
+const PICK_CONTROLS: [&str; 3] = ["select", "radio", "checkbox"];
+
+/// Warn about authored static `choices` that can't work as written.
+///
+/// Each case would otherwise fail silently: choices on a control that never
+/// shows them, two sources of options for one control, a repeated value (the
+/// operator could pick "the same" option twice), and a pick control with
+/// nothing to pick from.
+fn warn_static_choices(brief_inputs: &[BriefInputDef], warnings: &mut Vec<String>) {
+    for input in brief_inputs {
+        let is_pick = PICK_CONTROLS
+            .iter()
+            .any(|c| input.control.eq_ignore_ascii_case(c));
+
+        if !input.choices.is_empty() && !is_pick {
+            warnings.push(format!(
+                ":::brief-input '{}' declares choices, but its control '{}' doesn't \
+                 show them. Choices apply to select, radio and checkbox controls.",
+                input.name, input.control
+            ));
+        }
+        if !input.choices.is_empty() && input.candidate_source.is_some() {
+            warnings.push(format!(
+                ":::brief-input '{}' declares both choices and a candidate_source. \
+                 Clients show the candidate_source tiles, so the authored choices \
+                 are ignored; keep one of the two.",
+                input.name
+            ));
+        }
+        let mut seen = std::collections::HashSet::new();
+        for value in &input.choices {
+            if !seen.insert(value.as_str()) {
+                warnings.push(format!(
+                    ":::brief-input '{}' lists the choice '{value}' more than once; \
+                     only the first is kept.",
+                    input.name
+                ));
+            }
+        }
+        if is_pick && input.choices.is_empty() && input.candidate_source.is_none() {
+            warnings.push(format!(
+                ":::brief-input '{}' is a {} control with nothing to pick from. \
+                 Add choices: [...] for a fixed set of options, or a \
+                 candidate_source for options a task generates.",
+                input.name, input.control
             ));
         }
     }
@@ -1547,6 +1605,7 @@ mod tests {
             control: "select".to_string(),
             slot: Some(slot.to_string()),
             candidate_source: None,
+            choices: Vec::new(),
             optional: false,
             item_fields: None,
             refine_input: None,
@@ -1909,6 +1968,45 @@ mod tests {
             max_selections: None,
             source_block_index: bidx(),
         }
+    }
+
+    fn choice_warnings(control: &str, choices: &[&str], candidate: Option<&str>) -> Vec<String> {
+        let mut input = test_brief_input("style");
+        input.control = control.to_string();
+        input.choices = choices.iter().map(|c| c.to_string()).collect();
+        input.candidate_source = candidate.map(str::to_string);
+        let mut warnings = Vec::new();
+        warn_static_choices(&[input], &mut warnings);
+        warnings
+    }
+
+    #[test]
+    fn static_choices_on_a_pick_control_are_clean() {
+        assert!(choice_warnings("select", &["budget", "luxury"], None).is_empty());
+        assert!(choice_warnings("radio", &["a", "b"], None).is_empty());
+        assert!(choice_warnings("select", &[], Some("options")).is_empty());
+    }
+
+    #[test]
+    fn static_choices_warn_when_they_cannot_work() {
+        let w = choice_warnings("text", &["a"], None);
+        assert!(w.iter().any(|m| m.contains("doesn't show them")), "{w:?}");
+
+        let w = choice_warnings("select", &["a"], Some("options"));
+        assert!(
+            w.iter()
+                .any(|m| m.contains("both choices and a candidate_source")),
+            "{w:?}"
+        );
+
+        let w = choice_warnings("radio", &["a", "b", "a"], None);
+        assert!(w.iter().any(|m| m.contains("'a' more than once")), "{w:?}");
+
+        let w = choice_warnings("select", &[], None);
+        assert!(
+            w.iter().any(|m| m.contains("nothing to pick from")),
+            "{w:?}"
+        );
     }
 
     #[test]
