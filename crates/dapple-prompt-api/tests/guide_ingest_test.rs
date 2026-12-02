@@ -7251,8 +7251,8 @@ async fn test_step_status_exposes_producer_and_input_render_spec() {
     let slot_a = value_slot_id_by_name(sql, &slot_a_name).await;
 
     // Make the operator input a `select` with two choices so the render spec has
-    // something to carry. The markdown DSL has no `choices` attribute, so we
-    // inject the rows directly (the same approach the brief-form fixtures use).
+    // something to carry. The shared fixture authors none, so inject the rows
+    // directly; static_choices_test covers choices authored in a guide.
     let brief_unit_id: uuid::Uuid = sqlx::query_scalar(
         "SELECT brief_unit_id FROM rev.brief_unit_input \
          WHERE (control_spec ->> 'value_slot_id')::uuid = $1",

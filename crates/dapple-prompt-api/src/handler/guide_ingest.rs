@@ -760,6 +760,11 @@ fn brief_content_hashes(
                         if let Some(a) = &d.axis {
                             spec["axis"] = a.clone();
                         }
+                        // Sparse, like the folds above: an input that authored
+                        // no choices hashes exactly as before.
+                        if !d.choices.is_empty() {
+                            spec["choices"] = json!(d.choices);
+                        }
                         (u.as_str(), spec)
                     })
                 })
@@ -4949,6 +4954,27 @@ pub(crate) async fn materialize_brief_system(
                         control_spec["axis"] = axis;
                     }
 
+                    // Authored static choices. Each label is the input's
+                    // `.choice-<value>` Fluent attribute, BAKED like `.label` /
+                    // `.help` above (attributes are folded into the brief hash
+                    // via `input_copy`, so a label edit re-versions the brief);
+                    // a choice without one shows its value. A repeated value
+                    // keeps only its first occurrence (`plan_guide` warns).
+                    let mut choice_values: Vec<String> = Vec::new();
+                    for value in &input_def.choices {
+                        if !choice_values.contains(value) {
+                            choice_values.push(value.clone());
+                        }
+                    }
+                    let choice_labels: Vec<Option<String>> = choice_values
+                        .iter()
+                        .map(|value| {
+                            fluent_attrs
+                                .and_then(|a| a.get(&format!("choice-{value}")).cloned())
+                                .or_else(|| Some(value.clone()))
+                        })
+                        .collect();
+
                     unit_subtypes.push(InsertBriefUnitSubtypeArgs::Input(
                         InsertBriefUnitInputArgs {
                             control_type_key: input_def.control.clone(),
@@ -4960,9 +4986,9 @@ pub(crate) async fn materialize_brief_system(
                             placeholder_fluent_message_id: None,
                             control_spec,
                             choices: InsertBriefUnitInputChoiceArgs {
-                                label_texts: Vec::new(),
-                                label_fluent_message_ids: Vec::new(),
-                                value_texts: Vec::new(),
+                                label_fluent_message_ids: vec![None; choice_values.len()],
+                                label_texts: choice_labels,
+                                value_texts: choice_values,
                             },
                         },
                     ));
@@ -8352,6 +8378,7 @@ mod fold_tests {
                 control: "textarea".to_string(),
                 slot: Some("letdown".to_string()),
                 candidate_source: None,
+                choices: Vec::new(),
                 optional,
                 item_fields: None,
                 refine_input: None,
@@ -8394,6 +8421,7 @@ mod fold_tests {
                 control: "file".to_string(),
                 slot: Some("mix".to_string()),
                 candidate_source: None,
+                choices: Vec::new(),
                 optional: false,
                 item_fields: None,
                 refine_input: None,
@@ -8465,6 +8493,7 @@ mod fold_tests {
             control: "file".to_string(),
             slot: Some("mix".to_string()),
             candidate_source: None,
+            choices: Vec::new(),
             optional: false,
             item_fields: None,
             refine_input: None,
@@ -8513,6 +8542,7 @@ mod fold_tests {
                 control: control.to_string(),
                 slot: Some("vq_clips".to_string()),
                 candidate_source: Some("vq_clips_candidates".to_string()),
+                choices: Vec::new(),
                 optional: false,
                 item_fields,
                 refine_input: None,
