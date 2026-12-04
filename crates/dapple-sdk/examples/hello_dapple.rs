@@ -50,7 +50,11 @@ async fn main() -> Result<(), Error> {
         .await?;
     let guide_id = match &outcome {
         UpsertOutcome::Created(r) => uuid_at(&r.extra, "/guide/id")?,
-        UpsertOutcome::Updated(r) => uuid_at(&r.extra, "/guide_id")?,
+        // Unchanged content is refreshed in place ({guide_id}); changed content
+        // becomes a new version ({guide: {id}}).
+        UpsertOutcome::Updated(r) => {
+            uuid_at(&r.extra, "/guide_id").or_else(|_| uuid_at(&r.extra, "/guide/id"))?
+        }
     };
     let guide = client.guides().get(guide_id).await?;
     let playbook_id = guide

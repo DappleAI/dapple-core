@@ -166,58 +166,102 @@ impl ModelService {
         self.default_model_from_env()
     }
 
-    /// Environment-based default model: Anthropic (API key, fast) > mistral.rs
-    /// (local GGUF) > Candle Mistral (legacy) > error. The fallback used when no
-    /// authored inference profile applies to the prompt.
+    /// The fallback used when no authored inference profile applies to the
+    /// prompt. See [`env_default_model`].
     fn default_model_from_env(&self) -> Result<ModelConfig, ConduitError> {
-        if self.llm_config.anthropic_api_key.is_some() {
-            log::debug!("Using Anthropic Claude backend (env default)");
-            return Ok(ModelConfig {
-                lineage_key: "claude-4-6".to_string(),
-                provider_key: "anthropic".to_string(),
-                tier: "sonnet".to_string(),
-                release: Some("20250929".to_string()),
-                variant_id: None,
-                priority: 0,
-                temperature: None,
-                top_p: None,
-                top_k: None,
-                max_tokens: Some(8192),
-            });
-        }
-        if self.llm_config.mistralrs_model_id.is_some() {
-            log::debug!("Using mistral.rs local backend (env default)");
-            return Ok(ModelConfig {
-                lineage_key: "mistral".to_string(),
-                provider_key: "self-hosted".to_string(),
-                tier: "7b-instruct".to_string(),
-                release: Some("v0.3".to_string()),
-                variant_id: None,
-                priority: 0,
-                temperature: Some(0.7),
-                top_p: Some(0.9),
-                top_k: Some(40),
-                max_tokens: Some(2048),
-            });
-        }
-        if self.llm_config.hf_token.is_some() {
-            log::debug!("Using Mistral Candle backend (legacy, env default)");
-            return Ok(ModelConfig {
-                lineage_key: "mistral".to_string(),
-                provider_key: "self-hosted".to_string(),
-                tier: "7b-instruct".to_string(),
-                release: Some("v0.3".to_string()),
-                variant_id: None,
-                priority: 0,
-                temperature: Some(0.7),
-                top_p: Some(0.9),
-                top_k: Some(40),
-                max_tokens: Some(2048),
-            });
-        }
-        Err(ConduitError::LlmError(
-            "No LLM backend available. Set ANTHROPIC_API_KEY for Claude or HF_TOKEN for Mistral."
-                .to_string(),
-        ))
+        env_default_model(&self.llm_config)
+    }
+}
+
+/// Environment-based default model: Anthropic (API key, fast) > mistral.rs
+/// (local GGUF) > Candle Mistral (legacy) > the stub model if `LLM_BACKEND=stub`
+/// > error.
+fn env_default_model(config: &LlmConfig) -> Result<ModelConfig, ConduitError> {
+    if config.anthropic_api_key.is_some() {
+        log::debug!("Using Anthropic Claude backend (env default)");
+        return Ok(ModelConfig {
+            lineage_key: "claude-4-6".to_string(),
+            provider_key: "anthropic".to_string(),
+            tier: "sonnet".to_string(),
+            release: Some("20250929".to_string()),
+            variant_id: None,
+            priority: 0,
+            temperature: None,
+            top_p: None,
+            top_k: None,
+            max_tokens: Some(8192),
+        });
+    }
+    if config.mistralrs_model_id.is_some() {
+        log::debug!("Using mistral.rs local backend (env default)");
+        return Ok(ModelConfig {
+            lineage_key: "mistral".to_string(),
+            provider_key: "self-hosted".to_string(),
+            tier: "7b-instruct".to_string(),
+            release: Some("v0.3".to_string()),
+            variant_id: None,
+            priority: 0,
+            temperature: Some(0.7),
+            top_p: Some(0.9),
+            top_k: Some(40),
+            max_tokens: Some(2048),
+        });
+    }
+    if config.hf_token.is_some() {
+        log::debug!("Using Mistral Candle backend (legacy, env default)");
+        return Ok(ModelConfig {
+            lineage_key: "mistral".to_string(),
+            provider_key: "self-hosted".to_string(),
+            tier: "7b-instruct".to_string(),
+            release: Some("v0.3".to_string()),
+            variant_id: None,
+            priority: 0,
+            temperature: Some(0.7),
+            top_p: Some(0.9),
+            top_k: Some(40),
+            max_tokens: Some(2048),
+        });
+    }
+    if config.stub_fallback {
+        log::warn!("LLM_BACKEND=stub and no model key: answering from the stub model");
+        return Ok(ModelConfig::default());
+    }
+    Err(ConduitError::LlmError(
+        "No LLM backend available. Set ANTHROPIC_API_KEY for Claude or HF_TOKEN for Mistral, \
+             or LLM_BACKEND=stub to answer from the stub model."
+            .to_string(),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_backend_is_an_error_by_default() {
+        assert!(env_default_model(&LlmConfig::default()).is_err());
+    }
+
+    #[test]
+    fn stub_fallback_answers_from_the_stub_model() {
+        let config = LlmConfig {
+            stub_fallback: true,
+            ..LlmConfig::default()
+        };
+        let model = env_default_model(&config).expect("stub model");
+        assert_eq!(model.lineage_key, "stub");
+    }
+
+    #[test]
+    fn a_configured_key_wins_over_the_stub_fallback() {
+        let config = LlmConfig {
+            anthropic_api_key: Some("key".into()),
+            stub_fallback: true,
+            ..LlmConfig::default()
+        };
+        assert_eq!(
+            env_default_model(&config).expect("model").provider_key,
+            "anthropic"
+        );
     }
 }
