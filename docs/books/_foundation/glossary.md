@@ -103,7 +103,7 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 | Term | Definition |
 |------|------------|
 | **Prompt** | A text template (often with placeholders) sent to an LLM to drive extraction, normalization, or content generation. |
-| **Prompt Template** | A reusable prompt file that contains placeholders like `{{user_text}}` or `{{input_json}}` intended for substitution at runtime. |
+| **Prompt Template** | A reusable prompt file that contains placeholders like `$user_text` or `$input_json` intended for substitution at runtime. |
 | **Prompt ID** | A stable identifier (e.g., `resume-data-extractor.v1`) used to reference a prompt template in manifests or Tasks. |
 | **Prompt Registry** | (WIP) A platform-level service that stores versioned prompts and returns a Prompt ID. |
 | **Prompt Harness** | A small, author-side helper script that substitutes inputs into prompt templates for manual testing. |

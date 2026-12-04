@@ -80,7 +80,7 @@ term-prompt-def = Um modelo de texto (frequentemente com placeholders)
 
 term-prompt-template = Template de Prompt
 term-prompt-template-def = Um ficheiro de prompt reutilizável que contém
-    placeholders como {{user_text}} ou {{input_json}} destinados
+    placeholders como $user_text ou $input_json destinados
     à substituição em tempo de execução.
 
 term-conduit = Conduit
