@@ -104,7 +104,7 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 |------|------------|
 | **Prompt** | A text template (often with placeholders) sent to an LLM to drive extraction, normalization, or content generation. |
 | **Prompt Template** | A reusable prompt file that contains placeholders like `{{user_text}}` or `{{input_json}}` intended for substitution at runtime. |
-| **Prompt ID** | A stable identifier (e.g., `resume-data-extractor.v1`) used to reference a prompt template in manifests, Tasks, or overlays. |
+| **Prompt ID** | A stable identifier (e.g., `resume-data-extractor.v1`) used to reference a prompt template in manifests or Tasks. |
 | **Prompt Registry** | (WIP) A platform-level service that stores versioned prompts and returns a Prompt ID. |
 | **Prompt Harness** | A small, author-side helper script that substitutes inputs into prompt templates for manual testing. |
 | **Fluent Message** | A structured message model used when interacting with LLMs; messages include types (system/user/assistant/tool) and optional JSON payloads. |
@@ -117,8 +117,7 @@ This glossary provides quick definitions for key terms used across the dapple-pr
 |------|------------|
 | **Conduit (dapple-prompt-conduit)** | The runtime bridge that routes prompt templates and substituted prompts to a configured LLM provider. Handles provider selection, tracing, and retries. |
 | **`prompt send`** | The built-in command through which a Task calls the conduit: `$input \| prompt send "<prompt-name>"`. Model and sampling settings come from the guide's inference profiles, not from the task. |
-| **Overlay** | A runtime configuration bundle that overrides prompt routing/conduit behavior without editing the prompt. Overlays can be attached at prompt, playbook, pack, or runtime scope. |
-| **overlay_id** | The identifier for an applied overlay; authors should include this id in debug traces to correlate behavior and billing. |
+| **Overlay** | A per-node `expose` / `mask` configuration that selects value slots for a stage, step, or task, controls completion roll-ups, and filters conduit bindings. |
 <!-- ANCHOR_END: conduit-and-routing -->
 
 <!-- ANCHOR: model-taxonomy -->
