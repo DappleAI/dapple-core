@@ -44,13 +44,6 @@ See: [Directive Blocks](./directive-blocks.md)
 
 ## WIP Features
 
-### Overlay Management UI
-**Status:** Planned
-
-A UI for configuring overlays (runtime model routing overrides) without editing code.
-
-**Current workaround:** Configure overlays programmatically via the API.
-
 ### Dispatch Interrupt API
 **Status:** Planned
 
