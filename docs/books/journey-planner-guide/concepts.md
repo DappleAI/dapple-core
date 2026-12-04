@@ -311,7 +311,7 @@ The conduit is the runtime bridge that routes prompt text to configured provider
 <a id="overlays"></a>
 ### Overlays
 
-Value-slot overlays use `expose` and `mask` on stages, steps, and tasks to select which value slots a node needs or produces. They drive stage and step completion roll-ups and filter the binding context available to the conduit. They do not change prompt routing or provider options.
+Value-slot overlays use `expose` and `mask` on stages and steps to select which value slots a node needs or produces; a task inherits them down the stage → step → task cascade and cannot carry its own. They drive stage and step completion roll-ups, the dispatch-ready gate, and which inputs the operator form shows. When a task's cascade carries at least one overlay, they also filter the binding context available to the conduit; with none, the conduit sees every binding the journey holds. They do not change prompt routing or provider options.
 
 See [Value-Slot Overlays](./value-slot-overlays.md) for authoring and inheritance details.
 

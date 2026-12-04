@@ -86,7 +86,7 @@ term-conduit-def = The runtime bridge that routes prompt templates
     and substituted prompts to a configured LLM provider.
 
 term-overlay = Overlay
-term-overlay-def = A per-node configuration using expose and mask to select value slots for a stage, step, or task, drive completion roll-ups, and filter conduit bindings.
+term-overlay-def = A per-node configuration using expose and mask, authored on a stage or step and inherited down the stage → step → task cascade, to select value slots, drive completion roll-ups and the operator form, and, when present, filter conduit bindings.
 
 # Authentication
 term-pat = Personal Access Token (PAT)
