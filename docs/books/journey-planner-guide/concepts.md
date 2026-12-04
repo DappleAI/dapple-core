@@ -309,13 +309,11 @@ In the guide authoring workflow, inference profiles replace hardcoded model refe
 The conduit is the runtime bridge that routes prompt text to configured providers and returns model responses. Tasks reach it through the `prompt send` built-in command; the model and its settings come from the journey's inference profiles, so the task itself names only the prompt. See [Prompt Execution and Routing](./dapple-prompt-conduit.md).
 
 <a id="overlays"></a>
-### Overlays & overlay_id
+### Overlays
 
-Overlays are runtime configuration bundles that change conduit routing or provider options without editing prompt templates.
+Value-slot overlays use `expose` and `mask` on stages, steps, and tasks to select which value slots a node needs or produces. They drive stage and step completion roll-ups and filter the binding context available to the conduit. They do not change prompt routing or provider options.
 
-**Precedence:** Prompt > Playbook > Pack > Global
-
-Authors should include `overlay_id` in debug traces and design prompts to be provider-agnostic.
+See [Value-Slot Overlays](./value-slot-overlays.md) for authoring and inheritance details.
 
 <a id="fluent"></a>
 ### Fluent Message

@@ -88,8 +88,7 @@ term-conduit-def = A ponte de runtime que encaminha templates de prompt
     e prompts substituídos para um fornecedor LLM configurado.
 
 term-overlay = Overlay
-term-overlay-def = Um pacote de configuração de runtime que sobrepõe
-    o encaminhamento de prompt/conduit sem editar o prompt.
+term-overlay-def = Uma configuração por nó que usa expose e mask para selecionar slots de valor de uma etapa, passo ou tarefa, determinar a conclusão e filtrar os valores disponíveis ao conduit.
 
 # Authentication
 term-pat = Token de Acesso Pessoal (PAT)
