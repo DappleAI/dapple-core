@@ -9,7 +9,8 @@ The conduit supports multiple LLM backends, selected based on `lineage_key` and 
 | Backend | `lineage_key` / `provider_key` | Description | Requirements |
 |---------|-------------------------------|-------------|--------------|
 | Anthropic | `claude-3-5`, `claude-4-6` / `anthropic` | Claude models via API | `ANTHROPIC_API_KEY` |
-| Mistral | `mistral` / `self-hosted` | Local inference via Candle | `MISTRAL_ENABLED=true` |
+| mistral.rs | `mistral`, `local` / `self-hosted` | Local inference on the CPU | `MISTRALRS_MODEL_ID` |
+| Candle (legacy) | `mistral`, `local` / `self-hosted` | Local inference on CPU or GPU | A build with the `candle`, `cuda` or `metal` feature, plus `HF_TOKEN` |
 | Stub | (any unmatched) | Echo backend for testing | None (always available) |
 
 ## Backend Selection
@@ -46,31 +47,43 @@ ANTHROPIC_API_KEY=sk-ant-...
 - `claude-3-5-sonnet-*`
 - `claude-3-5-haiku-*`
 
-## Mistral Backend
+## Local Backends
 
-Runs local Mistral inference via Candle (no external API required).
+### mistral.rs
 
-### Configuration
+Runs a pre-quantized GGUF model in the conduit process with [mistral.rs](https://github.com/EricLBuehler/mistral.rs). It is always compiled in, and turned on by setting `MISTRALRS_MODEL_ID`:
 
 ```
 # Required environment
-MISTRAL_ENABLED=true
+MISTRALRS_MODEL_ID=bartowski/Mistral-7B-Instruct-v0.3-GGUF
 
-# Optional configuration
-MISTRAL_MODEL_ID=mistralai/Mistral-7B-Instruct-v0.3
-MISTRAL_DEVICE=cpu|cuda:0|metal  # Auto-detected if not set
-MISTRAL_DTYPE=f16|bf16|f32       # Default: f16
-MISTRAL_MAX_CONTEXT=8192
-HF_TOKEN=hf_...                   # For gated models
+# Optional, shown with their defaults
+MISTRALRS_GGUF_FILE=Mistral-7B-Instruct-v0.3-Q4_K_M.gguf
+MISTRALRS_TOK_MODEL_ID=mistralai/Mistral-7B-Instruct-v0.3
+
+# For gated models
+HF_TOKEN=hf_...
 ```
 
-### Device Selection
+The default model is about 4 GB and is downloaded when the conduit first starts. To download it ahead of time, run `dapple-prompt-conduit prefetch` with the same variables. Inference runs on the CPU only.
 
-| Device | Description |
-|--------|-------------|
-| `cpu` | CPU inference (slowest, always available) |
-| `cuda:0` | NVIDIA GPU via CUDA |
-| `metal` | Apple Silicon via Metal |
+### Candle (legacy)
+
+The older backend, and the only one with GPU support. It is used when the conduit is built with the `candle` feature (or `cuda` or `metal`, which include it), `HF_TOKEN` is set and `MISTRALRS_MODEL_ID` is not:
+
+```bash
+HF_TOKEN=hf_... cargo run -p dapple-prompt-conduit --features metal
+```
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MISTRAL_MODEL_ID` | `mistralai/Mistral-7B-Instruct-v0.3` | Hugging Face model ID |
+| `MISTRAL_REVISION` | (none) | Model revision |
+| `MISTRAL_DEVICE` | `cuda:0` or `metal` if built with that feature, else `cpu` | Device |
+| `MISTRAL_DTYPE` | `f16` | `f16`, `bf16` or `f32` |
+| `MISTRAL_MAX_CONTEXT` | `8192` | Maximum context length |
+
+These variables have no effect on mistral.rs.
 
 ## Stub Backend
 
@@ -116,7 +129,7 @@ The Anthropic backend's `map_model()` function uses both `lineage_key` and `tier
 ### Resolution Hierarchy
 
 1. **InferenceProfile** — Prompt-to-model mapping assigned to the journey
-2. **Default** — Falls back to stub if no config found
+2. **Environment default** — With no profile config: Anthropic if its key is set, then local Mistral if it is configured, then the stub if `LLM_BACKEND=stub`. Otherwise the prompt fails
 
 See [Model Taxonomy](./model-taxonomy.md) for the full resolution chain.
 
@@ -134,9 +147,8 @@ See [Model Taxonomy](./model-taxonomy.md) for the full resolution chain.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ANTHROPIC_API_KEY` | (none) | Enable Anthropic backend |
-| `MISTRAL_ENABLED` | `false` | Enable local Mistral |
-| `MISTRAL_MODEL_ID` | `mistralai/Mistral-7B-Instruct-v0.3` | HuggingFace model ID |
-| `MISTRAL_DEVICE` | (auto) | Device: `cpu`, `cuda:0`, `metal` |
-| `MISTRAL_DTYPE` | `f16` | Data type: `f16`, `bf16`, `f32` |
-| `MISTRAL_MAX_CONTEXT` | `8192` | Max context length |
+| `MISTRALRS_MODEL_ID` | (none) | Enable local inference with mistral.rs: a Hugging Face GGUF repo, such as `bartowski/Mistral-7B-Instruct-v0.3-GGUF` |
+| `MISTRALRS_GGUF_FILE` | `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf` | GGUF file in that repo |
+| `MISTRALRS_TOK_MODEL_ID` | `mistralai/Mistral-7B-Instruct-v0.3` | Source of the tokenizer and chat template |
+| `LLM_BACKEND` | (none) | `stub` answers from the stub model when no real model is configured |
 | `HF_TOKEN` | (none) | HuggingFace token for gated models |

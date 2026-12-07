@@ -59,7 +59,9 @@ These variables configure the Dapple Core services. Operators set them on the AP
 |----------|-------------|
 | `ANTHROPIC_API_KEY` | Enables the Anthropic backend. |
 | `LLM_BACKEND` | Set to `stub` to answer prompts from a stub model, which echoes the prompt, when no model key is set. For trying Dapple Core offline; without it, a prompt with no model fails. |
-| `MISTRAL_ENABLED` | Set to `true` to enable local Mistral inference. |
+| `MISTRALRS_MODEL_ID` | Enables local inference on the CPU with mistral.rs. Set it to a Hugging Face GGUF repo, such as `bartowski/Mistral-7B-Instruct-v0.3-GGUF`. |
+| `MISTRALRS_GGUF_FILE` | GGUF file in that repo (default `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf`). |
+| `MISTRALRS_TOK_MODEL_ID` | Model to take the tokenizer and chat template from (default `mistralai/Mistral-7B-Instruct-v0.3`). |
 | `HF_TOKEN` | Hugging Face token for gated models. |
 
 ### Embeddings (conduit)

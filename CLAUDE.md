@@ -277,11 +277,11 @@ Explore @assets/k8s/AGENTS.md
 
 ### LLM Backends (dapple-prompt-conduit)
 - `ANTHROPIC_API_KEY` — Anthropic API key for Claude models
-- `MISTRAL_ENABLED` — Set to `true` to enable local Mistral inference
-- `MISTRAL_MODEL_ID` — HuggingFace model ID (default: `mistralai/Mistral-7B-Instruct-v0.3`)
-- `MISTRAL_DEVICE` — Device for inference: `cpu`, `cuda:0`, `metal` (auto-detected if not set)
-- `MISTRAL_DTYPE` — Data type: `f16`, `bf16`, `f32` (default: `f16`)
-- `MISTRAL_MAX_CONTEXT` — Max context length (default: `8192`)
+- `LLM_BACKEND` — Set to `stub` to answer prompts from the stub model when no real model is configured
+- `MISTRALRS_MODEL_ID` — Turns on local inference with mistral.rs (CPU only). A HuggingFace GGUF repo, e.g. `bartowski/Mistral-7B-Instruct-v0.3-GGUF`. Off when unset
+- `MISTRALRS_GGUF_FILE` — GGUF filename in that repo (default: `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf`)
+- `MISTRALRS_TOK_MODEL_ID` — Model to take the tokenizer and chat template from (default: `mistralai/Mistral-7B-Instruct-v0.3`)
+- `MISTRAL_MODEL_ID`, `MISTRAL_REVISION`, `MISTRAL_DEVICE`, `MISTRAL_DTYPE`, `MISTRAL_MAX_CONTEXT` — Legacy Candle backend only: needs a build with the `candle`, `cuda` or `metal` feature, `HF_TOKEN` set and `MISTRALRS_MODEL_ID` unset
 - `HF_TOKEN` — HuggingFace token for gated models
 
 ### Embedding & Search (dapple-prompt-conduit)
