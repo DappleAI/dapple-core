@@ -17,6 +17,7 @@ use crate::service::rath_util;
 use async_trait::async_trait;
 use rath::audio::tts::{TtsOptions, TtsRequest};
 use rath::audio::voice::Voice;
+use rath::Submission;
 use serde_json::{Map, Value};
 
 /// rath-backed OpenAI TTS backend.
@@ -78,10 +79,15 @@ impl TtsBackend for RathTtsBackend {
             .create(&url)
             .await
             .map_err(rath_util::tts_err)?;
-        let response = client
-            .synthesize_speech(&req)
-            .await
-            .map_err(rath_util::tts_err)?;
+        let response = match client.submit(&req).await.map_err(rath_util::tts_err)? {
+            Submission::Complete(response) => response,
+            // OpenAI answers directly, but an authored `fal:///` model is queued.
+            Submission::Queued(job) => {
+                rath_util::wait_for_job(rath_util::DEFAULT_POLL_INTERVAL, || client.poll(&job))
+                    .await
+                    .map_err(rath_util::tts_err)?
+            }
+        };
         if response.data.is_empty() {
             return Err(ConduitError::TtsError(
                 "openai tts returned 0 bytes".to_string(),
@@ -176,5 +182,37 @@ mod tests {
             "expected an audio/* mime, got {}",
             out.mime_type
         );
+    }
+
+    #[tokio::test]
+    async fn synthesize_returns_audio_sent_directly() {
+        let speech = || async { ([("content-type", "audio/mpeg")], "speech-bytes") };
+        let router = axum::Router::new().route("/audio/speech", axum::routing::post(speech));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let mut r = req(None);
+        r.model = format!("openai:///tts-1?base_url={base}&api_key_env=CARGO_PKG_NAME");
+        let audio = RathTtsBackend::new().synthesize(&r).await.unwrap();
+        assert_eq!(audio.bytes, b"speech-bytes");
+        assert_eq!(audio.mime_type, "audio/mpeg");
+    }
+
+    #[tokio::test]
+    async fn synthesize_waits_for_a_queued_job() {
+        let (model, calls) = rath_util::fake_fal::serve(
+            "fal-ai/kokoro/american-english",
+            vec![json!({ "status": "COMPLETED" })],
+            r#"{ "audio": { "url": "BASE/media", "content_type": "audio/mpeg" } }"#,
+        )
+        .await;
+        let mut r = req(None);
+        r.model = model;
+        r.voice = None;
+        r.format = None;
+        let audio = RathTtsBackend::new().synthesize(&r).await.unwrap();
+        assert_eq!(audio.bytes, b"media-bytes");
+        assert_eq!(calls.count("/status"), 1);
     }
 }
