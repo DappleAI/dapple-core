@@ -51,10 +51,10 @@ The conduit supports multiple LLM backends, selected based on the `lineage_key` 
 | Backend | Lineage Key | Requirements |
 |---------|-------------|--------------|
 | Anthropic | `claude-3-5`, `claude-4-6` | `ANTHROPIC_API_KEY` environment variable |
-| Mistral | `mistral` | `MISTRAL_ENABLED=true` |
+| Local (mistral.rs) | `mistral`, `local` | `MISTRALRS_MODEL_ID` set to a GGUF model repo |
 | Stub | `stub` | None (always available, echoes input for testing) |
 
-If no backend matches the resolved configuration, the conduit falls back to the stub backend.
+If an inference profile picks a model with no matching backend, the conduit falls back to the stub backend. With no profile and no configured model, the prompt fails unless `LLM_BACKEND=stub` is set.
 
 ---
 
@@ -183,11 +183,10 @@ To fail on purpose with your own message, use `error make { msg: "..." }`.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ANTHROPIC_API_KEY` | (none) | Enable Anthropic backend |
-| `MISTRAL_ENABLED` | `false` | Enable local Mistral inference |
-| `MISTRAL_MODEL_ID` | `mistralai/Mistral-7B-Instruct-v0.3` | HuggingFace model ID |
-| `MISTRAL_DEVICE` | auto-detected | `cpu`, `cuda:0`, or `metal` |
-| `MISTRAL_DTYPE` | `f16` | `f16`, `bf16`, or `f32` |
-| `MISTRAL_MAX_CONTEXT` | `8192` | Maximum context length |
+| `MISTRALRS_MODEL_ID` | (none) | Enable local inference with mistral.rs: a Hugging Face GGUF repo, such as `bartowski/Mistral-7B-Instruct-v0.3-GGUF` |
+| `MISTRALRS_GGUF_FILE` | `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf` | GGUF file in that repo |
+| `MISTRALRS_TOK_MODEL_ID` | `mistralai/Mistral-7B-Instruct-v0.3` | Source of the tokenizer and chat template |
+| `LLM_BACKEND` | (none) | `stub` answers from the stub model when no real model is configured |
 | `HF_TOKEN` | (none) | HuggingFace token for gated models |
 
 ### Starting the Conduit
@@ -197,10 +196,10 @@ To fail on purpose with your own message, use `error make { msg: "..." }`.
 ANTHROPIC_API_KEY=sk-ant-... cargo run -p dapple-prompt-conduit
 
 # With local Mistral
-MISTRAL_ENABLED=true cargo run -p dapple-prompt-conduit
+MISTRALRS_MODEL_ID=bartowski/Mistral-7B-Instruct-v0.3-GGUF cargo run -p dapple-prompt-conduit
 
 # Stub only (for testing)
-cargo run -p dapple-prompt-conduit
+LLM_BACKEND=stub cargo run -p dapple-prompt-conduit
 ```
 
 ---

@@ -77,10 +77,10 @@ DAPPLE_PROMPT_DATABASE_URL=postgresql://user:pass@localhost/dapple_dev
 
 # LLM Backends
 ANTHROPIC_API_KEY=sk-ant-...
-MISTRAL_ENABLED=false
+# MISTRALRS_MODEL_ID=bartowski/Mistral-7B-Instruct-v0.3-GGUF  # local model
+# LLM_BACKEND=stub  # no model at all
 
 # Optional
-REDIS_URL=redis://localhost:6379
 RUST_LOG=debug
 ```
 
@@ -116,10 +116,10 @@ cargo run -p dapple-prompt-api
 ANTHROPIC_API_KEY=sk-ant-... cargo run -p dapple-prompt-conduit
 
 # With local Mistral
-MISTRAL_ENABLED=true cargo run -p dapple-prompt-conduit
+MISTRALRS_MODEL_ID=bartowski/Mistral-7B-Instruct-v0.3-GGUF cargo run -p dapple-prompt-conduit
 
 # Testing mode (stub only)
-cargo run -p dapple-prompt-conduit
+LLM_BACKEND=stub cargo run -p dapple-prompt-conduit
 ```
 
 ### ONNX Models for Conduit
