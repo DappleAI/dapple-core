@@ -10,13 +10,13 @@ The conduit is a **provider-agnostic routing layer** that:
 
 ```mermaid
 flowchart LR
-    A[Task] --|prompt send| B[Conduit]
+    A[Task] -->|prompt send| B[Conduit]
     B --> C[Template Service]
     C --> D[Model Service]
     D --> E{Router}
-    E --|Anthropic| F[Claude]
-    E --|Self-Hosted| G[Mistral]
-    E --|Stub| H[Echo]
+    E -->|Anthropic| F[Claude]
+    E -->|Self-Hosted| G[Mistral]
+    E -->|Stub| H[Echo]
     F --> I[SSE Stream]
     G --> I
     H --> I
@@ -24,7 +24,7 @@ flowchart LR
 ```
 
 1. **Routes** author-selected prompts to configured LLM providers
-2. **Renders** prompt templates using Handlebars with context data
+2. **Renders** prompt templates by filling in `$variable` placeholders from context data
 3. **Resolves** model configuration based on lineage and provider
 4. **Streams** responses via Server-Sent Events (SSE)
 5. **Traces** all interactions for debugging and auditing
@@ -34,7 +34,7 @@ flowchart LR
 
 | Service | Responsibility |
 |---------|----------------|
-| `TemplateService` | Renders prompt templates with Handlebars |
+| `TemplateService` | Picks the prompt body for the model and fills in `$variable` placeholders |
 | `ModelService` | Resolves model config for prompt execution |
 | `OverlayService` | Determines visible value slots |
 | `ContextService` | Fetches context data for attempts |
@@ -91,7 +91,7 @@ dapple-prompt-conduit/
 │   ├── service/
 │   │   ├── context.rs             # Context data fetching
 │   │   ├── model.rs               # Model config resolution (ModelService)
-│   │   ├── template.rs            # Handlebars template rendering
+│   │   ├── template.rs            # Prompt template rendering ($variable)
 │   │   ├── overlay.rs             # Slot visibility and semantic ranking
 │   │   ├── llm/
 │   │   │   ├── mod.rs             # LlmBackend trait, LlmService
@@ -110,7 +110,7 @@ dapple-prompt-conduit/
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | (required) | PostgreSQL connection |
+| `DAPPLE_PROMPT_DATABASE_URL` | (required) | PostgreSQL connection |
 | `CONDUIT_HOST` | `0.0.0.0` | Server bind address |
 | `CONDUIT_PORT` | `8081` | Server port |
 | `ONNX_MODEL_PATH` | `~/.cache/dapple-onnx` | Path to ONNX models (embedding, TTS) |
@@ -130,10 +130,10 @@ See [TTS Service](./tts-service.md) for model details.
 ANTHROPIC_API_KEY=sk-ant-... cargo run -p dapple-prompt-conduit
 
 # Development with local Mistral
-MISTRAL_ENABLED=true cargo run -p dapple-prompt-conduit
+MISTRALRS_MODEL_ID=bartowski/Mistral-7B-Instruct-v0.3-GGUF cargo run -p dapple-prompt-conduit
 
 # Testing with stub only
-cargo run -p dapple-prompt-conduit
+LLM_BACKEND=stub cargo run -p dapple-prompt-conduit
 ```
 
 ## Inference Profiles and Guide Integration
@@ -145,5 +145,5 @@ The profile carries system prompt, temperature, and max-token settings as Fluent
 ## Next Steps
 
 - [LLM Backends](./llm-backends.md) — Backend selection and configuration
-- [Template Rendering](./template-rendering.md) — Handlebars templates and context
+- [Template Rendering](./template-rendering.md) — Prompt templates and context
 - [Overlay System](./overlay-system.md) — Routing behavior configuration

@@ -277,7 +277,6 @@ Key dependencies:
 - `reqwest` - HTTP client for conduit service
 - `serde_json` - JSON handling
 - `sha2` - Script hashing
-- `handlebars` - Template rendering
 
 ## Testing
 
