@@ -1,6 +1,6 @@
 [package]
 name = "dapple-types"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license.workspace = true
 description = "Public DTO types for the Dapple Prompt API"

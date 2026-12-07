@@ -8,14 +8,50 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+This release adds a Docker quick start, two more example guides, a documentation site and
+fixed choices for pick controls.
+
+**Upgrading from 0.1.0:** there are no database migrations. Two changes can make a guide that
+used to run fail:
+
+- Scripts that call `prompt retry` or `prompt reset` are rejected at ingest.
+- Prompts with no usable model now fail. Some of them used to get an echo of the prompt from
+  the stub model.
+
 ### Added
 
 - A Docker quick start: `docker compose up -d --wait --build` builds and starts Postgres and
   the api, flow and conduit services with no API key, and
   `docker compose run --rm example` runs the hello-dapple example inside the stack.
   A weekly CI job runs it exactly as the README describes ([#17]).
-- `dapple-admin migrate` applies the database migrations without `sqlx-cli`.
-- `EMBEDDING_BACKEND=stub` makes conduit serve stub embeddings with no model files.
+- Guides can list fixed options for `select`, `radio` and `checkbox` inputs with
+  `choices: [...]` on `:::brief-input`, labelled by `.choice-<value>` Fluent attributes.
+  Ingest warns about repeated values, choices a control can't show, and a `select` or `radio`
+  with nothing to pick from. The API doesn't yet reject a bound value that isn't in the
+  list ([#97]).
+- Two example guides: `trip-budget` (two stages, number inputs and an optional answer) and
+  `tagline-studio` (generate, pick and refine with a model). `examples/run-guide.py` runs any
+  example guide against a running stack ([#18]).
+- A [documentation site](https://dappleai.github.io/dapple-core/) with the API consumer, guide
+  authoring and external API books, an API reference, and new chapters on self-hosting and the
+  Rust SDK ([#11]).
+- `dapple-admin migrate` applies the database migrations without `sqlx-cli`, and
+  `dapple-admin openapi` prints the OpenAPI document without a database ([#71], [#92]).
+- `LLM_BACKEND=stub` answers prompts from a stub model, which echoes the prompt, when no real
+  model is configured. `EMBEDDING_BACKEND=stub` serves stub embeddings with no model files.
+  Both are for trying Dapple Core offline ([#71], [#95]).
+- The `hello_dapple` example for the Rust SDK ([#92]).
+
+### Changed
+
+- The OpenAPI document's `info.version` is now the API's version. It was empty before ([#92]).
+- Upgraded `mistralrs` to 0.8, `rath-rs` to 0.3, `tower-http` to 0.7 and other
+  dependencies ([#66], [#68], [#69], [#70], [#74], [#75], [#76], [#77], [#78], [#79]).
+- The README, the architecture overview and the guide-authoring docs now match how the engine
+  works. Thanks to [@iyazici00] for correcting the prompt placeholder and overlay
+  docs ([#82], [#84], [#85], [#98], [#99], [#102], [#103]).
 
 ### Removed
 
@@ -26,24 +62,33 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 
 ### Fixed
 
-- The database image (`assets/docker/prompt-db`) is back on PostgreSQL 18. A
-  Dependabot update had moved it to 19 while it still installed the extensions
-  built for 18, which a 19 server can't load.
-- `.env` files are ignored by git and kept out of Docker build contexts.
+- Conduit no longer answers from the stub model when the chosen model has no backend. Steps
+  used to succeed with an echo of the prompt. This happened when `HF_TOKEN` was the only model
+  setting in a standard build, and when an inference profile named a model that wasn't set up,
+  such as Claude without `ANTHROPIC_API_KEY`. Blank settings, such as `HF_TOKEN=`, now count as
+  unset ([#104], [#105]).
+- When no model can run a prompt, the task's error names the settings to use. The reason used to
+  appear only in conduit's log, behind a generic "LLM service error" ([#105]).
+- A service that is starting up no longer marks a task attempt it has just started as failed.
+  The cleanup of attempts left by a previous run now finishes first ([#93]).
 - Guide ingest no longer reports `embeddings_generated: true` when conduit's embedding
   service answers 503. No embeddings are written in that case, so the response now says
-  `embeddings_generated: false` with an `embeddings_error` naming the 503.
-- Conduit no longer answers from the stub model when `HF_TOKEN` is the only model setting.
-  A standard build treated the token as a local Mistral model it couldn't run, so steps
-  succeeded with an echo of the prompt. Those prompts now fail with an error naming the
-  settings to use, unless `LLM_BACKEND=stub` is set. Blank model settings, such as
-  `HF_TOKEN=`, count as unset.
-- Conduit no longer answers from the stub model when an inference profile names a model it
-  has no backend for, such as Claude without `ANTHROPIC_API_KEY`. The prompt now fails with
-  an error naming the model and the settings to use. `LLM_BACKEND=stub` still answers any
-  model, but only when no real model is configured.
-- When no model can run a prompt, the reason reaches the task's error. It used to appear only
-  in conduit's log, behind a generic "LLM service error".
+  `embeddings_generated: false` with an `embeddings_error` naming the 503 ([#73]).
+- The database image (`assets/docker/prompt-db`) is back on PostgreSQL 18. A
+  Dependabot update had moved it to 19 while it still installed the extensions
+  built for 18, which a 19 server can't load ([#71]).
+- `.env` files are ignored by git and kept out of Docker build contexts ([#71]).
+
+### Known limitations
+
+- Ingesting the same guide twice at the same time can deadlock, and one of the requests then
+  fails ([#94]).
+- Stage and step directives (`retry`, `skip`, branching) are not yet evaluated on the
+  live dispatch path ([#28]).
+- Journeys have no terminal state ([#31]).
+- On the external API, a customer guide's assets are stored in the dapple namespace
+  rather than the customer's ([#32]).
+- Crates are not published to crates.io, and there are no prebuilt binaries.
 
 ## [0.1.0] - 2026-11-30
 
@@ -123,9 +168,12 @@ First public release of Dapple Core under the Apache-2.0 license.
 - Crates are not published to crates.io, and there is no prebuilt binary or
   one-command Docker quick start yet ([#17]).
 
-[Unreleased]: https://github.com/DappleAI/dapple-core/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/DappleAI/dapple-core/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/DappleAI/dapple-core/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DappleAI/dapple-core/releases/tag/v0.1.0
+[#11]: https://github.com/DappleAI/dapple-core/issues/11
 [#17]: https://github.com/DappleAI/dapple-core/issues/17
+[#18]: https://github.com/DappleAI/dapple-core/issues/18
 [#26]: https://github.com/DappleAI/dapple-core/pull/26
 [#28]: https://github.com/DappleAI/dapple-core/issues/28
 [#31]: https://github.com/DappleAI/dapple-core/issues/31
@@ -151,4 +199,31 @@ First public release of Dapple Core under the Apache-2.0 license.
 [#62]: https://github.com/DappleAI/dapple-core/issues/62
 [#63]: https://github.com/DappleAI/dapple-core/pull/63
 [#64]: https://github.com/DappleAI/dapple-core/pull/64
+[#66]: https://github.com/DappleAI/dapple-core/pull/66
+[#68]: https://github.com/DappleAI/dapple-core/pull/68
+[#69]: https://github.com/DappleAI/dapple-core/pull/69
+[#70]: https://github.com/DappleAI/dapple-core/pull/70
+[#71]: https://github.com/DappleAI/dapple-core/pull/71
+[#73]: https://github.com/DappleAI/dapple-core/pull/73
+[#74]: https://github.com/DappleAI/dapple-core/pull/74
+[#75]: https://github.com/DappleAI/dapple-core/pull/75
+[#76]: https://github.com/DappleAI/dapple-core/pull/76
+[#77]: https://github.com/DappleAI/dapple-core/pull/77
+[#78]: https://github.com/DappleAI/dapple-core/pull/78
+[#79]: https://github.com/DappleAI/dapple-core/pull/79
+[#82]: https://github.com/DappleAI/dapple-core/pull/82
+[#84]: https://github.com/DappleAI/dapple-core/pull/84
+[#85]: https://github.com/DappleAI/dapple-core/pull/85
 [#89]: https://github.com/DappleAI/dapple-core/issues/89
+[#92]: https://github.com/DappleAI/dapple-core/pull/92
+[#93]: https://github.com/DappleAI/dapple-core/pull/93
+[#94]: https://github.com/DappleAI/dapple-core/issues/94
+[#95]: https://github.com/DappleAI/dapple-core/pull/95
+[#97]: https://github.com/DappleAI/dapple-core/pull/97
+[#98]: https://github.com/DappleAI/dapple-core/pull/98
+[#99]: https://github.com/DappleAI/dapple-core/pull/99
+[#102]: https://github.com/DappleAI/dapple-core/pull/102
+[#103]: https://github.com/DappleAI/dapple-core/pull/103
+[#104]: https://github.com/DappleAI/dapple-core/pull/104
+[#105]: https://github.com/DappleAI/dapple-core/pull/105
+[@iyazici00]: https://github.com/iyazici00

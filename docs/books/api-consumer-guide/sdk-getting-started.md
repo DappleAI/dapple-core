@@ -29,7 +29,7 @@ It ends with `== greeting: Hello, Ada! Welcome to Dapple.`
 
 ```toml
 [dependencies]
-dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0", features = ["tarball"] }
+dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.2.0", features = ["tarball"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde_json = "1"
 uuid = "1"
