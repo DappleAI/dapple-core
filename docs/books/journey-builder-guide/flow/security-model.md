@@ -79,7 +79,7 @@ When using allowlist mode, these commands are permitted:
 
 ### Dapple Commands
 
-- `prompt`, `prompt send`, `prompt retry`, `prompt reset`
+- `prompt`, `prompt send`
 - `madlib`, `summarize`, `json-schema`
 
 ## Security Validation

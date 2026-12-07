@@ -112,8 +112,6 @@ The conduit is accessed from tasks via custom Nushell commands. See [Custom Nush
 | Command | Description |
 |---------|-------------|
 | `prompt send` | Send a prompt to the conduit and receive a response |
-| `prompt retry` | Retry a failed prompt with the same context |
-| `prompt reset` | Reset the conversation state |
 
 ### Example Task
 

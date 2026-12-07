@@ -65,8 +65,6 @@ pub mod md_provenance;
 pub mod md_table;
 pub mod media_gateway;
 pub mod prompt;
-pub mod prompt_reset;
-pub mod prompt_retry;
 pub mod prompt_send;
 pub mod summarize;
 pub mod svg;
@@ -96,8 +94,6 @@ pub fn register_dapple_commands(engine_state: &mut EngineState) {
 
     // Register prompt subcommands
     working_set.add_decl(Box::new(prompt_send::PromptSend));
-    working_set.add_decl(Box::new(prompt_retry::PromptRetry));
-    working_set.add_decl(Box::new(prompt_reset::PromptReset));
 
     // Register summarize command
     working_set.add_decl(Box::new(summarize::SummarizeCommand));

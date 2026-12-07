@@ -93,8 +93,6 @@ src/
 │   ├── mod.rs          # Custom Nushell command registration
 │   ├── prompt.rs       # `prompt` parent command
 │   ├── prompt_send.rs  # `prompt send` subcommand
-│   ├── prompt_retry.rs # `prompt retry` subcommand
-│   ├── prompt_reset.rs # `prompt reset` subcommand
 │   ├── summarize.rs    # `summarize` command
 │   ├── madlib.rs       # `madlib` command
 │   └── json_schema.rs  # `json-schema` command

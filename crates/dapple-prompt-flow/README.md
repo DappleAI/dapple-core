@@ -213,8 +213,6 @@ src/
 │   ├── mod.rs          # Custom Nushell command registration
 │   ├── prompt.rs       # `prompt` parent command
 │   ├── prompt_send.rs  # `prompt send` subcommand
-│   ├── prompt_retry.rs # `prompt retry` subcommand
-│   ├── prompt_reset.rs # `prompt reset` subcommand
 │   ├── summarize.rs    # `summarize` command
 │   ├── madlib.rs       # `madlib` command
 │   └── json_schema.rs  # `json-schema` command
@@ -265,8 +263,6 @@ The crate provides custom Nushell commands for prompt workflows:
 |---------|-------------|
 | `prompt` | Parent command for prompt operations |
 | `prompt send` | Send a prompt to the conduit service |
-| `prompt retry` | Retry a failed prompt |
-| `prompt reset` | Reset prompt state |
 | `summarize` | Summarize text content |
 | `madlib` | Fill in template placeholders |
 | `json-schema` | Generate JSON schema from data |
