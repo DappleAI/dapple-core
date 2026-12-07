@@ -8703,12 +8703,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxiarc-core"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7105e98c1e12eb2d8a4e003419455b13747f5b31d02740f451f5413491d1cf84"
+dependencies = [
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "oxiarc-deflate"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e60be269260ace329e30e5b78d100bc044f569d199ae10b214a8d53ea972c5b"
 dependencies = [
- "oxiarc-core",
+ "oxiarc-core 0.3.3",
+]
+
+[[package]]
+name = "oxiarc-deflate"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e1fff603e1bd7c3afd1b480fc4343dd27be81cf23c8ef04e408a4494dc8ff22"
+dependencies = [
+ "oxiarc-core 0.4.2",
 ]
 
 [[package]]
@@ -8794,16 +8812,18 @@ dependencies = [
 
 [[package]]
 name = "oximedia-aaf"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64c9989b7b412c61e8076ba4c1e80d7aaa5f09750ed1820d52a151ef24bff37d"
+checksum = "3a5925274b941d4f3d6757f062693ad31cc44a6b15a35a3d625366f0c2368aa6"
 dependencies = [
  "bitflags 2.13.0",
  "byteorder",
  "bytes",
  "chrono",
- "oximedia-core 0.1.8",
+ "memmap2",
+ "oximedia-core 0.2.1",
  "oximedia-timecode",
+ "rayon",
  "serde",
  "thiserror 2.0.18",
  "uuid 1.29.3",
@@ -8818,7 +8838,7 @@ dependencies = [
  "oxifft 0.3.2",
  "oximedia-audio 0.1.8",
  "oximedia-core 0.1.8",
- "oximedia-graph",
+ "oximedia-graph 0.1.8",
  "oximedia-metering",
  "rayon",
  "serde",
@@ -8861,9 +8881,9 @@ checksum = "f29a5970934788683e2eeebd9355d06c6ed3ee158a176a18d7fb45bddd2dc75c"
 dependencies = [
  "bytes",
  "jpeg-decoder",
- "oxiarc-deflate",
+ "oxiarc-deflate 0.3.3",
  "oximedia-core 0.1.8",
- "oximedia-io",
+ "oximedia-io 0.1.8",
  "png 0.18.1",
  "rayon",
  "thiserror 2.0.18",
@@ -8871,20 +8891,38 @@ dependencies = [
 ]
 
 [[package]]
-name = "oximedia-container"
-version = "0.1.8"
+name = "oximedia-codec"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a42efe15b8927cc7cabceea41935753a298c5d08fe36fa0586e591a27ad26de"
+checksum = "a525a4ed018d3ed3aeebd553cffe0eb7c5a925976df8c06b4bd6ea2f519cbd0f"
+dependencies = [
+ "bytes",
+ "md-5 0.11.0",
+ "oxiarc-deflate 0.4.2",
+ "oximedia-core 0.2.1",
+ "oximedia-io 0.2.1",
+ "oximedia-simd",
+ "rayon",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "oximedia-container"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "207c0d5e2f0c2c51a9f12fcc6f68b0bf577573aba03fdc8b761bf0c1094f41eb"
 dependencies = [
  "async-trait",
  "bitflags 2.13.0",
  "bytes",
  "md-5 0.11.0",
  "nom 8.0.0",
- "oximedia-core 0.1.8",
- "oximedia-io",
+ "oximedia-core 0.2.1",
+ "oximedia-io 0.2.1",
  "thiserror 2.0.18",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -8913,13 +8951,13 @@ dependencies = [
 
 [[package]]
 name = "oximedia-edl"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afd5b58c8e5129001cf5039247086318899e95f6e9fa502c5485697e6b9a7914"
+checksum = "0fb90d62555715deea8edfb6644f5e398aa50f363fb2c96b09975e2a43d745ae"
 dependencies = [
  "bitflags 2.13.0",
  "nom 8.0.0",
- "oximedia-core 0.1.8",
+ "oximedia-core 0.2.1",
  "oximedia-timecode",
  "rayon",
  "serde",
@@ -8936,8 +8974,24 @@ dependencies = [
  "bytes",
  "fontdue",
  "oximedia-audio 0.1.8",
- "oximedia-codec",
+ "oximedia-codec 0.1.8",
  "oximedia-core 0.1.8",
+ "thiserror 2.0.18",
+ "tokio",
+]
+
+[[package]]
+name = "oximedia-graph"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4336b66bcd66a484c287f5de9040288bfed96bfd3e820bb7f605ac3630c8bb6"
+dependencies = [
+ "bytes",
+ "fontdue",
+ "oximedia-audio 0.2.1",
+ "oximedia-codec 0.2.1",
+ "oximedia-core 0.2.1",
+ "rayon",
  "thiserror 2.0.18",
  "tokio",
 ]
@@ -8951,6 +9005,18 @@ dependencies = [
  "async-trait",
  "bytes",
  "oximedia-core 0.1.8",
+ "tokio",
+]
+
+[[package]]
+name = "oximedia-io"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "550d892a0d21329ab01979417c74e2ddfac8f3d046c8ad23d94cbd9815a12bd4"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "oximedia-core 0.2.1",
  "tokio",
 ]
 
@@ -8983,39 +9049,69 @@ dependencies = [
 ]
 
 [[package]]
-name = "oximedia-timecode"
-version = "0.1.8"
+name = "oximedia-simd"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "884ca7419528798241c7b2c09264c70092ddda94bbbf984e7b2d6be5e6bc15d9"
+checksum = "454c8301a208c9416e9bbc15573b34ecfa4ad803bf6af41df9338dceea9946ae"
+
+[[package]]
+name = "oximedia-timecode"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39e695d1849e0a65f6c3ee2ca60d5052c33dfcc2e52225adabb7bd87593e2814"
 dependencies = [
- "oximedia-audio 0.1.8",
- "oximedia-core 0.1.8",
+ "oximedia-audio 0.2.1",
+ "oximedia-core 0.2.1",
  "serde",
 ]
 
 [[package]]
 name = "oximedia-timeline"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a7bb69e53413952e7be0e95d1552e46e2ef76914c70776aae016415b4f0719e"
+checksum = "a21c1328791fb33c092e50db6b87c8db827147d1486d8aa79bccefe360afcff4"
 dependencies = [
  "async-trait",
  "chrono",
  "dashmap",
  "oximedia-aaf",
- "oximedia-audio 0.1.8",
+ "oximedia-audio 0.2.1",
  "oximedia-container",
- "oximedia-core 0.1.8",
+ "oximedia-core 0.2.1",
  "oximedia-edl",
- "oximedia-graph",
+ "oximedia-graph 0.2.1",
+ "oxixml-quickxml-compat",
  "parking_lot",
- "quick-xml 0.40.1",
  "rayon",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
  "tokio",
  "uuid 1.29.3",
+]
+
+[[package]]
+name = "oxixml-quickxml-compat"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e06d32611a6014e2208b64e0054b6c7661a839df15f018d02b720d02ea31806"
+dependencies = [
+ "oxixml-xml",
+]
+
+[[package]]
+name = "oxixml-support"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "822ab227407d022b23cba7e0f58d9dcb31851636983f6b9852c69fa2b658bd52"
+
+[[package]]
+name = "oxixml-xml"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0397a4a82dc1e65bc2392afdac9a4a134f2a7d1acedf461ecfeee3464a6ea52c"
+dependencies = [
+ "oxixml-support",
 ]
 
 [[package]]
