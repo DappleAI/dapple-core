@@ -206,8 +206,6 @@ impl SecurityPolicy {
         // Dapple prompt commands
         allowed.insert("prompt".to_string());
         allowed.insert("prompt send".to_string());
-        allowed.insert("prompt retry".to_string());
-        allowed.insert("prompt reset".to_string());
 
         // Value-slot binding commands (envelope-delivery handle resolution)
         allowed.insert("binding".to_string());

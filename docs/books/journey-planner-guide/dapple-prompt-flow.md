@@ -150,7 +150,7 @@ The runtime adds Dapple's own commands to standard Nushell. See [Custom Nushell 
 
 | Command | Description |
 |---------|-------------|
-| `prompt send`, `prompt retry`, `prompt reset` | Run a prompt through the conduit |
+| `prompt send` | Run a prompt through the conduit |
 | `document render` | Render Markdown to PDF and HTML assets |
 | `dataset open`, `dataset schema` | Read a dataset binding's rows or schema |
 | `binding open` | Resolve an envelope-delivered binding |

@@ -40,16 +40,16 @@ Task scripts do not set any of this; the runtime does.
 |----------|-------------|
 | `name` | Local name of a prompt bound to the current task |
 
-Sends the pipeline input to the conduit, which resolves the model, renders the prompt and its context frames, and calls the backend. Returns the response text for LLM prompts, or a record (`asset_id`, `duration_seconds`, `sample_rate`, `text`) for TTS prompts. Every call is stored as a prompt response linked to the attempt.
+Sends the pipeline input to the conduit, which resolves the model, renders the prompt and its context frames, and calls the backend. Returns a record. For LLM prompts it holds `text` (the reply), `input_tokens`, `output_tokens`, `latency_ms`, `model` and `request_id`; for TTS prompts, the stored audio asset (`asset_id`, `asset_kind`, `mime_type`, `content_length`, `duration_seconds`, `sample_rate`, `text`). Every call is stored as a prompt response linked to the attempt.
 
 ```nushell
 let input = $in
 let notes = $input.bindings.notes
-let summary = ($notes | prompt send "summarize-notes")
-{ payload: { summary: $summary } }
+let reply = ($notes | prompt send "summarize-notes")
+{ payload: { summary: $reply.text }, signals: {} }
 ```
 
-`prompt retry` and `prompt reset` are registered but not implemented: `prompt retry` always raises an error ("requires state tracking (not yet implemented)") and `prompt reset` does nothing. To try again, call `prompt send` again.
+Each `prompt send` is independent: there is no conversation state to reset. To try again, call `prompt send` again.
 
 ## madlib - Masked Language Model Fill
 

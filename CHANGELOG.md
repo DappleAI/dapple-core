@@ -17,6 +17,13 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 - `dapple-admin migrate` applies the database migrations without `sqlx-cli`.
 - `EMBEDDING_BACKEND=stub` makes conduit serve stub embeddings with no model files.
 
+### Removed
+
+- The `prompt retry` and `prompt reset` task commands. `prompt retry` always failed and
+  `prompt reset` did nothing. A guide whose script calls either is now rejected when it is
+  ingested. To try a prompt again, call `prompt send` again; to retry a step, create a new
+  dispatch ([#89]).
+
 ### Fixed
 
 - The database image (`assets/docker/prompt-db`) is back on PostgreSQL 18. A
@@ -133,3 +140,4 @@ First public release of Dapple Core under the Apache-2.0 license.
 [#62]: https://github.com/DappleAI/dapple-core/issues/62
 [#63]: https://github.com/DappleAI/dapple-core/pull/63
 [#64]: https://github.com/DappleAI/dapple-core/pull/64
+[#89]: https://github.com/DappleAI/dapple-core/issues/89

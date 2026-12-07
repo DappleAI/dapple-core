@@ -2,8 +2,6 @@
 //!
 //! Usage:
 //!   prompt send "name"  - Execute a prompt by name
-//!   prompt retry        - Retry the last prompt
-//!   prompt reset        - Reset the LLM context
 
 use nu_engine::command_prelude::*;
 
@@ -30,8 +28,6 @@ impl Command for PromptCommand {
 
 Subcommands:
   prompt send <name>  - Execute a prompt by its local name
-  prompt retry        - Retry the last prompt with optional new input
-  prompt reset        - Reset the LLM context for this step
 
 Environment Variables:
   DAPPLE_METADATA - Contains attempt_id, playbook_task_id, and other context
@@ -39,9 +35,6 @@ Environment Variables:
 Example:
   # Execute a prompt named "summarize" and collect the response
   $input | prompt send "summarize" | str join
-
-  # Retry the last prompt with new input
-  $new_input | prompt retry
 "#
     }
 

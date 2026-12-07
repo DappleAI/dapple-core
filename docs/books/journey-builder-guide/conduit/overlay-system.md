@@ -114,7 +114,7 @@ let summary = ($notes | prompt send "summarize-notes")
 { payload: { summary: $summary } }
 ```
 
-Do not catch the error and return a placeholder payload: the attempt would be recorded as `ok` and the step's computed outputs extracted from the placeholder. `prompt retry` is not implemented (it always raises an error); to try again, call `prompt send` again.
+Do not catch the error and return a placeholder payload: the attempt would be recorded as `ok` and the step's computed outputs extracted from the placeholder. To try again within the script, call `prompt send` again.
 
 ## Best Practices for Production
 

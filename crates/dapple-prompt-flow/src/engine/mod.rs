@@ -550,6 +550,28 @@ let rows = ([{n: 1} {n: 2}] | where {|r| $r.n > 1 } | each {|r| { label: $"row (
             .expect("ordinary nested guide code must still validate");
     }
 
+    /// `prompt retry` and `prompt reset` were registered but never worked, and
+    /// were removed. A script that still calls one must be rejected at
+    /// validation (ingest), not fall through to the `prompt` parent command.
+    #[test]
+    fn test_rejects_removed_prompt_subcommands() {
+        let engine = StepEngine::new();
+        for script in [
+            "prompt retry",
+            "$in | prompt retry",
+            "prompt reset",
+            "let x = (prompt retry); { payload: $x, signals: {} }",
+        ] {
+            assert!(
+                engine.validate_script(script).is_err(),
+                "should be rejected: {script}"
+            );
+        }
+        engine
+            .validate_script(r#"{ payload: ("hi" | prompt send "greet"), signals: {} }"#)
+            .expect("prompt send still validates");
+    }
+
     #[test]
     fn test_json_to_nu_conversion() {
         let json = serde_json::json!({
