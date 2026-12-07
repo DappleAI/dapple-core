@@ -1968,7 +1968,7 @@ dependencies = [
  "http-body-util",
  "log",
  "oximedia-analysis",
- "oximedia-core 0.1.8",
+ "oximedia-core 0.2.1",
  "oximedia-mir",
  "oximedia-timeline",
  "serde",
