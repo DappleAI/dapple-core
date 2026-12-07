@@ -87,7 +87,8 @@ pub trait LlmBackend: Send + Sync {
 pub struct LlmConfig {
     pub anthropic_api_key: Option<String>,
     pub anthropic_default_model: Option<String>,
-    pub openai_api_key: Option<String>,
+    /// Hugging Face download token. Selects the legacy Candle backend when that
+    /// is compiled in; on its own it does not make a model available.
     pub hf_token: Option<String>,
     /// mistral.rs GGUF model repo (e.g. "bartowski/Mistral-7B-Instruct-v0.3-GGUF")
     /// When set, registers MistralRsBackend instead of legacy Candle backend
@@ -102,11 +103,10 @@ impl LlmConfig {
     /// Load configuration from environment variables
     pub fn from_env() -> Self {
         Self {
-            anthropic_api_key: std::env::var("ANTHROPIC_API_KEY").ok(),
-            anthropic_default_model: std::env::var("ANTHROPIC_DEFAULT_MODEL").ok(),
-            openai_api_key: std::env::var("OPENAI_API_KEY").ok(),
-            hf_token: std::env::var("HF_TOKEN").ok(),
-            mistralrs_model_id: std::env::var("MISTRALRS_MODEL_ID").ok(),
+            anthropic_api_key: non_blank(std::env::var("ANTHROPIC_API_KEY").ok()),
+            anthropic_default_model: non_blank(std::env::var("ANTHROPIC_DEFAULT_MODEL").ok()),
+            hf_token: non_blank(std::env::var("HF_TOKEN").ok()),
+            mistralrs_model_id: non_blank(std::env::var("MISTRALRS_MODEL_ID").ok()),
             stub_fallback: std::env::var("LLM_BACKEND")
                 .map(|v| v.eq_ignore_ascii_case("stub"))
                 .unwrap_or(false),
@@ -115,11 +115,20 @@ impl LlmConfig {
 
     /// Check if any real backend is configured
     pub fn has_any_backend(&self) -> bool {
-        self.anthropic_api_key.is_some()
-            || self.openai_api_key.is_some()
-            || self.hf_token.is_some()
-            || self.mistralrs_model_id.is_some()
+        self.anthropic_api_key.is_some() || self.mistralrs_model_id.is_some() || self.uses_candle()
     }
+
+    /// Whether [`LlmService::new`] registers the legacy Candle backend. Model
+    /// selection must agree with it: a model with no registered backend is
+    /// answered by the stub.
+    pub fn uses_candle(&self) -> bool {
+        cfg!(feature = "candle") && self.mistralrs_model_id.is_none() && self.hf_token.is_some()
+    }
+}
+
+/// Treat a blank variable (`HF_TOKEN=` in an env file) as unset.
+fn non_blank(value: Option<String>) -> Option<String> {
+    value.filter(|v| !v.trim().is_empty())
 }
 
 /// LLM service for executing prompts
@@ -146,7 +155,7 @@ impl LlmService {
             backends.push(Box::new(MistralRsBackend::from_env()));
         }
         #[cfg(feature = "candle")]
-        if config.mistralrs_model_id.is_none() && config.hf_token.is_some() {
+        if config.uses_candle() {
             log::info!("Mistral Candle backend configured (lazy-loaded)");
             backends.push(Box::new(MistralBackend::from_env()));
         }
@@ -203,5 +212,18 @@ impl LlmService {
                 log::error!("Backend warmup failed: {}", e);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::non_blank;
+
+    #[test]
+    fn blank_variables_count_as_unset() {
+        assert_eq!(non_blank(None), None);
+        assert_eq!(non_blank(Some("".into())), None);
+        assert_eq!(non_blank(Some("  ".into())), None);
+        assert_eq!(non_blank(Some("key".into())), Some("key".into()));
     }
 }

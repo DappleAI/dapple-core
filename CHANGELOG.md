@@ -33,6 +33,11 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 - Guide ingest no longer reports `embeddings_generated: true` when conduit's embedding
   service answers 503. No embeddings are written in that case, so the response now says
   `embeddings_generated: false` with an `embeddings_error` naming the 503.
+- Conduit no longer answers from the stub model when `HF_TOKEN` is the only model setting.
+  A standard build treated the token as a local Mistral model it couldn't run, so steps
+  succeeded with an echo of the prompt. Those prompts now fail with an error naming the
+  settings to use, unless `LLM_BACKEND=stub` is set. Blank model settings, such as
+  `HF_TOKEN=`, count as unset.
 
 ## [0.1.0] - 2026-11-30
 
