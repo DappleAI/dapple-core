@@ -8659,12 +8659,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxiarc-core"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7105e98c1e12eb2d8a4e003419455b13747f5b31d02740f451f5413491d1cf84"
+dependencies = [
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "oxiarc-deflate"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e60be269260ace329e30e5b78d100bc044f569d199ae10b214a8d53ea972c5b"
 dependencies = [
- "oxiarc-core",
+ "oxiarc-core 0.3.3",
+]
+
+[[package]]
+name = "oxiarc-deflate"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e1fff603e1bd7c3afd1b480fc4343dd27be81cf23c8ef04e408a4494dc8ff22"
+dependencies = [
+ "oxiarc-core 0.4.2",
 ]
 
 [[package]]
@@ -8767,14 +8785,14 @@ dependencies = [
 
 [[package]]
 name = "oximedia-analysis"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6763bc1263ab7bdcab50cf0bb9ab72887c5013ad94d080203ce43397c18f7f2c"
+checksum = "46d6eb6174887f550bab8614e314803966283ec0081e879637fe98d2d1d27f8f"
 dependencies = [
- "oxifft 0.3.2",
- "oximedia-audio 0.1.8",
- "oximedia-core 0.1.8",
- "oximedia-graph",
+ "oxifft 0.4.2",
+ "oximedia-audio 0.2.1",
+ "oximedia-core 0.2.1",
+ "oximedia-graph 0.2.1",
  "oximedia-metering",
  "rayon",
  "serde",
@@ -8817,10 +8835,27 @@ checksum = "f29a5970934788683e2eeebd9355d06c6ed3ee158a176a18d7fb45bddd2dc75c"
 dependencies = [
  "bytes",
  "jpeg-decoder",
- "oxiarc-deflate",
+ "oxiarc-deflate 0.3.3",
  "oximedia-core 0.1.8",
- "oximedia-io",
+ "oximedia-io 0.1.8",
  "png 0.18.1",
+ "rayon",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
+name = "oximedia-codec"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a525a4ed018d3ed3aeebd553cffe0eb7c5a925976df8c06b4bd6ea2f519cbd0f"
+dependencies = [
+ "bytes",
+ "md-5 0.11.0",
+ "oxiarc-deflate 0.4.2",
+ "oximedia-core 0.2.1",
+ "oximedia-io 0.2.1",
+ "oximedia-simd",
  "rayon",
  "thiserror 2.0.18",
  "tracing",
@@ -8838,7 +8873,7 @@ dependencies = [
  "md-5 0.11.0",
  "nom 8.0.0",
  "oximedia-core 0.1.8",
- "oximedia-io",
+ "oximedia-io 0.1.8",
  "thiserror 2.0.18",
  "tokio",
 ]
@@ -8892,8 +8927,24 @@ dependencies = [
  "bytes",
  "fontdue",
  "oximedia-audio 0.1.8",
- "oximedia-codec",
+ "oximedia-codec 0.1.8",
  "oximedia-core 0.1.8",
+ "thiserror 2.0.18",
+ "tokio",
+]
+
+[[package]]
+name = "oximedia-graph"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4336b66bcd66a484c287f5de9040288bfed96bfd3e820bb7f605ac3630c8bb6"
+dependencies = [
+ "bytes",
+ "fontdue",
+ "oximedia-audio 0.2.1",
+ "oximedia-codec 0.2.1",
+ "oximedia-core 0.2.1",
+ "rayon",
  "thiserror 2.0.18",
  "tokio",
 ]
@@ -8911,14 +8962,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "oximedia-metering"
-version = "0.1.8"
+name = "oximedia-io"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27e17b4a5c764597411382e5a2dc9784d74e1da0aebaa1d7dc09d602b66c7b3b"
+checksum = "550d892a0d21329ab01979417c74e2ddfac8f3d046c8ad23d94cbd9815a12bd4"
 dependencies = [
- "oxifft 0.3.2",
- "oximedia-audio 0.1.8",
- "oximedia-core 0.1.8",
+ "async-trait",
+ "bytes",
+ "oximedia-core 0.2.1",
+ "tokio",
+]
+
+[[package]]
+name = "oximedia-metering"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a40063d53906566599909e99f2daaa617825c1ff9fb152e9746f5571f3fa1f"
+dependencies = [
+ "oxifft 0.4.2",
+ "oximedia-audio 0.2.1",
+ "oximedia-core 0.2.1",
  "rayon",
  "thiserror 2.0.18",
 ]
@@ -8937,6 +9000,12 @@ dependencies = [
  "serde",
  "thiserror 2.0.18",
 ]
+
+[[package]]
+name = "oximedia-simd"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "454c8301a208c9416e9bbc15573b34ecfa4ad803bf6af41df9338dceea9946ae"
 
 [[package]]
 name = "oximedia-timecode"
@@ -8963,7 +9032,7 @@ dependencies = [
  "oximedia-container",
  "oximedia-core 0.1.8",
  "oximedia-edl",
- "oximedia-graph",
+ "oximedia-graph 0.1.8",
  "parking_lot",
  "quick-xml 0.40.1",
  "rayon",
