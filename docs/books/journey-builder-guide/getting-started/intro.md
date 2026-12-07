@@ -20,19 +20,18 @@ The SDK (`dapple-sdk`) is the primary programmatic interface for querying and ma
 
 ## Platform Overview
 
-dapple-prompt is built as a monorepo with multiple Rust crates:
+dapple-prompt is built as a monorepo with multiple Rust crates. The main ones are:
 
 ```
 crates/
 ├── dapple-prompt-api     # REST API service (Axum)
 ├── dapple-prompt-flow    # Workflow engine (Nushell + dataflow-rs)
-├── dapple-prompt-conduit # LLM routing (Handlebars templates)
+├── dapple-prompt-conduit # LLM routing (Fluent prompt templates)
 ├── dapple-data           # Data access layer (PostgreSQL + SQLx)
 ├── dapple-parser         # Guide content parser (directives, TOML, Fluent, SUMMARY.md)
-├── dapple-render         # PDF rendering with tag filtering and branding
+├── dapple-render         # PDF and HTML rendering (Typst)
 ├── dapple-fluent         # Fluent template parsing, rendering, and modeling
-├── dapple-sdk            # Typed Rust SDK (auto-generated from OpenAPI)
-└── dapple                # CLI utilities
+└── dapple-sdk            # Typed Rust SDK
 ```
 
 ## Core Services
@@ -55,7 +54,7 @@ The guide parsing and transformation crate. Provides:
 
 ### dapple-render
 
-The PDF rendering crate. Provides:
+The PDF and HTML rendering crate, built on Typst. Provides:
 - Tag-based block filtering by audience
 - Render profiles with branding styles (consumer, technical, internal)
 - Cover page, table of contents, and chapter rendering
@@ -63,7 +62,7 @@ The PDF rendering crate. Provides:
 ### dapple-sdk
 
 The typed Rust SDK. Provides:
-- Auto-generated types from OpenAPI spec (via typify)
+- The same DTO types the server uses (`dapple-types`)
 - Three auth methods: API token, Bearer JWT, Ed25519 service token
 - Resource clients for all API endpoints
 - Non-standard endpoints: multipart ingest, binary PDF render, streaming assets
@@ -73,14 +72,14 @@ The typed Rust SDK. Provides:
 The workflow execution engine. Features:
 - Nushell script execution in sandboxed environment
 - Step-by-step task orchestration
-- Directive system for conditional execution, retry, and branching
+- A directive system for conditional execution, retry and branching (not yet evaluated on live dispatches, see [#28](https://github.com/DappleAI/dapple-core/issues/28))
 - Integration with dataflow-rs
 
 ### dapple-prompt-conduit
 
 The LLM routing service. Provides:
 - Multi-backend support (Anthropic, Mistral, local)
-- Handlebars template rendering
+- Prompt templates with `$variable` placeholders
 - Model resolution via inference profiles
 - Overlay configuration system
 

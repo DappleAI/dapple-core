@@ -58,11 +58,11 @@ This guide is designed for:
 |-------|---------|
 | `dapple-prompt-api` | REST API service (Axum handlers, routes, guide ingest) |
 | `dapple-prompt-flow` | Workflow engine (Nushell integration, dataflow-rs) |
-| `dapple-prompt-conduit` | LLM routing service (Handlebars, multi-backend) |
+| `dapple-prompt-conduit` | LLM routing service (Fluent prompt templates, multi-backend) |
 | `dapple-data` | Data access layer (PostgreSQL, SQLx, models) |
 | `dapple-parser` | Guide content parser (directives, TOML, Fluent, SUMMARY.md) |
-| `dapple-render` | PDF rendering (tag filtering, branding styles) |
-| `dapple-sdk` | Typed Rust SDK (auto-generated from OpenAPI, three auth methods) |
+| `dapple-render` | PDF and HTML rendering with Typst (tag filtering, branding styles) |
+| `dapple-sdk` | Typed Rust SDK (shares its types with the server, three auth methods) |
 | `dapple-fluent` | Fluent template parsing, rendering, and modeling |
 
 ## Related Guides

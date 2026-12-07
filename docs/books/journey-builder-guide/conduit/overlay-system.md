@@ -20,11 +20,11 @@ let visible_slots = overlay_service
 
 Visible slots are injected into the template context as `_visible_slots`:
 
-```handlebars
-{{#each _visible_slots}}
-Available slot: {{this}}
-{{/each}}
+```text
+Available slots: $_visible_slots
 ```
+
+This renders as a JSON array of slot names.
 
 ## Binding Blinders (task-context filter)
 
