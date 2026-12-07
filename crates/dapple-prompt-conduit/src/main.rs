@@ -135,13 +135,14 @@ async fn main() {
     if !llm_config.has_any_backend() {
         if llm_config.stub_fallback {
             log::warn!(
-                "No LLM API keys configured; LLM_BACKEND=stub, so prompts are answered by \
+                "No LLM backend configured; LLM_BACKEND=stub, so prompts are answered by \
                  the stub model. Set ANTHROPIC_API_KEY for real answers."
             );
         } else {
             log::warn!(
-                "No LLM API keys configured: prompts without an inference profile will fail. \
-                 Set ANTHROPIC_API_KEY, or LLM_BACKEND=stub to answer from the stub model."
+                "No LLM backend configured: prompts without an inference profile will fail. \
+                 Set ANTHROPIC_API_KEY, MISTRALRS_MODEL_ID for a local model, or \
+                 LLM_BACKEND=stub to answer from the stub model."
             );
         }
     }

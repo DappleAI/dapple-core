@@ -174,7 +174,7 @@ impl ModelService {
 }
 
 /// Environment-based default model: Anthropic (API key, fast) > mistral.rs
-/// (local GGUF) > Candle Mistral (legacy) > the stub model if `LLM_BACKEND=stub`
+/// (local GGUF) > Candle Mistral (legacy, if compiled in) > the stub model if `LLM_BACKEND=stub`
 /// > error.
 fn env_default_model(config: &LlmConfig) -> Result<ModelConfig, ConduitError> {
     if config.anthropic_api_key.is_some() {
@@ -207,7 +207,7 @@ fn env_default_model(config: &LlmConfig) -> Result<ModelConfig, ConduitError> {
             max_tokens: Some(2048),
         });
     }
-    if config.hf_token.is_some() {
+    if config.uses_candle() {
         log::debug!("Using Mistral Candle backend (legacy, env default)");
         return Ok(ModelConfig {
             lineage_key: "mistral".to_string(),
@@ -227,8 +227,8 @@ fn env_default_model(config: &LlmConfig) -> Result<ModelConfig, ConduitError> {
         return Ok(ModelConfig::default());
     }
     Err(ConduitError::LlmError(
-        "No LLM backend available. Set ANTHROPIC_API_KEY for Claude or HF_TOKEN for Mistral, \
-             or LLM_BACKEND=stub to answer from the stub model."
+        "No LLM backend available. Set ANTHROPIC_API_KEY for Claude, MISTRALRS_MODEL_ID for a \
+             local model, or LLM_BACKEND=stub to answer from the stub model."
             .to_string(),
     ))
 }
@@ -250,6 +250,34 @@ mod tests {
         };
         let model = env_default_model(&config).expect("stub model");
         assert_eq!(model.lineage_key, "stub");
+    }
+
+    /// `HF_TOKEN` only downloads models. Without the `candle` feature it
+    /// registers no backend, so choosing Mistral because of it would send the
+    /// prompt to the stub and return an echo as if it were a real answer.
+    #[cfg(not(feature = "candle"))]
+    #[test]
+    fn hf_token_alone_does_not_select_a_model() {
+        let config = LlmConfig {
+            hf_token: Some("hf_token".into()),
+            ..LlmConfig::default()
+        };
+        assert!(!config.has_any_backend());
+        assert!(env_default_model(&config).is_err());
+    }
+
+    #[cfg(feature = "candle")]
+    #[test]
+    fn hf_token_selects_mistral_when_candle_is_built_in() {
+        let config = LlmConfig {
+            hf_token: Some("hf_token".into()),
+            ..LlmConfig::default()
+        };
+        assert!(config.has_any_backend());
+        assert_eq!(
+            env_default_model(&config).expect("model").lineage_key,
+            "mistral"
+        );
     }
 
     #[test]

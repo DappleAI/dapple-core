@@ -688,7 +688,7 @@ def setup_llm_secret [] {
         log info "ANTHROPIC_API_KEY not set — Claude backend will not be available"
     }
     if ($hf_token | is-empty) {
-        log info "HF_TOKEN not set — Mistral local backend will not be available"
+        log info "HF_TOKEN not set — gated Hugging Face models will not download"
     }
     if ($openai_key | is-empty) {
         log info "OPENAI_API_KEY not set — image generation [gpt-image] will not be available"
@@ -699,7 +699,7 @@ def setup_llm_secret [] {
 
     if ($anthropic_key | is-empty) and ($hf_token | is-empty) and ($openai_key | is-empty) and ($fal_key | is-empty) {
         log warning "No LLM keys set — no backends will be available"
-        log warning "Set HF_TOKEN for Mistral, ANTHROPIC_API_KEY for Claude, OPENAI_API_KEY for images, or FAL_AUTH_KEY for Fal media in ~/.env"
+        log warning "Set ANTHROPIC_API_KEY for Claude, OPENAI_API_KEY for images, or FAL_AUTH_KEY for Fal media in ~/.env"
         return
     }
 
