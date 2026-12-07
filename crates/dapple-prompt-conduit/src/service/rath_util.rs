@@ -14,12 +14,16 @@
 //!    bytes — Fal returns a hosted URL for most models, so a `Url` result costs
 //!    one extra HTTP GET. (OpenAI TTS returns raw bytes directly, so the audio
 //!    path needs no resolver.)
+//! 4. Waiting for queued jobs ([`wait_for_job`]): rath submits a job and checks
+//!    it once per call, so the polling loop is ours.
 
 use crate::error::ConduitError;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rath::images::ImageData;
 use rath::video::VideoData;
-use rath::RathError;
+use rath::{JobStatus, RathError};
+use std::future::Future;
+use std::time::Duration;
 
 /// Environment variable the conduit reads the Fal API key from.
 ///
@@ -108,6 +112,31 @@ pub fn video_err(e: RathError) -> ConduitError {
 /// Map a rath error into a conduit TTS error.
 pub fn tts_err(e: RathError) -> ConduitError {
     ConduitError::TtsError(format!("rath tts error: {e}"))
+}
+
+/// Default time between checks of a queued job.
+pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(5);
+
+/// Check a queued job every `interval` until it finishes, returning its output.
+///
+/// A failed job and a failed check both end the wait. There is no overall
+/// deadline, and dropping the future doesn't cancel the provider's job.
+pub async fn wait_for_job<T, F>(
+    interval: Duration,
+    mut poll: impl FnMut() -> F,
+) -> Result<T, RathError>
+where
+    F: Future<Output = Result<JobStatus<T>, RathError>>,
+{
+    loop {
+        match poll().await? {
+            JobStatus::Queued { .. } | JobStatus::Running { .. } => {
+                tokio::time::sleep(interval).await;
+            }
+            JobStatus::Succeeded(output) => return Ok(output),
+            JobStatus::Failed(error) => return Err(error),
+        }
+    }
 }
 
 /// Resolve a rath image result into raw bytes, fetching the URL when the
@@ -244,5 +273,84 @@ mod tests {
         assert_eq!(decode_base64("aGk=").unwrap(), b"hi");
         assert_eq!(decode_base64("data:image/png;base64,aGk=").unwrap(), b"hi");
         assert!(decode_base64("").is_err());
+    }
+}
+
+/// A fake Fal queue for the media backends' tests.
+#[cfg(test)]
+pub mod fake_fal {
+    use axum::{extract::State, http::Uri, routing::any, Json, Router};
+    use serde_json::{json, Value};
+    use std::sync::{Arc, Mutex};
+
+    struct Fal {
+        base: String,
+        statuses: Mutex<std::vec::IntoIter<Value>>,
+        result: Value,
+        calls: Mutex<Vec<String>>,
+        submitted: Mutex<Value>,
+    }
+
+    /// The recorded request paths, in order.
+    pub struct Calls(Arc<Fal>);
+
+    impl Calls {
+        pub fn count(&self, suffix: &str) -> usize {
+            let calls = self.0.calls.lock().unwrap();
+            calls.iter().filter(|path| path.ends_with(suffix)).count()
+        }
+
+        /// The last submitted model input.
+        pub fn submitted(&self) -> Value {
+            self.0.submitted.lock().unwrap().clone()
+        }
+    }
+
+    /// Serve one job for `model` that reports `statuses` in turn, then `result`.
+    /// `BASE` in `result` becomes the server's address; `/media` serves bytes.
+    /// Returns the model URL to request.
+    pub async fn serve(model: &str, statuses: Vec<Value>, result: &str) -> (String, Calls) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let fal = Arc::new(Fal {
+            statuses: Mutex::new(statuses.into_iter()),
+            result: serde_json::from_str(&result.replace("BASE", &base)).unwrap(),
+            calls: Mutex::default(),
+            submitted: Mutex::default(),
+            base: base.clone(),
+        });
+        // Fal's queue routes use only the model's owner and app.
+        let app: String = model.split('/').take(2).collect::<Vec<_>>().join("/");
+        let job = format!("/{app}/requests/job-1");
+        let submit = {
+            let job = job.clone();
+            move |State(fal): State<Arc<Fal>>, uri: Uri, Json(input): Json<Value>| async move {
+                fal.calls.lock().unwrap().push(uri.path().to_string());
+                *fal.submitted.lock().unwrap() = input;
+                let url = format!("{}{job}", fal.base);
+                Json(json!({
+                    "request_id": "job-1",
+                    "status_url": format!("{url}/status"),
+                    "response_url": url,
+                }))
+            }
+        };
+        let status = |State(fal): State<Arc<Fal>>, uri: Uri| async move {
+            fal.calls.lock().unwrap().push(uri.path().to_string());
+            let next = fal.statuses.lock().unwrap().next();
+            Json(next.expect("polled after the job finished"))
+        };
+        let result = |State(fal): State<Arc<Fal>>| async move { Json(fal.result.clone()) };
+        let media = || async { ([("content-type", "audio/mpeg")], "media-bytes") };
+        let router = Router::new()
+            .route(&format!("/{model}"), any(submit))
+            .route(&format!("{job}/status"), any(status))
+            .route(&job, any(result))
+            .route("/media", any(media))
+            .with_state(fal.clone());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        // Any variable cargo sets will do as the API key.
+        let url = format!("fal:///{model}?base_url={base}&api_key_env=CARGO_PKG_NAME");
+        (url, Calls(fal))
     }
 }
