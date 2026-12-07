@@ -26,11 +26,10 @@ pub enum ConduitError {
     #[error("LLM context too long: {tokens} tokens exceeds limit of {limit}")]
     ContextTooLong { tokens: u32, limit: u32 },
 
-    #[error("No LLM backend configured for engine {maker_key}/{engine_key}")]
-    NoBackendConfigured {
-        maker_key: String,
-        engine_key: String,
-    },
+    /// No configured LLM backend can run the prompt. The message names the
+    /// settings to change.
+    #[error("{0}")]
+    NoBackendConfigured(String),
 
     #[error("internal error: {0}")]
     Internal(String),
@@ -115,16 +114,11 @@ impl IntoResponse for ConduitError {
                     false,
                 )
             }
-            ConduitError::NoBackendConfigured {
-                maker_key,
-                engine_key,
-            } => {
-                log::error!("No LLM backend configured for {}/{}", maker_key, engine_key);
-                (
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    format!("No backend available for {}/{}", maker_key, engine_key),
-                    false,
-                )
+            ConduitError::NoBackendConfigured(msg) => {
+                log::error!("{}", msg);
+                // Internal surface, surface the real cause (same rationale as
+                // ImageError). Retrying can't help until the settings change.
+                (StatusCode::SERVICE_UNAVAILABLE, msg.clone(), false)
             }
             ConduitError::Internal(msg) => {
                 log::error!("Internal error: {}", msg);

@@ -156,6 +156,10 @@ pub async fn handle_prompt(
         return handle_mlm_prompt(state, req, model, request_id, start).await;
     }
 
+    // Fail before the stream starts if nothing can run this model. Errors inside
+    // the stream are reported as retryable, and retrying can't fix a missing setting.
+    state.llm_service.backend_for(&model)?;
+
     // Clone state values for use in the async stream
     let pool = Arc::clone(&state.pool);
 

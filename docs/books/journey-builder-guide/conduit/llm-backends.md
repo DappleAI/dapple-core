@@ -11,22 +11,17 @@ The conduit supports multiple LLM backends, selected based on `lineage_key` and 
 | Anthropic | `claude-3-5`, `claude-4-6` / `anthropic` | Claude models via API | `ANTHROPIC_API_KEY` |
 | mistral.rs | `mistral`, `local` / `self-hosted` | Local inference on the CPU | `MISTRALRS_MODEL_ID` |
 | Candle (legacy) | `mistral`, `local` / `self-hosted` | Local inference on CPU or GPU | A build with the `candle`, `cuda` or `metal` feature, plus `HF_TOKEN` |
-| Stub | (any unmatched) | Echo backend for testing | None (always available) |
+| Stub | `stub` | Echo backend for testing | None. `LLM_BACKEND=stub` makes it answer every model when no real backend is configured |
 
 ## Backend Selection
 
 The `LlmService` iterates through registered backends and selects the first one that supports the model configuration:
 
 ```rust
-// LlmService selects backend by checking supports() method
-for backend in &self.backends {
-    if backend.supports(&model) {
-        return backend.execute_streaming(&prompt, &model).await;
-    }
-}
-// Fall back to stub if no backend matches
-self.fallback.execute_streaming(&prompt, &model).await
+self.backend_for(&model)?.execute_streaming(&prompt, &model).await
 ```
+
+If no backend supports the model, for example when an inference profile names Claude and `ANTHROPIC_API_KEY` isn't set, the prompt fails with a 503 that names the model and the settings to use. It isn't retried. The stub answers only if the model is `stub`, or if `LLM_BACKEND=stub` is set and no real backend is configured.
 
 ## Anthropic Backend
 
@@ -87,7 +82,7 @@ These variables have no effect on mistral.rs.
 
 ## Stub Backend
 
-Echoes input for testing. Always available as fallback.
+Echoes input for testing. It answers when the model is `stub`, or for any model when `LLM_BACKEND=stub` is set and no real backend is configured.
 
 ```json
 {

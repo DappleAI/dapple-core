@@ -54,7 +54,7 @@ The conduit supports multiple LLM backends, selected based on the `lineage_key` 
 | Local (mistral.rs) | `mistral`, `local` | `MISTRALRS_MODEL_ID` set to a GGUF model repo |
 | Stub | `stub` | None (always available, echoes input for testing) |
 
-If an inference profile picks a model with no matching backend, the conduit falls back to the stub backend. With no profile and no configured model, the prompt fails unless `LLM_BACKEND=stub` is set.
+If an inference profile picks a model with no configured backend, the prompt fails with an error naming the model and the settings to use. A prompt with no profile fails the same way when no model is configured. With `LLM_BACKEND=stub` and no real model configured, the stub answers both.
 
 ---
 

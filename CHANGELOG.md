@@ -38,6 +38,12 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
   succeeded with an echo of the prompt. Those prompts now fail with an error naming the
   settings to use, unless `LLM_BACKEND=stub` is set. Blank model settings, such as
   `HF_TOKEN=`, count as unset.
+- Conduit no longer answers from the stub model when an inference profile names a model it
+  has no backend for, such as Claude without `ANTHROPIC_API_KEY`. The prompt now fails with
+  an error naming the model and the settings to use. `LLM_BACKEND=stub` still answers any
+  model, but only when no real model is configured.
+- When no model can run a prompt, the reason reaches the task's error. It used to appear only
+  in conduit's log, behind a generic "LLM service error".
 
 ## [0.1.0] - 2026-11-30
 

@@ -135,13 +135,10 @@ let model = state.model_service
 ### Checking Backend Support
 
 ```rust
-for backend in &self.backends {
-    if backend.supports(&model) {
-        return backend.execute_streaming(&prompt, &model).await;
-    }
-}
-// Fall back to stub
-self.fallback.execute_streaming(&prompt, &model).await
+// Errors with NoBackendConfigured (503, not retryable) if nothing can run the model.
+// The stub answers only for lineage "stub", or for any model when LLM_BACKEND=stub
+// is set and no real backend is configured.
+let backend = state.llm_service.backend_for(&model)?;
 ```
 
 ## Embedding Service
