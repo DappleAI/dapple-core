@@ -119,8 +119,7 @@ impl LlmConfig {
     }
 
     /// Whether [`LlmService::new`] registers the legacy Candle backend. Model
-    /// selection must agree with it: a model with no registered backend is
-    /// answered by the stub.
+    /// selection must agree with it: a model with no registered backend fails.
     pub fn uses_candle(&self) -> bool {
         cfg!(feature = "candle") && self.mistralrs_model_id.is_none() && self.hf_token.is_some()
     }
@@ -135,7 +134,9 @@ fn non_blank(value: Option<String>) -> Option<String> {
 /// Routes requests to appropriate backends based on engine configuration
 pub struct LlmService {
     backends: Vec<Box<dyn LlmBackend>>,
-    fallback: Box<dyn LlmBackend>,
+    stub: StubBackend,
+    /// Answer every model from the stub, not just the `stub` lineage.
+    stub_answers_all: bool,
 }
 
 impl LlmService {
@@ -160,18 +161,52 @@ impl LlmService {
             backends.push(Box::new(MistralBackend::from_env()));
         }
 
-        // Stub is always the fallback
-        let fallback = Box::new(StubBackend::new());
+        // LLM_BACKEND=stub only applies when no real backend is configured.
+        let stub_answers_all = config.stub_fallback && backends.is_empty();
 
-        Self { backends, fallback }
+        Self {
+            backends,
+            stub: StubBackend::new(),
+            stub_answers_all,
+        }
     }
 
     /// Create a stub-only LLM service for testing
     pub fn new_stub() -> Self {
         Self {
             backends: Vec::new(),
-            fallback: Box::new(StubBackend::new()),
+            stub: StubBackend::new(),
+            stub_answers_all: true,
         }
+    }
+
+    /// The backend that runs `model`.
+    ///
+    /// An inference profile can name a model this deployment has no backend for.
+    /// That is an error, not a stub answer: the stub echoes the prompt, which a
+    /// step would record as a successful result.
+    pub fn backend_for(&self, model: &ModelConfig) -> Result<&dyn LlmBackend, ConduitError> {
+        if let Some(backend) = self.backends.iter().find(|b| b.supports(model)) {
+            return Ok(backend.as_ref());
+        }
+        if self.stub.supports(model) {
+            return Ok(&self.stub);
+        }
+        if self.stub_answers_all {
+            log::warn!(
+                "No backend for model {} / {} @ {}, answering from the stub model",
+                model.lineage_key,
+                model.tier,
+                model.provider_key
+            );
+            return Ok(&self.stub);
+        }
+        Err(ConduitError::NoBackendConfigured(format!(
+            "No LLM backend configured for model {} / {} @ {}, which the prompt's inference \
+             profile selects. Set ANTHROPIC_API_KEY for Claude models or MISTRALRS_MODEL_ID for \
+             local models, or change the profile.",
+            model.lineage_key, model.tier, model.provider_key
+        )))
     }
 
     /// Execute a rendered prompt and return a stream of [`StreamChunk`]s
@@ -180,29 +215,9 @@ impl LlmService {
         prompt: &RenderedPrompt,
         model: &ModelConfig,
     ) -> Result<TokenStream, ConduitError> {
-        // Find a backend that supports this model
-        for backend in &self.backends {
-            if backend.supports(model) {
-                log::debug!(
-                    "Using backend for model {} / {} @ {}",
-                    model.lineage_key,
-                    model.tier,
-                    model.provider_key
-                );
-                return backend.execute_streaming(prompt, model).await;
-            }
-        }
-
-        // Fall back to stub (useful for testing or when lineage_key = "stub")
-        if model.lineage_key != "stub" {
-            log::warn!(
-                "No backend found for model {} / {} @ {}, using stub",
-                model.lineage_key,
-                model.tier,
-                model.provider_key
-            );
-        }
-        self.fallback.execute_streaming(prompt, model).await
+        self.backend_for(model)?
+            .execute_streaming(prompt, model)
+            .await
     }
 
     /// Eagerly initialize all backends that have heavy startup costs.
@@ -217,7 +232,75 @@ impl LlmService {
 
 #[cfg(test)]
 mod tests {
-    use super::non_blank;
+    use super::{non_blank, LlmConfig, LlmService};
+    use crate::error::ConduitError;
+    use crate::service::model::ModelConfig;
+    use axum::response::IntoResponse;
+
+    fn model(lineage_key: &str, provider_key: &str) -> ModelConfig {
+        ModelConfig {
+            lineage_key: lineage_key.into(),
+            provider_key: provider_key.into(),
+            ..ModelConfig::default()
+        }
+    }
+
+    /// An inference profile can name Claude on a deployment with no key. That
+    /// must fail, and the reason must reach the caller, not only the log.
+    #[tokio::test]
+    async fn model_without_a_backend_fails_with_the_reason() {
+        let service = LlmService::new(&LlmConfig::default());
+        let err = service
+            .backend_for(&model("claude-4-6", "anthropic"))
+            .err()
+            .expect("no backend");
+        assert!(matches!(err, ConduitError::NoBackendConfigured(_)));
+
+        let response = err.into_response();
+        assert_eq!(response.status(), 503);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let message = body["error"].as_str().unwrap();
+        assert!(message.contains("claude-4-6"), "{message}");
+        assert!(message.contains("ANTHROPIC_API_KEY"), "{message}");
+        assert_eq!(body["retryable"], false);
+    }
+
+    #[test]
+    fn stub_setting_answers_any_model_when_nothing_else_is_configured() {
+        let service = LlmService::new(&LlmConfig {
+            stub_fallback: true,
+            ..LlmConfig::default()
+        });
+        assert!(service
+            .backend_for(&model("claude-4-6", "anthropic"))
+            .is_ok());
+    }
+
+    /// The Docker quick start always sets LLM_BACKEND=stub, so a real key has to
+    /// switch the stub off for other models too.
+    #[test]
+    fn stub_setting_is_ignored_once_a_real_backend_is_configured() {
+        let service = LlmService::new(&LlmConfig {
+            anthropic_api_key: Some("test-key".into()),
+            stub_fallback: true,
+            ..LlmConfig::default()
+        });
+        assert!(service
+            .backend_for(&model("claude-4-6", "anthropic"))
+            .is_ok());
+        assert!(service
+            .backend_for(&model("mistral", "self-hosted"))
+            .is_err());
+    }
+
+    #[test]
+    fn stub_model_can_be_selected_by_name() {
+        let service = LlmService::new(&LlmConfig::default());
+        assert!(service.backend_for(&ModelConfig::default()).is_ok());
+    }
 
     #[test]
     fn blank_variables_count_as_unset() {
