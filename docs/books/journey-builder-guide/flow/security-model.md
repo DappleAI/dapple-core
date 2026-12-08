@@ -2,163 +2,74 @@
 
 > **Audience:** Backend Developers · Platform Engineers
 
-The StepEngine enforces security policies to prevent dangerous operations in Nushell scripts.
+The StepEngine limits what a Nushell script from a guide can do. A script works on values; anything outside the script goes through a Dapple command.
 
 ## Security Modes
 
 | Mode | Description |
 |------|-------------|
-| **Permissive** (default) | Allows all internal Nushell commands; blocks external commands |
-| **Allowlist** | Only allows explicitly listed commands |
+| **Allowlist** (default) | Only the listed commands, and commands the script defines itself |
+| **Permissive** | Internal Nushell commands, except those always blocked. Not for scripts from guides |
+
+Guide ingest and task runs both use the default policy, so a script that ingests also passes the check when it runs.
+
+## The Standard Allowlist
+
+`STANDARD_COMMANDS` in `crates/dapple-prompt-flow/src/engine/security.rs` is the list. It holds:
+
+- The language: `let`, `def`, `if`, `match`, `for`, `try`, `error make` and so on
+- Commands on lists, records, tables, text, numbers, dates and bytes
+- Conversions and data formats (`into int`, `from json`, `to csv`)
+- `path` commands that only work on the name, such as `path basename`
+- Every Dapple command
+
+These are left out:
+
+| Left out | Examples |
+|----------|----------|
+| Files | `open`, `save`, `ls`, `glob`, `rm`, `path exists`, `into sqlite` |
+| Network | `http get`, `port` |
+| System information | `sys host`, `ps`, `whoami` |
+| State and work outside the script | `job spawn`, `stor open`, `load-env`, `with-env` |
+| Command names computed at run time | `run-internal`, which `%$name` uses |
 
 ## Always Blocked
 
-Regardless of mode, these are always blocked:
+These are blocked in both modes:
 
 | Operation | Error |
 |-----------|-------|
 | External commands (`^curl`, `^ls`) | `ExternalCommandNotAllowed` |
-| Environment mutation | `EnvMutationNotAllowed` |
-| Plugin commands | `PluginNotAllowed` |
-| Oversized metadata | `DisallowedCommand` (with size message) |
+| Built-ins that start a process (`run-external`, `exec`, `start`) | `DisallowedCommand` |
+| Built-ins that load code from a file (`source`, `use`, `overlay use`) | `DisallowedCommand` |
 
-## Allowlist Commands (Standard)
+No plugins are registered, so nothing raises `PluginNotAllowed` today.
 
-When using allowlist mode, these commands are permitted:
+## How It Is Enforced
 
-### Core Language
+1. **Before a run**, `SecurityPolicy::validate_ast` walks the parsed script, including closures, subexpressions and the bodies of commands it defines. It also rejects redirecting to a file (`o> file`) unless `save` is allowed, with `FileRedirectionNotAllowed`, and setting an environment variable (`$env.NAME = ...`) unless `load-env` is allowed, with `EnvMutationNotAllowed`. Dapple commands read their settings from the environment.
+2. **During a run**, forbidden commands are not there. `SecurityPolicy::restrict_engine` replaces each one with a stub that fails and hides its name.
 
-- `if`, `else`, `match`, `for`, `while`, `loop`
-- `break`, `continue`, `return`, `try`, `catch`
-- `def`, `let`, `mut`, `const`
-
-### Data Manipulation
-
-- `echo`, `print`, `get`, `select`, `reject`, `where`
-- `each`, `par-each`, `reduce`, `fold`, `flatten`, `transpose`
-- `group-by`, `sort-by`, `uniq`, `uniq-by`
-- `first`, `last`, `take`, `skip`, `drop`, `reverse`
-- `length`, `range`, `enumerate`, `zip`, `merge`
-- `insert`, `update`, `upsert`, `append`, `prepend`
-- `wrap`, `unwrap`, `default`, `compact`
-
-### String Operations
-
-- `str`, `str join`, `str trim`, `str length`, `str replace`
-- `str substring`, `str contains`, `str starts-with`, `str ends-with`
-- `str index-of`, `str upcase`, `str downcase`, `str capitalize`
-- `split`, `split row`, `split column`, `lines`, `parse`, `format`, `fill`
-
-### Type Conversions
-
-- `into`, `into string`, `into int`, `into float`, `into bool`
-- `into record`, `into binary`
-
-### JSON/Data Format
-
-- `from json`, `to json`, `from csv`, `to csv`
-- `from yaml`, `to yaml`, `from toml`, `to toml`
-
-### Math
-
-- `math`, `math abs`, `math ceil`, `math floor`, `math round`
-- `math sqrt`, `math sum`, `math avg`, `math min`, `math max`
-
-### Comparison/Logic
-
-- `is-empty`, `is-not-empty`, `all`, `any`, `not`
-
-### Date/Time
-
-- `date now`, `date to-record`
-
-### Utility
-
-- `describe`, `metadata`, `debug`, `error make`, `null`, `ignore`, `collect`
-- `headers`, `values`, `columns`, `items`
-
-### Dapple Commands
-
-- `prompt`, `prompt send`
-- `madlib`, `summarize`, `json-schema`
-
-## Security Validation
-
-The security policy validates the AST before execution:
-
-```rust
-pub struct SecurityPolicy {
-    mode: SecurityMode,
-    allowed_commands: HashSet<String>,
-}
-
-impl SecurityPolicy {
-    pub fn validate(&self, block: &Block) -> Result<(), SecurityError> {
-        for pipeline in &block.pipelines {
-            for element in &pipeline.elements {
-                self.validate_element(element)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn validate_element(&self, element: &PipelineElement) -> Result<(), SecurityError> {
-        match element {
-            PipelineElement::External { .. } => {
-                Err(SecurityError::ExternalCommandNotAllowed)
-            }
-            PipelineElement::Expression(expr) => {
-                self.validate_expression(expr)
-            }
-            // ...
-        }
-    }
-}
-```
-
-## Error Types
-
-```rust
-pub enum SecurityError {
-    /// External command (^cmd) attempted
-    ExternalCommandNotAllowed(String),
-
-    /// Environment mutation attempted
-    EnvMutationNotAllowed,
-
-    /// Plugin command attempted
-    PluginNotAllowed(String),
-
-    /// Command not in allowlist
-    DisallowedCommand(String),
-}
-```
+Redirection and assignment are syntax and not commands, so only the first step covers them.
 
 ## Configuration
 
-Security policy is configured per-StepEngine:
+The policy is set per `StepEngine`:
 
 ```rust
-let policy = SecurityPolicy::builder()
-    .mode(SecurityMode::Allowlist)
-    .allow_commands(STANDARD_ALLOWLIST)
-    .allow_custom(&["my-custom-cmd"])
-    .build();
+// The standard allowlist
+let engine = StepEngine::new();
 
-let engine = StepEngine::new(policy);
+// A shorter list, for code that runs its own scripts
+let commands = ["from csv", "headers"].map(String::from).into();
+let engine = StepEngine::with_policy(SecurityPolicy::new_with_allowlist(commands, 0));
 ```
 
-## Best Practices
+The second argument is the largest metadata, in bytes, a run accepts.
 
-### For Task Authors
+## Changing the List
 
-1. **Use built-in commands** — Avoid needing external tools
-2. **Don't mutate environment** — Use parameters instead
-3. **Handle data transformations in Nushell** — Avoid shell escapes
-
-### For Platform Operators
-
-1. **Use Allowlist mode in production** — Permissive is for development
-2. **Audit custom commands** — Review before adding to allowlist
-3. **Monitor blocked attempts** — Log security violations
-4. **Update allowlist conservatively** — New commands need review
+- **A new Dapple command** must be added. A test fails until it is.
+- **A Nushell command** belongs on the list only if it cannot reach anything outside the script. Check its flags and the types it accepts too.
+- **When a guide needs something else**, write a Dapple command that does that one thing.
+- **When upgrading Nushell**, check new commands against `BLOCKED_COMMANDS`, and check that listed commands have not gained file or network access.

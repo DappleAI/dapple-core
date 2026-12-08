@@ -13,12 +13,14 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 This release adds a Docker quick start, two more example guides, a documentation site and
 fixed choices for pick controls, and moves task scripts to Nushell 0.117.
 
-**Upgrading from 0.1.0:** there are no database migrations. Three changes can make a guide that
+**Upgrading from 0.1.0:** there are no database migrations. Four changes can make a guide that
 used to run fail:
 
 - Scripts that call `prompt retry` or `prompt reset` are rejected at ingest.
 - Task scripts now run on Nushell 0.117, which removes some syntax and changes how some
   expressions are read. The Nushell entry under Changed lists the edits to make.
+- Scripts that use files, the network or other commands outside the new command list are
+  rejected at ingest. If the guide is already ingested, the task fails when it runs.
 - Prompts with no usable model now fail. Some of them used to get an echo of the prompt from
   the stub model.
 
@@ -68,6 +70,13 @@ used to run fail:
 - The README, the architecture overview and the guide-authoring docs now match how the engine
   works. Thanks to [@iyazici00] for correcting the prompt placeholder and overlay
   docs ([#82], [#84], [#85], [#98], [#99], [#102], [#103]).
+- Task scripts can call only Nushell commands that work on data, every Dapple command, and
+  commands they define themselves. Files (including `o> file`), the network, system
+  information, background jobs and setting `$env` are no longer available. A guide whose
+  script uses them is rejected when it is ingested, and one that is already ingested fails
+  when that task runs. The flow guide's
+  [security policy](docs/books/journey-planner-guide/dapple-prompt-flow.md#security-policy)
+  has the details.
 
 ### Removed
 
@@ -75,6 +84,11 @@ used to run fail:
   `prompt reset` did nothing. A guide whose script calls either is now rejected when it is
   ingested. To try a prompt again, call `prompt send` again; to retry a step, create a new
   dispatch ([#89]).
+
+### Security
+
+- The task script policy is checked for every command and expression in a script, and
+  commands it doesn't allow are also removed from the script engine.
 
 ### Fixed
 

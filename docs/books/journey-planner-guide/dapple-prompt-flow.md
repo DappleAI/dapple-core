@@ -128,19 +128,28 @@ The runtime provides nothing else: no input or output files, no working director
 
 ## Security Policy
 
-The runtime checks every script when it is parsed and rejects dangerous operations before anything runs. Dispatches run in **permissive** mode: every internal Nushell command and every Dapple command is available.
+The runtime checks every script when a guide is ingested and again before it runs. A script may use:
 
-### Always Blocked
+- Nushell commands that work on values: lists, records and tables, text, numbers, dates, conversions, and data formats such as JSON, CSV, YAML and TOML.
+- Every Dapple command.
+- Commands the script defines itself with `def`.
 
-These are always blocked:
+`STANDARD_COMMANDS` in `crates/dapple-prompt-flow/src/engine/security.rs` is the full list.
+
+### Not Available
 
 | Operation | Error |
 |-----------|-------|
-| External commands (`^curl`, `^ls`) | `ExternalCommandNotAllowed` |
-| Environment mutation | `EnvMutationNotAllowed` |
-| Plugin commands | `PluginNotAllowed` |
+| External commands (`^curl`, `^ls`) | `External commands are not permitted` |
+| Files (`open`, `save`, `ls`, `rm`, `path exists`) | `Command 'open' is not allowed by security policy` |
+| Redirecting to a file (`o> file`) | `Redirecting output to a file is not permitted` |
+| Setting environment variables (`$env.NAME = ...`) | `Environment mutation is not permitted` |
+| Network (`http get`, `port`) | `Command 'http get' is not allowed by security policy` |
+| System information and background jobs (`sys host`, `ps`, `job spawn`) | `Command 'ps' is not allowed by security policy` |
+| Code in other files (`source`, `use`) | `Command 'source' is not allowed by security policy` |
+| Command names computed at run time (`%$name`) | `Command 'run-internal' is not allowed by security policy` |
 
-A task therefore cannot shell out, set `$env`, or load plugins. Anything that needs the network or a model goes through a Dapple command.
+Anything that needs a file, the network or a model goes through a Dapple command. Read an uploaded spreadsheet with `dataset open`, for example.
 
 ---
 

@@ -160,7 +160,8 @@ impl StepEngine {
 
     pub fn with_policy(policy: SecurityPolicy) -> Self {
         // Create default nushell context with core language commands
-        let engine_state = create_default_context();
+        let mut engine_state = create_default_context();
+        security::reserve_run_keyword(&mut engine_state);
 
         // Register standard commands from nu-command (str, each, where, math, etc.)
         let mut engine_state = nu_command::add_shell_command_context(engine_state);
@@ -168,9 +169,9 @@ impl StepEngine {
         // Register custom dapple commands (prompt, prompt send, etc.)
         crate::commands::register_dapple_commands(&mut engine_state);
 
-        // Replace built-ins that task scripts must not call. Goes last: for a repeated
-        // name, nushell resolves to the latest registration.
-        security::register_blocked_builtins(&mut engine_state);
+        // Take away the commands the policy forbids. Goes last, so that it sees every
+        // command and its replacements are the latest registrations.
+        policy.restrict_engine(&mut engine_state);
 
         Self {
             engine_state,
@@ -193,13 +194,8 @@ impl StepEngine {
         let mut working_set = StateWorkingSet::new(&self.engine_state);
         let block = parse(&mut working_set, None, script.as_bytes(), false);
 
-        if !working_set.parse_errors.is_empty() {
-            let errors: Vec<String> = working_set
-                .parse_errors
-                .iter()
-                .map(|e| e.to_string())
-                .collect();
-            return Err(NuError::Parse(errors.join("; ")));
+        if let Some(error) = self.security_policy.parse_failure(&working_set) {
+            return Err(error);
         }
 
         self.security_policy.validate_ast(&block, &working_set)?;
@@ -227,14 +223,11 @@ impl StepEngine {
         let block = parse(&mut working_set, None, script.as_bytes(), false);
 
         // Check for parse errors
-        if !working_set.parse_errors.is_empty() {
-            let errors: Vec<String> = working_set
-                .parse_errors
-                .iter()
-                .map(|e| e.to_string())
-                .collect();
-            self.error_cache.insert(hash, errors.join("; "));
-            return Err(NuError::Parse(errors.join("; ")));
+        if let Some(error) = self.security_policy.parse_failure(&working_set) {
+            if let NuError::Parse(message) = &error {
+                self.error_cache.insert(hash, message.clone());
+            }
+            return Err(error);
         }
 
         // Validate against security policy. The working set is what makes the
@@ -408,6 +401,9 @@ pub fn nu_value_to_json(value: &NuValue) -> JsonValue {
 }
 
 #[cfg(test)]
+mod policy_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use nu_protocol::shell_error::eval_block_with_input::EvalBlockWithInputError;
@@ -454,28 +450,6 @@ mod tests {
             .validate_script("let x = -(^curl https://example.com | length)")
             .expect_err("an external call inside `-(…)` must be rejected");
         assert!(is_external_rejection(&err), "got {err:?}");
-    }
-
-    #[test]
-    fn test_blocked_builtins_are_rejected() {
-        let err = StepEngine::new()
-            .validate_script("[1] | each {|x| generate completions git }")
-            .expect_err("a blocked built-in must fail validation");
-        assert!(
-            matches!(err, NuError::Security(SecurityError::DisallowedCommand(_))),
-            "got {err:?}"
-        );
-
-        // A name computed at run time is only known once the script runs.
-        let err = StepEngine::new()
-            .execute_script(
-                "{ payload: (%('generate completions') git), signals: {} }",
-                &serde_json::json!({}),
-                None,
-            )
-            .expect_err("a blocked built-in must not run");
-        assert!(format!("{err}").contains("CommandNotFound"), "got {err:?}");
-        assert_eq!(err.error_class(), NuErrorClass::Deterministic);
     }
 
     /// Every guide task opens by reading its bindings off `$in`, and that one

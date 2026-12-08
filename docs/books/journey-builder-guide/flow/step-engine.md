@@ -57,13 +57,14 @@ In the live path, `execute_dispatch` registers a new `NuFunction::default()` for
 
 ## Security Policy
 
-`SecurityPolicy` (`engine/security.rs`) has two modes, `Permissive` (the default) and `Allowlist`. What the AST walk actually enforces today:
+`SecurityPolicy` (`engine/security.rs`) has two modes, `Allowlist` (the default, with `STANDARD_COMMANDS`) and `Permissive`. See [Security Model](./security-model.md). In short:
 
+- **Only allowed commands run.** The check before a run rejects other commands, and the engine replaces them with stubs that fail, so they cannot be reached by a name computed at run time either.
 - **External commands are rejected** in both modes, wherever they appear: top level, inside closures (`each {|r| ... }`), subexpressions, blocks, row conditions and the `Collect` wrapper Nushell puts around any script that reads `$in`. The error names the command and line: ``External commands are not permitted: `and` on line 12``. A line that starts with `and` or `or` is the usual cause: Nushell parses it as a call to an external command.
 - **Plugins are not available**: the engine registers no plugin commands, so plugin management commands do not exist for a script.
-- **Environment changes do not leak**: each evaluation gets a fresh `Stack`, so anything a script sets in `$env` is discarded when it returns.
+- **Scripts cannot set `$env`** under the default policy. In any mode, environment changes do not leak: each evaluation gets a fresh `Stack`, so anything a script sets in `$env` is discarded when it returns.
 
-The policy also defines `EnvMutationNotAllowed` and `PluginNotAllowed` errors and an allowlist (`new_with_standard_allowlist`), but the current walk does not raise those errors or consult the allowlist when it visits a command call. Do not rely on them.
+The policy also defines a `PluginNotAllowed` error, but nothing raises it today.
 
 ## Contract Validation
 
