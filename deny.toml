@@ -1,10 +1,12 @@
-# cargo-deny configuration — dependency license policy.
+# cargo-deny configuration — dependency license and security advisory policy.
 #
 # Run locally:  cargo deny check licenses
-# CI runs the same check (.github/workflows/license-check.yml).
+#               cargo deny check -W unmaintained advisories
+# CI runs the same checks (.github/workflows/license-check.yml and
+# .github/workflows/advisory-check.yml).
 #
-# Policy: this repo is Apache-2.0, so every dependency must be available under
-# a license compatible with redistributing it in an Apache-2.0 project. Strong
+# License policy: this repo is Apache-2.0, so every dependency must be available
+# under a license compatible with redistributing it in an Apache-2.0 project. Strong
 # copyleft (GPL/LGPL/AGPL) is NOT on the list; dual-licensed crates offering
 # one of them as an alternative (self_cell "Apache-2.0 OR GPL-2.0-only", r-efi
 # "MIT OR Apache-2.0 OR LGPL-2.1-or-later") resolve to the permissive option.
@@ -13,6 +15,35 @@
 
 [graph]
 all-features = true
+
+[advisories]
+# Known advisories that need a larger upgrade. Each reason names the upgrade
+# that removes the entry; delete the entry with that upgrade. A new advisory
+# should be fixed by updating the crate. Add it here only if that can't be done
+# yet, and keep the reason to the upgrade it is waiting for.
+ignore = [
+  # calamine
+  { id = "RUSTSEC-2026-0436", reason = "Waiting for the nushell 0.117 upgrade" },
+  { id = "RUSTSEC-2026-0628", reason = "Waiting for a nushell release with calamine 0.39 or later" },
+  # libsqlite3-sys
+  { id = "RUSTSEC-2026-0459", reason = "Waiting for the nushell 0.117 upgrade" },
+  # quick-xml
+  { id = "RUSTSEC-2026-0194", reason = "Waiting for upgrades of the crates that depend on versions before 0.41" },
+  { id = "RUSTSEC-2026-0195", reason = "Waiting for upgrades of the crates that depend on versions before 0.41" },
+  # rsa, crypto-bigint, curve25519-dalek
+  { id = "RUSTSEC-2023-0071", reason = "Waiting for the jsonwebtoken 12, ed25519-dalek 3 and k256 0.14 upgrades" },
+  { id = "RUSTSEC-2026-0387", reason = "Waiting for the jsonwebtoken 12, ed25519-dalek 3 and k256 0.14 upgrades" },
+  { id = "RUSTSEC-2026-0620", reason = "Waiting for the jsonwebtoken 12, ed25519-dalek 3 and k256 0.14 upgrades" },
+  # zip
+  { id = "RUSTSEC-2026-0367", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0368", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0369", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0429", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0545", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0546", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0547", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+  { id = "RUSTSEC-2026-0548", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
+]
 
 [licenses]
 confidence-threshold = 0.9
