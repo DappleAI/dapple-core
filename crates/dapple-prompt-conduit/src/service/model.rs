@@ -226,8 +226,8 @@ fn env_default_model(config: &LlmConfig) -> Result<ModelConfig, ConduitError> {
         log::warn!("LLM_BACKEND=stub and no model key: answering from the stub model");
         return Ok(ModelConfig::default());
     }
-    Err(ConduitError::LlmError(
-        "No LLM backend available. Set ANTHROPIC_API_KEY for Claude, MISTRALRS_MODEL_ID for a \
+    Err(ConduitError::NoBackendConfigured(
+        "No LLM backend configured. Set ANTHROPIC_API_KEY for Claude, MISTRALRS_MODEL_ID for a \
              local model, or LLM_BACKEND=stub to answer from the stub model."
             .to_string(),
     ))

@@ -2,9 +2,9 @@
 //!
 //! Replaces the hand-rolled LTX backend. Video is reached through rath's
 //! provider-agnostic `VideoClient` with Fal as the provider — the LTX-Video
-//! model "moved over" to Fal's queue. rath's `generate_video` submits the job
-//! and polls to completion (a clip takes minutes), so the calling handler holds
-//! the SSE stream open for the poll. The model slug and all Fal-model-specific
+//! model "moved over" to Fal's queue. The backend submits the job and polls it
+//! to completion (a clip takes minutes), so the calling handler holds the SSE
+//! stream open for the poll. The model slug and all Fal-model-specific
 //! knobs (resolution, num_frames, etc.) are authored in the engine_body
 //! (`provider`/`model`/`provider_config` — see `handler/video.rs`).
 //!
@@ -29,7 +29,7 @@ impl RathVideoBackend {
     pub fn new() -> Self {
         Self {
             http: reqwest::Client::new(),
-            poll_interval: Duration::from_secs(5),
+            poll_interval: rath_util::DEFAULT_POLL_INTERVAL,
         }
     }
 
@@ -66,6 +66,23 @@ impl RathVideoBackend {
         }
         (!cfg.is_empty()).then_some(Value::Object(cfg))
     }
+
+    /// Text-to-video request for the model at `url`.
+    ///
+    /// rath's typed `TextToVideo` input only accepts a short list of Fal models,
+    /// which leaves out LTX. Guides can name any Fal model, so Fal gets the prompt
+    /// as native input, which rath sends to the model unchecked.
+    fn video_request(url: &str, prompt: &str) -> VideoRequest {
+        if rath_util::provider_scheme(url) != "fal" {
+            return VideoRequest::new(prompt.to_string(), VideoInput::TextToVideo);
+        }
+        let mut payload = Map::new();
+        if !prompt.is_empty() {
+            payload.insert("prompt".to_string(), Value::from(prompt));
+        }
+        let payload = Value::Object(payload);
+        VideoRequest::new(String::new(), VideoInput::Native { payload })
+    }
 }
 
 impl Default for RathVideoBackend {
@@ -78,18 +95,16 @@ impl Default for RathVideoBackend {
 impl VideoBackend for RathVideoBackend {
     async fn generate(&self, request: &VideoGenRequest) -> Result<VideoGenResult, ConduitError> {
         let url = rath_util::fal_model_url(&request.model);
-        let mut req = VideoRequest::new(request.prompt.clone(), VideoInput::TextToVideo);
+        let mut req = Self::video_request(&url, &request.prompt);
         if let Some(cfg) = Self::provider_config(request) {
             req = req.with_provider_config(cfg);
         }
         let client = VideoOptions::default()
-            .with_poll_interval(self.poll_interval)
             .create(&url)
             .await
             .map_err(rath_util::video_err)?;
-        // `generate_video` submits then polls to completion (Fal queue).
-        let response = client
-            .generate_video(&req)
+        let job = client.submit(&req).await.map_err(rath_util::video_err)?;
+        let response = rath_util::wait_for_job(self.poll_interval, || client.poll(&job))
             .await
             .map_err(rath_util::video_err)?;
         let first = response.videos.first().ok_or_else(|| {
@@ -167,5 +182,53 @@ mod tests {
         let r = req(Some("fal"));
         // No seed, no author config.
         assert!(RathVideoBackend::provider_config(&r).is_none());
+    }
+
+    fn fast_backend() -> RathVideoBackend {
+        RathVideoBackend {
+            poll_interval: Duration::from_millis(1),
+            ..RathVideoBackend::new()
+        }
+    }
+
+    #[tokio::test]
+    async fn generate_polls_the_job_until_it_finishes() {
+        let (model, calls) = rath_util::fake_fal::serve(
+            "fal-ai/ltx-video",
+            vec![
+                json!({ "status": "IN_QUEUE", "queue_position": 1 }),
+                json!({ "status": "IN_PROGRESS" }),
+                json!({ "status": "COMPLETED" }),
+            ],
+            r#"{ "video": { "url": "BASE/media" } }"#,
+        )
+        .await;
+        let mut r = req(None);
+        r.model = model;
+        r.provider_config = Some(json!({ "resolution": "720p" }));
+        let video = fast_backend().generate(&r).await.unwrap();
+        assert_eq!(video.bytes, b"media-bytes");
+        assert_eq!(calls.count("/ltx-video"), 1, "submits the paid job once");
+        assert_eq!(
+            calls.submitted(),
+            json!({ "prompt": r.prompt, "resolution": "720p" })
+        );
+        assert_eq!(calls.count("/status"), 3);
+    }
+
+    #[tokio::test]
+    async fn generate_reports_a_failed_job() {
+        let (model, calls) = rath_util::fake_fal::serve(
+            "fal-ai/ltx-video",
+            vec![json!({ "status": "COMPLETED", "error": "content rejected" })],
+            "{}",
+        )
+        .await;
+        let mut r = req(None);
+        r.model = model;
+        let err = fast_backend().generate(&r).await.expect_err("job failed");
+        assert!(matches!(err, ConduitError::VideoError(_)));
+        assert!(err.to_string().contains("content rejected"), "{err}");
+        assert_eq!(calls.count("/ltx-video"), 1, "never resubmits");
     }
 }
