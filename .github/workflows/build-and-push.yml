@@ -131,6 +131,7 @@ jobs:
           # will skip the build and the tag will point at stale content.
           PATHS=(
             crates
+            vendor
             assets/docker
             .sqlx
             Cargo.toml

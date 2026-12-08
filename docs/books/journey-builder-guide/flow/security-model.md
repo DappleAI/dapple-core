@@ -34,7 +34,7 @@ When using allowlist mode, these commands are permitted:
 
 ### Data Manipulation
 
-- `echo`, `print`, `get`, `select`, `reject`, `where`, `filter`
+- `echo`, `print`, `get`, `select`, `reject`, `where`
 - `each`, `par-each`, `reduce`, `fold`, `flatten`, `transpose`
 - `group-by`, `sort-by`, `uniq`, `uniq-by`
 - `first`, `last`, `take`, `skip`, `drop`, `reverse`
@@ -70,7 +70,7 @@ When using allowlist mode, these commands are permitted:
 
 ### Date/Time
 
-- `date now`, `date format`, `date to-record`
+- `date now`, `date to-record`
 
 ### Utility
 

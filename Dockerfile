@@ -39,6 +39,8 @@ ARG FEATURES=
 RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake clang libclang-dev perl && rm -rf /var/lib/apt/lists/*
 COPY --from=planner /app/recipe.json recipe.json
+# The recipe leaves out [patch] crates outside the workspace.
+COPY vendor vendor
 # Build dependencies - cached by both cargo-chef AND sccache
 # Fix for gemm-common FP16 SIMD on ARM64 (Apple Silicon Docker builds)
 # See: https://github.com/sarah-quinones/gemm/issues/31

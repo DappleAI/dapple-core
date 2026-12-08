@@ -1428,8 +1428,8 @@ async fn guide_prospectus_fetch_keys_match_the_role_vocabulary() {
                 ($sections
                   | where {|s| (($s.section_key? | default "" | into string) | str downcase) == ($k | str downcase) }
                   | where {|s| (($s.text? | default "" | into string) | str trim | str length) > 0 }
-                  | get -i 0)
-            } | where {|m| $m != null } | get -i 0)
+                  | get -o 0)
+            } | where {|m| $m != null } | get -o 0)
             if $hit == null { "" } else { ($hit.text? | default "" | into string) }
         }
         let section_text = {|ks|
@@ -3747,12 +3747,12 @@ async fn fund_sections_reads_a_platform_trust_by_series() {
                     filing_date: $p.filing_date,
                     keys_with_text: ($bodies | each {|s| $s.section_key } | uniq),
                     strategy_chars: (($bodies | where {|s| $s.section_key == "InvestmentStrategy"}
-                                      | get -i 0.text | default "" | str length)),
+                                      | get -o 0.text | default "" | str length)),
                     risks_chars: (($bodies | where {|s| $s.section_key == "InvestmentRisks"}
-                                   | get -i 0.text | default "" | str length)),
+                                   | get -o 0.text | default "" | str length)),
                     chrome: ($bodies | where {|s| $s.text =~ "IDEA: XBRL DOCUMENT" } | length),
-                    tagged_risks: (($p.tagged | get -i S000061203 | default {}
-                                    | get -i risks | default [] | length)),
+                    tagged_risks: (($p.tagged | get -o S000061203 | default {}
+                                    | get -o risks | default [] | length)),
                     warnings: $p.warnings
                 },
                 signals: { ok: true }
@@ -3833,7 +3833,7 @@ async fn fund_sections_walks_back_past_a_filing_with_no_prospectus() {
                     accession: $p.accession,
                     filing_date: $p.filing_date,
                     strategy_chars: (($bodies | where {|s| $s.section_key == "InvestmentStrategy"}
-                                      | get -i 0.text | default "" | str length)),
+                                      | get -o 0.text | default "" | str length)),
                     warnings: $p.warnings
                 },
                 signals: { ok: true }
@@ -4052,7 +4052,7 @@ async fn fund_sections_reads_a_spread_of_mainstream_funds() {
                      --fetch [InvestmentStrategy InvestmentRisks RiskReturn])
             let secs = ($p.funds | each {{|f| $f.sections }} | flatten)
             let body = {{|k| ($secs | where {{|s| $s.section_key == $k and $s.text != null }}
-                              | get -i 0.text | default "" | str length) }}
+                              | get -o 0.text | default "" | str length) }}
             {{
                 payload: {{
                     accession: $p.accession,

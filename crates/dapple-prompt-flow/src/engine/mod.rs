@@ -81,24 +81,13 @@ impl From<SecurityError> for NuError {
 
 /// Classify a `ShellError` by variant. Language-semantics failures (the script disagrees
 /// with its input's shape) are deterministic; everything a custom command raises is
-/// `ShellError::Generic` (every construction site in `commands/`; the struct-variant
-/// `GenericError` it replaced in nushell 0.111 is deprecated but still raised by some
-/// built-ins), which covers conduit, EDGAR, and network failures and therefore stays
-/// transient — both shapes fall through to the TRANSIENT default below. `EvalBlockWithInput` is a wrapper
-/// (e.g. a failure inside an `each` closure): any deterministic source makes the whole
-/// error deterministic.
+/// `ShellError::Generic` (every construction site in `commands/`), which covers conduit,
+/// EDGAR, and network failures and therefore falls through to the TRANSIENT default below.
+/// `EvalBlockWithInput` wraps the error a closure raised (e.g. inside `each`), so it takes
+/// that error's class.
 fn classify_shell_error(e: &ShellError) -> NuErrorClass {
     match e {
-        ShellError::EvalBlockWithInput { sources, .. } => {
-            if sources
-                .iter()
-                .any(|s| classify_shell_error(s) == NuErrorClass::Deterministic)
-            {
-                NuErrorClass::Deterministic
-            } else {
-                NuErrorClass::Transient
-            }
-        }
+        ShellError::EvalBlockWithInput(wrapped) => classify_shell_error(&wrapped.error),
         ShellError::OperatorUnsupportedType { .. }
         | ShellError::OperatorIncompatibleTypes { .. }
         | ShellError::PipelineMismatch { .. }
@@ -125,6 +114,9 @@ fn classify_shell_error(e: &ShellError) -> NuErrorClass {
         | ShellError::IncompatiblePathAccess { .. }
         | ShellError::CantFindColumn { .. }
         | ShellError::ColumnAlreadyExists { .. }
+        | ShellError::ColumnDefinedTwice { .. }
+        | ShellError::DelimiterError { .. }
+        | ShellError::RecursionLimitReached { .. }
         | ShellError::NotAList { .. }
         | ShellError::RecordColsValsMismatch { .. }
         | ShellError::UnsupportedInput { .. }
@@ -175,6 +167,10 @@ impl StepEngine {
 
         // Register custom dapple commands (prompt, prompt send, etc.)
         crate::commands::register_dapple_commands(&mut engine_state);
+
+        // Replace built-ins that task scripts must not call. Goes last: for a repeated
+        // name, nushell resolves to the latest registration.
+        security::register_blocked_builtins(&mut engine_state);
 
         Self {
             engine_state,
@@ -414,6 +410,7 @@ pub fn nu_value_to_json(value: &NuValue) -> JsonValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nu_protocol::shell_error::eval_block_with_input::EvalBlockWithInputError;
     use nu_protocol::shell_error::generic::GenericError;
 
     #[test]
@@ -448,6 +445,37 @@ mod tests {
             err,
             NuError::Security(SecurityError::ExternalCommandNotAllowed { .. })
         )
+    }
+
+    #[test]
+    fn test_rejects_an_external_call_under_a_numeric_negation() {
+        // `-(…)` is an expression as of nushell 0.117; before, it was a string.
+        let err = StepEngine::new()
+            .validate_script("let x = -(^curl https://example.com | length)")
+            .expect_err("an external call inside `-(…)` must be rejected");
+        assert!(is_external_rejection(&err), "got {err:?}");
+    }
+
+    #[test]
+    fn test_blocked_builtins_are_rejected() {
+        let err = StepEngine::new()
+            .validate_script("[1] | each {|x| generate completions git }")
+            .expect_err("a blocked built-in must fail validation");
+        assert!(
+            matches!(err, NuError::Security(SecurityError::DisallowedCommand(_))),
+            "got {err:?}"
+        );
+
+        // A name computed at run time is only known once the script runs.
+        let err = StepEngine::new()
+            .execute_script(
+                "{ payload: (%('generate completions') git), signals: {} }",
+                &serde_json::json!({}),
+                None,
+            )
+            .expect_err("a blocked built-in must not run");
+        assert!(format!("{err}").contains("CommandNotFound"), "got {err:?}");
+        assert_eq!(err.error_class(), NuErrorClass::Deterministic);
     }
 
     /// Every guide task opens by reading its bindings off `$in`, and that one
@@ -696,21 +724,6 @@ let rows = ([{n: 1} {n: 2}] | where {|r| $r.n > 1 } | each {|r| { label: $"row (
     }
 
     #[test]
-    #[allow(deprecated)]
-    fn legacy_generic_error_is_transient() {
-        // The pre-0.111 struct variant is deprecated but nushell built-ins can still
-        // raise it; it must classify exactly like `ShellError::Generic`.
-        let e = ShellError::GenericError {
-            error: "conduit unreachable".into(),
-            msg: "connection refused".into(),
-            span: None,
-            help: None,
-            inner: vec![],
-        };
-        assert_eq!(classify_shell_error(&e), NuErrorClass::Transient);
-    }
-
-    #[test]
     fn unsupported_input_is_deterministic() {
         // The 2026-08-02 incident shape: `math sum` over an empty filtered slice.
         let e = ShellError::UnsupportedInput {
@@ -723,26 +736,54 @@ let rows = ([{n: 1} {n: 2}] | where {|r| $r.n > 1 } | each {|r| { label: $"row (
     }
 
     #[test]
-    fn eval_block_wrapper_takes_worst_of_sources() {
+    fn closure_error_wrapper_takes_the_class_of_its_source() {
         // A failure inside an `each` closure arrives wrapped; classification must
-        // reach the sources. Deterministic source ⇒ deterministic whole …
-        let det = ShellError::EvalBlockWithInput {
-            span: Span::unknown(),
-            sources: vec![ShellError::UnsupportedInput {
-                msg: "m".into(),
-                input: "i".into(),
-                msg_span: Span::unknown(),
-                input_span: Span::unknown(),
-            }],
+        // reach the error the closure raised.
+        let wrap = |error| {
+            EvalBlockWithInputError::wrap(
+                error,
+                Span::test_data(),
+                EvalBlockWithInputError::SOURCE_VALUE,
+            )
         };
+        let det = wrap(ShellError::UnsupportedInput {
+            msg: "m".into(),
+            input: "i".into(),
+            msg_span: Span::unknown(),
+            input_span: Span::unknown(),
+        });
+        assert!(matches!(det, ShellError::EvalBlockWithInput(_)));
         assert_eq!(classify_shell_error(&det), NuErrorClass::Deterministic);
 
-        // … while an all-transient wrapper (e.g. `prompt send` failing inside a
-        // closure) stays transient.
-        let trans = ShellError::EvalBlockWithInput {
-            span: Span::unknown(),
-            sources: vec![ShellError::Generic(GenericError::new_internal("e", "m"))],
-        };
+        // `prompt send` failing inside a closure stays transient.
+        let trans = wrap(ShellError::Generic(GenericError::new_internal("e", "m")));
+        assert!(matches!(trans, ShellError::EvalBlockWithInput(_)));
         assert_eq!(classify_shell_error(&trans), NuErrorClass::Transient);
+    }
+
+    #[test]
+    fn script_errors_raised_by_newer_builtins_are_deterministic() {
+        for script in [
+            "'a b' | split column ' ' x x",
+            "'hello ' | parse 'hello {'",
+            "[1 2] | each {|x| $x / 0 }",
+        ] {
+            let err = StepEngine::new()
+                .execute_script(
+                    &format!("let r = ({script}); {{ payload: $r, signals: {{}} }}"),
+                    &serde_json::json!({}),
+                    None,
+                )
+                .unwrap_err();
+            assert!(matches!(err, NuError::Runtime { .. }), "{script}: {err:?}");
+            assert_eq!(err.error_class(), NuErrorClass::Deterministic, "{err:?}");
+        }
+
+        // Built by hand: recursing to the limit overflows a debug test thread's stack.
+        let e = ShellError::RecursionLimitReached {
+            recursion_limit: 50,
+            span: None,
+        };
+        assert_eq!(classify_shell_error(&e), NuErrorClass::Deterministic);
     }
 }

@@ -17,6 +17,19 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 - `dapple-admin migrate` applies the database migrations without `sqlx-cli`.
 - `EMBEDDING_BACKEND=stub` makes conduit serve stub embeddings with no model files.
 
+### Changed
+
+- Upgraded Nushell from 0.114 to 0.117. Some task scripts need edits:
+  - `filter` is gone; use `where`. `get`, `select` and `reject` no longer take
+    `-i`/`--ignore-errors`; use `-o`/`--optional`.
+  - `not $a == $b` now means `not ($a == $b)`, and `-$x` negates `$x`.
+  - Repeated keys in a record literal, and an unclosed `{` in a `parse` or `format pattern`
+    pattern, are errors.
+  - `from yaml` follows YAML 1.2, so `yes`, `no`, `on` and `off` stay strings.
+
+  The Nushell release notes for
+  [0.115](https://www.nushell.sh/blog/2026-08-15-nushell_v0_115_0.html) onward have the rest.
+
 ### Removed
 
 - The `prompt retry` and `prompt reset` task commands. `prompt retry` always failed and
