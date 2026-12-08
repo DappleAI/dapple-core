@@ -16,7 +16,7 @@ Please give us a reasonable chance to fix the problem before disclosing it publi
 
 ## Supported versions
 
-The project hasn't cut versioned releases yet. Security fixes land on the `main` branch; please check that the problem still exists on the latest `main` before reporting.
+Security fixes land on the `main` branch and go out in the next release. Please check that the problem still exists on the latest `main` before reporting.
 
 ## Scope
 

@@ -14,9 +14,9 @@ Add the SDK to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0" }
+dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.2.0" }
 # Enable optional features as needed:
-# dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0", features = ["tarball", "service-auth"] }
+# dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.2.0", features = ["tarball", "service-auth"] }
 ```
 
 Create a client and start making requests:
@@ -78,7 +78,7 @@ For service-to-service communication. The client signs a token with an Ed25519 p
 Requires the `service-auth` feature:
 
 ```toml
-dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.1.0", features = ["service-auth"] }
+dapple-sdk = { git = "https://github.com/DappleAI/dapple-core", tag = "v0.2.0", features = ["service-auth"] }
 ```
 
 ```rust

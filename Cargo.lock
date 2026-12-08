@@ -1994,7 +1994,7 @@ dependencies = [
 
 [[package]]
 name = "conduit-llm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-stream",
  "axum",
@@ -2011,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "conduit-media-gateway"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "dapple-data",
@@ -2033,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "conduit-onnx"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -2053,7 +2053,7 @@ dependencies = [
 
 [[package]]
 name = "conduit-oximedia"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "dapple-data",
@@ -2527,7 +2527,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "dapple-fluent",
@@ -2552,7 +2552,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-fluent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fluent-syntax-unicode",
  "serde",
@@ -2561,7 +2561,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-hash"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hex",
  "schemars 0.9.0",
@@ -2572,7 +2572,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-parser"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dapple-hash",
  "fluent-syntax-unicode",
@@ -2586,7 +2586,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-prompt-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aide",
  "alloy-primitives",
@@ -2632,7 +2632,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-prompt-conduit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -2677,7 +2677,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-prompt-external-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aide",
  "axum",
@@ -2710,7 +2710,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-prompt-flow"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -2754,7 +2754,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-prompt-mock-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aide",
  "alloy-primitives",
@@ -2779,7 +2779,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "charts-rs",
  "dapple-data",
@@ -2799,7 +2799,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-sdk"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2822,7 +2822,7 @@ dependencies = [
 
 [[package]]
 name = "dapple-types"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dapple-hash",
  "rust_decimal",
