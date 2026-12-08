@@ -190,7 +190,7 @@ fn field<'a>(rec: &'a nu_protocol::Record, key: &str, span: Span) -> Result<&'a 
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn parse_blocks(value: Value, span: Span) -> Result<Vec<CompositeBlock>, ShellError> {
     let items = match value {
-        Value::List { vals, .. } => vals,
+        Value::List { vals, .. } => vals.into_owned(),
         Value::Nothing { .. } => vec![],
         other => {
             return Err(ShellError::Generic(

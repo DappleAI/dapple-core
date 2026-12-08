@@ -19,6 +19,13 @@ crates/fluent-syntax-unicode/
   Modified by DappleAI Co. to accept Unicode identifiers; the changes are
   listed in crates/fluent-syntax-unicode/README.md.
 
+vendor/serde-saphyr/
+  A copy of serde-saphyr 0.0.16 (https://github.com/bourumir-wyngs/serde-saphyr).
+  Licensed under the Apache License, Version 2.0 or the MIT license, at your
+  option (vendor/serde-saphyr/LICENSE-APACHE, LICENSE-MIT).
+  Modified by DappleAI Co. in its Cargo.toml only; the changes are listed in
+  vendor/serde-saphyr/README.md.
+
 crates/dapple-render/assets/fonts/Liberation*.ttf
   Liberation Fonts. Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name
   Liberation. Licensed under the SIL Open Font License, Version 1.1
@@ -29,6 +36,6 @@ crates/dapple-render/assets/fonts/DejaVu*.ttf
   the public domain. Licensed under the Bitstream Vera Fonts license
   (crates/dapple-render/assets/fonts/LICENSE-DejaVu).
 
-Third-party Rust crates pulled in through Cargo.lock are not vendored here;
+Other third-party Rust crates pulled in through Cargo.lock are not vendored here;
 each is distributed under its own license, checked in CI by cargo-deny
 (see deny.toml).

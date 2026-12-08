@@ -8,15 +8,17 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-07
+## [0.2.0] - 2026-12-08
 
 This release adds a Docker quick start, two more example guides, a documentation site and
-fixed choices for pick controls.
+fixed choices for pick controls, and moves task scripts to Nushell 0.117.
 
-**Upgrading from 0.1.0:** there are no database migrations. Two changes can make a guide that
+**Upgrading from 0.1.0:** there are no database migrations. Three changes can make a guide that
 used to run fail:
 
 - Scripts that call `prompt retry` or `prompt reset` are rejected at ingest.
+- Task scripts now run on Nushell 0.117, which removes some syntax and changes how some
+  expressions are read. The Nushell entry under Changed lists the edits to make.
 - Prompts with no usable model now fail. Some of them used to get an echo of the prompt from
   the stub model.
 
@@ -46,9 +48,23 @@ used to run fail:
 
 ### Changed
 
+- Upgraded Nushell from 0.114 to 0.117. Some task scripts need edits:
+  - `filter` is gone; use `where`. `get`, `select` and `reject` no longer take
+    `-i`/`--ignore-errors`; use `-o`/`--optional`.
+  - `not $a == $b` now means `not ($a == $b)`, and `-$x` negates `$x`.
+  - Repeated keys in a record literal, and an unclosed `{` in a `parse` or `format pattern`
+    pattern, are errors.
+  - `from yaml` follows YAML 1.2, so `yes`, `no`, `on` and `off` stay strings.
+
+  The Nushell release notes for
+  [0.115](https://www.nushell.sh/blog/2026-08-15-nushell_v0_115_0.html) onward have the
+  rest ([#114]).
 - The OpenAPI document's `info.version` is now the API's version. It was empty before ([#92]).
 - Upgraded `mistralrs` to 0.8, `rath-rs` to 0.3, `tower-http` to 0.7 and other
-  dependencies ([#66], [#68], [#69], [#70], [#74], [#75], [#76], [#77], [#78], [#79]).
+  dependencies ([#66], [#68], [#69], [#70], [#74], [#75], [#76], [#77], [#78], [#79],
+  [#106], [#107], [#109], [#110]).
+- Updated dependencies that had published security advisories. CI now checks for new
+  ones ([#112], [#113]).
 - The README, the architecture overview and the guide-authoring docs now match how the engine
   works. Thanks to [@iyazici00] for correcting the prompt placeholder and overlay
   docs ([#82], [#84], [#85], [#98], [#99], [#102], [#103]).
@@ -226,4 +242,11 @@ First public release of Dapple Core under the Apache-2.0 license.
 [#103]: https://github.com/DappleAI/dapple-core/pull/103
 [#104]: https://github.com/DappleAI/dapple-core/pull/104
 [#105]: https://github.com/DappleAI/dapple-core/pull/105
+[#106]: https://github.com/DappleAI/dapple-core/pull/106
+[#107]: https://github.com/DappleAI/dapple-core/pull/107
+[#109]: https://github.com/DappleAI/dapple-core/pull/109
+[#110]: https://github.com/DappleAI/dapple-core/pull/110
+[#112]: https://github.com/DappleAI/dapple-core/pull/112
+[#113]: https://github.com/DappleAI/dapple-core/pull/113
+[#114]: https://github.com/DappleAI/dapple-core/pull/114
 [@iyazici00]: https://github.com/iyazici00

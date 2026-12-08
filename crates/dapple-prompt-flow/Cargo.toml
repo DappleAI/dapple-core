@@ -26,11 +26,11 @@ uuid = { version = "1", features = ["serde"] }
 time = { version = "0.3.41", features = ["formatting"] }
 
 # Nushell engine integration
-nu-engine = "0.114"
-nu-protocol = "0.114"
-nu-parser = "0.114"
-nu-cmd-lang = "0.114"
-nu-command = "0.114"
+nu-engine = "0.117"
+nu-protocol = "0.117"
+nu-parser = "0.117"
+nu-cmd-lang = "0.117"
+nu-command = "0.117"
 sha2 = "0.10"
 thiserror = "1.0"
 base64 = "0.22"
@@ -59,7 +59,7 @@ roxmltree = "0.20"
 # Streaming XML for N-PORT (`edgar nport`). A single NPORT-P primary_doc.xml runs
 # ~900 bytes/holding — 3.0 MB for a 3,524-position index fund — and the guide pulls
 # many periods per series, so the holdings parse must be pull-based, not a DOM.
-quick-xml = "0.38"
+quick-xml = "0.41"
 
 # SEC investment-company series/class registry (`edgar fund`) is a 690 KB CSV whose
 # entity names contain commas and quotes; hand-splitting would corrupt them.

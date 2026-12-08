@@ -46,7 +46,7 @@ ed25519-dalek = { version = "2", features = ["pem", "rand_core"] }
 rand = "0.8"
 base64 = "0.22"
 sqlx = { workspace = true, features = ["uuid"] }
-serial_test = "3"
+serial_test = "4"
 # Real-HTTP client used by every lifecycle scenario — every test hits the
 # spawned external-api server over real HTTP rather than going through an
 # in-process `tower::oneshot` shortcut, matching the spawn_app pattern in

@@ -43,8 +43,8 @@
 //!   overwrites the holding's identifier with the swap's reference instrument.
 //!   Guarded by depth-tracking `derivativeInfo`.
 
-use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
+use quick_xml::{Reader, XmlVersion};
 use std::collections::BTreeMap;
 
 /// Text sentinel EDGAR writes for "no value", most heavily on derivative rows.
@@ -335,7 +335,10 @@ fn attrs_of(e: &BytesStart) -> BTreeMap<String, String> {
         .filter_map(Result::ok)
         .filter_map(|a| {
             let key = String::from_utf8_lossy(a.key.local_name().as_ref()).to_string();
-            let val = a.unescape_value().ok()?.to_string();
+            let val = a
+                .normalized_value(XmlVersion::Implicit1_0)
+                .ok()?
+                .to_string();
             Some((key, val))
         })
         .collect()
@@ -468,7 +471,7 @@ pub fn parse_nport(xml: &str) -> Result<NportFiling, String> {
             // fragment and silently truncate every issuer with an `&` in its
             // name (which is most of the mega-caps).
             Ok(Event::Text(t)) => {
-                buf.push_str(&t.xml_content().unwrap_or_default());
+                buf.push_str(&t.xml11_content().unwrap_or_default());
             }
 
             // quick-xml 0.38 surfaces `&amp;` / `&#38;` as their own event
