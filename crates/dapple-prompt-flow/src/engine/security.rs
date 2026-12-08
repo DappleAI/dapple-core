@@ -1,6 +1,6 @@
-use nu_protocol::BlockId;
 use nu_protocol::ast::{Block, Expr, Expression};
-use nu_protocol::engine::StateWorkingSet;
+use nu_protocol::engine::{Call, Command, EngineState, Stack, StateWorkingSet};
+use nu_protocol::{BlockId, Category, PipelineData, ShellError, Signature, SyntaxShape};
 use std::collections::HashSet;
 use thiserror::Error;
 
@@ -19,6 +19,55 @@ pub enum SecurityError {
     EnvMutationNotAllowed,
     #[error("Plugin commands are not permitted")]
     PluginNotAllowed,
+}
+
+/// Built-ins no task script may call, in any [`SecurityMode`].
+///
+/// `generate completions` (new in nushell 0.117) is an interactive-shell tool that writes
+/// completion modules by running the program it is asked about.
+const BLOCKED_BUILTINS: &[&str] = &["generate completions"];
+
+/// Stands in for a built-in in [`BLOCKED_BUILTINS`].
+///
+/// [`SecurityPolicy::validate_ast`] rejects direct calls. This covers `%$name`, where the
+/// name is only known when the script runs.
+#[derive(Clone)]
+struct BlockedBuiltin(&'static str);
+
+impl Command for BlockedBuiltin {
+    fn name(&self) -> &str {
+        self.0
+    }
+
+    fn signature(&self) -> Signature {
+        Signature::build(self.0)
+            .rest("args", SyntaxShape::Any, "Ignored.")
+            .allows_unknown_args()
+            .category(Category::Custom("dapple".into()))
+    }
+
+    fn description(&self) -> &str {
+        "Not available in task scripts."
+    }
+
+    fn run(
+        &self,
+        _engine_state: &EngineState,
+        _stack: &mut Stack,
+        call: &Call,
+        _input: PipelineData,
+    ) -> Result<PipelineData, ShellError> {
+        Err(ShellError::CommandNotFound { span: call.head })
+    }
+}
+
+/// Shadow every built-in in [`BLOCKED_BUILTINS`] with a command that always fails.
+pub(super) fn register_blocked_builtins(engine_state: &mut EngineState) {
+    let mut working_set = StateWorkingSet::new(engine_state);
+    for name in BLOCKED_BUILTINS {
+        working_set.add_decl(Box::new(BlockedBuiltin(name)));
+    }
+    let _ = engine_state.merge_delta(working_set.render());
 }
 
 #[derive(Debug, Clone)]
@@ -91,7 +140,6 @@ impl SecurityPolicy {
         allowed.insert("select".to_string());
         allowed.insert("reject".to_string());
         allowed.insert("where".to_string());
-        allowed.insert("filter".to_string());
         allowed.insert("each".to_string());
         allowed.insert("par-each".to_string());
         allowed.insert("reduce".to_string());
@@ -185,7 +233,6 @@ impl SecurityPolicy {
 
         // Date/time (non-system)
         allowed.insert("date now".to_string());
-        allowed.insert("date format".to_string());
         allowed.insert("date to-record".to_string());
 
         // Utility
@@ -362,7 +409,6 @@ impl SecurityPolicy {
     ) -> Result<(), SecurityError> {
         for pipeline in &block.pipelines {
             for element in &pipeline.elements {
-                // In nu-protocol 0.100, PipelineElement has expr field directly
                 self.validate_expression(&element.expr, working_set, visited)?;
             }
         }
@@ -395,6 +441,10 @@ impl SecurityPolicy {
     ) -> Result<(), SecurityError> {
         match &expr.expr {
             Expr::Call(call) => {
+                let name = working_set.get_decl(call.decl_id).name();
+                if BLOCKED_BUILTINS.contains(&name) {
+                    return Err(SecurityError::DisallowedCommand(name.to_string()));
+                }
                 // For calls, we validate arguments recursively
                 // Command validation happens at parse time with the full working set
                 for arg in &call.arguments {
@@ -442,7 +492,9 @@ impl SecurityPolicy {
                 self.validate_expression(lhs, working_set, visited)?;
                 self.validate_expression(rhs, working_set, visited)
             }
-            Expr::UnaryNot(e) => self.validate_expression(e, working_set, visited),
+            Expr::UnaryNot(e) | Expr::UnaryMinus(e) => {
+                self.validate_expression(e, working_set, visited)
+            }
             Expr::List(items) => {
                 for item in items {
                     self.validate_expression(item.expr(), working_set, visited)?;

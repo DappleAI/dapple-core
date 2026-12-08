@@ -176,7 +176,7 @@ fn parse_uuid(s: &str, span: Span) -> Result<Uuid, ShellError> {
 #[allow(clippy::result_large_err)] // ShellError is large; matches the command API
 fn parse_mix_pieces(value: Value, span: Span) -> Result<Vec<ComposeAvPiece>, ShellError> {
     let items = match value {
-        Value::List { vals, .. } => vals,
+        Value::List { vals, .. } => vals.into_owned(),
         Value::Nothing { .. } => vec![],
         other => {
             return Err(ShellError::Generic(

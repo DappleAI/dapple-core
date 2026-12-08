@@ -23,10 +23,7 @@ all-features = true
 # yet, and keep the reason to the upgrade it is waiting for.
 ignore = [
   # calamine
-  { id = "RUSTSEC-2026-0436", reason = "Waiting for the nushell 0.117 upgrade" },
   { id = "RUSTSEC-2026-0628", reason = "Waiting for a nushell release with calamine 0.39 or later" },
-  # libsqlite3-sys
-  { id = "RUSTSEC-2026-0459", reason = "Waiting for the nushell 0.117 upgrade" },
   # quick-xml
   { id = "RUSTSEC-2026-0194", reason = "Waiting for upgrades of the crates that depend on versions before 0.41" },
   { id = "RUSTSEC-2026-0195", reason = "Waiting for upgrades of the crates that depend on versions before 0.41" },
