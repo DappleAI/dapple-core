@@ -27,7 +27,7 @@ use dapple_data::query::chunks::read_asset_content;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::engine::StepEngine;
+use crate::engine::{StepEngine, security::SecurityPolicy};
 
 use super::{EXTRACTOR_VERSION_DATASET, JOB_KIND_EXTRACT_DATASET};
 
@@ -71,6 +71,23 @@ fn is_xlsx_bytes(bytes: &[u8]) -> bool {
     bytes.len() >= 4 && &bytes[0..4] == b"PK\x03\x04"
 }
 
+/// Allows the commands the scripts in [`parse_dataset_tables`] use. `from xlsx` is not
+/// available to task scripts.
+fn parser_policy() -> SecurityPolicy {
+    let commands = [
+        "decode base64",
+        "each",
+        "from csv",
+        "from xlsx",
+        "headers",
+        "if",
+        "is-empty",
+        "let",
+        "transpose",
+    ];
+    SecurityPolicy::new_with_allowlist(commands.map(String::from).into(), 0)
+}
+
 /// Parse asset bytes into normalized tables via an internal `StepEngine` run.
 /// Content-sniffs xlsx vs CSV. `csv_table_name` names the single CSV table —
 /// production callers (the extractor job and `dataset open`) always pass the
@@ -83,7 +100,7 @@ pub fn parse_dataset_tables(
     bytes: &[u8],
     csv_table_name: &str,
 ) -> Result<Vec<DatasetTable>, String> {
-    let mut engine = StepEngine::new();
+    let mut engine = StepEngine::with_policy(parser_policy());
 
     let out = if is_xlsx_bytes(bytes) {
         let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);

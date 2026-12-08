@@ -164,11 +164,11 @@ afplay output.wav
 The `synth` command in nushell wraps the TTS endpoint:
 
 ```nushell
-# Basic synthesis
-"Hello world" | synth
+# Synthesize with the prompt named "narrator"
+let audio = ("Hello world" | synth "narrator")
 
-# Save to file
-"Hello world" | synth | save audio.wav
+# The audio is stored as an asset
+$audio.asset_id
 ```
 
 ## Local Development

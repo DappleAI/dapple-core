@@ -30,12 +30,25 @@ Until 1.0, minor versions (0.x.0) may contain breaking changes; patch versions w
   The Nushell release notes for
   [0.115](https://www.nushell.sh/blog/2026-08-15-nushell_v0_115_0.html) onward have the rest.
 
+- Task scripts can call only Nushell commands that work on data, every Dapple command, and
+  commands they define themselves. Files (including `o> file`), the network, system
+  information, background jobs and setting `$env` are no longer available. A guide whose
+  script uses them is rejected when it is ingested, and one that is already ingested fails
+  when that task runs. The flow guide's
+  [security policy](docs/books/journey-planner-guide/dapple-prompt-flow.md#security-policy)
+  has the details.
+
 ### Removed
 
 - The `prompt retry` and `prompt reset` task commands. `prompt retry` always failed and
   `prompt reset` did nothing. A guide whose script calls either is now rejected when it is
   ingested. To try a prompt again, call `prompt send` again; to retry a step, create a new
   dispatch ([#89]).
+
+### Security
+
+- The task script policy is checked for every command and expression in a script, and
+  commands it doesn't allow are also removed from the script engine.
 
 ### Fixed
 

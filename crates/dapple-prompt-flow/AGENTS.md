@@ -162,7 +162,7 @@ The `run` operator is NOT a true JSONLogic custom operator. It is handled via AS
    ```rust
    working_set.add_decl(Box::new(my_command::MyCommand));
    ```
-4. Add to security allowlist in `engine/security.rs` if using standard allowlist mode
+4. Add it to `STANDARD_COMMANDS` in `engine/security.rs`; a test fails until you do
 
 ### Adding Custom dataflow Functions
 
@@ -409,13 +409,13 @@ See docs/plans/spreadsheet-dataset-ingest.md.
 
 ## Security Policy
 
-StepEngine enforces security at parse time:
+StepEngine checks each script before running it, and removes forbidden commands from the engine so they cannot run either:
 
-- **Permissive mode** (default) - Allows all internal Nushell commands
-- **Allowlist mode** - Only commands in allowlist permitted
-- **Always blocked**: external commands (rejected at parse time). `EnvMutationNotAllowed` / `PluginNotAllowed` exist in `security.rs` but are never raised: no plugins are registered, and each run gets a fresh `Stack`, so `$env` changes don't persist
+- **Allowlist mode** (default) - Only the commands in `STANDARD_COMMANDS` (`security.rs`), and commands the script defines itself. The nushell commands on it only work on values: no files, network, system information or background jobs. Two things are syntax rather than commands, so validation follows the matching command: redirecting to a file (`o> file`) needs `save`, and setting `$env.X` needs `load-env`. Neither is on the list
+- **Permissive mode** - Allows internal Nushell commands, except those always blocked. Not for scripts from guides
+- **Always blocked**: external commands, and the built-ins in `BLOCKED_COMMANDS` (`security.rs`) that start a process or load code from a file. `PluginNotAllowed` exists but is never raised, because no plugins are registered
 
-When adding new commands, consider whether they should be in the standard allowlist (`engine/security.rs`).
+A new Dapple command must go on `STANDARD_COMMANDS`. Add a nushell command only if it cannot reach anything outside the script; for anything else, write a Dapple command that does the one thing needed. Code that runs its own scripts, like `extractors/dataset.rs`, passes its own short allowlist. When upgrading nushell, check its new commands against `BLOCKED_COMMANDS`.
 
 ## Workflow / Prompt Flow (dapple-prompt-flow)
 

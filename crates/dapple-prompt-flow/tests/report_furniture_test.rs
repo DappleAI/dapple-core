@@ -254,9 +254,6 @@ let w = ($doc | text window --head 100)
 
 #[test]
 fn every_new_command_is_on_the_standard_allowlist() {
-    // The default policy is PERMISSIVE, so a missing entry here is invisible
-    // until a deployment turns the allowlist on. This is the only thing that
-    // would catch it.
     let policy = SecurityPolicy::new_with_standard_allowlist();
     for name in [
         "md",

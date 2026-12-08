@@ -77,16 +77,17 @@ Scripts run in a sandboxed environment with configurable security policies.
 ```rust
 use dapple_prompt_flow::engine::{StepEngine, SecurityPolicy};
 
-// Permissive mode (default) - allows all internal Nushell commands
+// Standard allowlist (default) - commands that only work on values, and Dapple's commands
 let engine = StepEngine::new();
 
-// Standard allowlist - curated set of safe commands
-let engine = StepEngine::with_policy(SecurityPolicy::new_with_standard_allowlist());
+// Permissive mode - most internal Nushell commands, including file access.
+// Not for scripts from guides.
+let engine = StepEngine::with_policy(SecurityPolicy::new_permissive());
 
 // Custom allowlist
 let mut allowed = HashSet::new();
 allowed.insert("echo".to_string());
-allowed.insert("str".to_string());
+allowed.insert("str trim".to_string());
 let engine = StepEngine::with_policy(
     SecurityPolicy::new_with_allowlist(allowed, 512 * 1024)
 );
@@ -94,8 +95,8 @@ let engine = StepEngine::with_policy(
 
 **Security Rules:**
 - No external commands (shell out, exec)
-- No environment mutation
-- No plugin management
+- No file, network or system access, except through a Dapple command
+- No plugins, and no changes to `$env`
 - Metadata size limits enforced
 - Parse-time validation with cached errors
 
