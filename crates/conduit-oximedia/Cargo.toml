@@ -35,7 +35,7 @@ hound = { version = "3.5", optional = true }
 # `oximedia` feature, pinned exact (young v0.x family). We use only the
 # audio-analysis and OTIO-export paths; none of OxiMedia's codec/mux crates.
 oximedia-mir = { version = "=0.2.1", optional = true }
-oximedia-analysis = { version = "=0.1.8", optional = true }
+oximedia-analysis = { version = "=0.2.1", optional = true }
 oximedia-timeline = { version = "=0.2.1", optional = true }
 oximedia-core = { version = "=0.2.1", optional = true }
 

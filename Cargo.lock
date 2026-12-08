@@ -676,43 +676,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
-name = "audio-core"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f93ebbf82d06013f4c41fe71303feb980cddd78496d904d06be627972de51a24"
-
-[[package]]
-name = "audioadapter"
-version = "3.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91f87b70b051c5866680ad79f6743a42ccab264c009d1a71f4d33a3872ae60c8"
-dependencies = [
- "audio-core",
- "num-traits",
-]
-
-[[package]]
-name = "audioadapter-buffers"
-version = "3.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9097d67933fb083d382ce980430afdb758aada60846010aee6be068c06cef0ca"
-dependencies = [
- "audioadapter",
- "audioadapter-sample",
- "num-traits",
-]
-
-[[package]]
-name = "audioadapter-sample"
-version = "3.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34ab94f2bc04a14e1f49ee5f222f66460e8a1b51627bdfedf34eed394d747938"
-dependencies = [
- "audio-core",
- "num-traits",
-]
-
-[[package]]
 name = "auto_impl"
 version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1968,7 +1931,7 @@ dependencies = [
  "http-body-util",
  "log",
  "oximedia-analysis",
- "oximedia-core 0.2.1",
+ "oximedia-core",
  "oximedia-mir",
  "oximedia-timeline",
  "serde",
@@ -7345,7 +7308,7 @@ dependencies = [
  "regex",
  "regex-automata",
  "reqwest 0.13.4",
- "rubato 0.16.2",
+ "rubato",
  "rust-mcp-schema",
  "rustc-hash 2.1.2",
  "rustfft",
@@ -8695,15 +8658,6 @@ checksum = "d211803b9b6b570f68772237e415a029d5a50c65d382910b879fb19d3271f94d"
 
 [[package]]
 name = "oxiarc-core"
-version = "0.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "870de52f96c9df5474080d34ca0c32f5ca1db3e3bd9d6b614436090e86ae7f0c"
-dependencies = [
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "oxiarc-core"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7105e98c1e12eb2d8a4e003419455b13747f5b31d02740f451f5413491d1cf84"
@@ -8713,38 +8667,11 @@ dependencies = [
 
 [[package]]
 name = "oxiarc-deflate"
-version = "0.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e60be269260ace329e30e5b78d100bc044f569d199ae10b214a8d53ea972c5b"
-dependencies = [
- "oxiarc-core 0.3.3",
-]
-
-[[package]]
-name = "oxiarc-deflate"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e1fff603e1bd7c3afd1b480fc4343dd27be81cf23c8ef04e408a4494dc8ff22"
 dependencies = [
- "oxiarc-core 0.4.2",
-]
-
-[[package]]
-name = "oxifft"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc0fe3b5f76266f8b860d18c307cacd467213b257dc3098641e19bc3ac17350b"
-dependencies = [
- "hashbrown 0.17.1",
- "libm",
- "num-complex",
- "num-traits",
- "oxifft-codegen 0.3.2",
- "rayon",
- "seahash",
- "serde",
- "serde_json",
- "spin 0.12.1",
+ "oxiarc-core",
 ]
 
 [[package]]
@@ -8757,7 +8684,7 @@ dependencies = [
  "libm",
  "num-complex",
  "num-traits",
- "oxifft-codegen 0.4.2",
+ "oxifft-codegen",
  "rayon",
  "serde",
  "serde_json",
@@ -8766,34 +8693,11 @@ dependencies = [
 
 [[package]]
 name = "oxifft-codegen"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b6627e29854ccb428fbf56e95c1970882096a53dae8954759ab09eb5d62f8d5"
-dependencies = [
- "oxifft-codegen-impl 0.3.2",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "oxifft-codegen"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3737a4347877da5f55154b93e892f924f90f0779b202453006e383ab444af7be"
 dependencies = [
- "oxifft-codegen-impl 0.4.2",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "oxifft-codegen-impl"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "660807d8bbd7453e595aca8523d6f6991dcba0ebd3509f2e5e0b98c1c348e920"
-dependencies = [
+ "oxifft-codegen-impl",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -8821,7 +8725,7 @@ dependencies = [
  "bytes",
  "chrono",
  "memmap2",
- "oximedia-core 0.2.1",
+ "oximedia-core",
  "oximedia-timecode",
  "rayon",
  "serde",
@@ -8831,33 +8735,18 @@ dependencies = [
 
 [[package]]
 name = "oximedia-analysis"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6763bc1263ab7bdcab50cf0bb9ab72887c5013ad94d080203ce43397c18f7f2c"
+checksum = "46d6eb6174887f550bab8614e314803966283ec0081e879637fe98d2d1d27f8f"
 dependencies = [
- "oxifft 0.3.2",
- "oximedia-audio 0.1.8",
- "oximedia-core 0.1.8",
- "oximedia-graph 0.1.8",
+ "oxifft",
+ "oximedia-audio",
+ "oximedia-core",
+ "oximedia-graph",
  "oximedia-metering",
  "rayon",
  "serde",
  "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "oximedia-audio"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fc7f3218637951eabfa0849beeee861f62c52d781c2f5eb823cc168fe17d8ce"
-dependencies = [
- "audioadapter",
- "audioadapter-buffers",
- "bytes",
- "oxifft 0.3.2",
- "oximedia-core 0.1.8",
- "rubato 2.0.0",
  "thiserror 2.0.18",
 ]
 
@@ -8868,26 +8757,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "840c0117bc15e9ffab8baed84bd82b5328528ff7ea517ea110fe71927dbeb533"
 dependencies = [
  "bytes",
- "oxifft 0.4.2",
- "oximedia-core 0.2.1",
+ "oxifft",
+ "oximedia-core",
  "thiserror 2.0.18",
-]
-
-[[package]]
-name = "oximedia-codec"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f29a5970934788683e2eeebd9355d06c6ed3ee158a176a18d7fb45bddd2dc75c"
-dependencies = [
- "bytes",
- "jpeg-decoder",
- "oxiarc-deflate 0.3.3",
- "oximedia-core 0.1.8",
- "oximedia-io 0.1.8",
- "png 0.18.1",
- "rayon",
- "thiserror 2.0.18",
- "tracing",
 ]
 
 [[package]]
@@ -8898,9 +8770,9 @@ checksum = "a525a4ed018d3ed3aeebd553cffe0eb7c5a925976df8c06b4bd6ea2f519cbd0f"
 dependencies = [
  "bytes",
  "md-5 0.11.0",
- "oxiarc-deflate 0.4.2",
- "oximedia-core 0.2.1",
- "oximedia-io 0.2.1",
+ "oxiarc-deflate",
+ "oximedia-core",
+ "oximedia-io",
  "oximedia-simd",
  "rayon",
  "thiserror 2.0.18",
@@ -8918,23 +8790,11 @@ dependencies = [
  "bytes",
  "md-5 0.11.0",
  "nom 8.0.0",
- "oximedia-core 0.2.1",
- "oximedia-io 0.2.1",
+ "oximedia-core",
+ "oximedia-io",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "oximedia-core"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25d4a9ee55e6ec9e21673cb5cd1e56e1c6c032e40b9346bee72dee75e9845475"
-dependencies = [
- "bitflags 2.13.0",
- "crossbeam-deque",
- "serde",
- "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -8957,27 +8817,12 @@ checksum = "0fb90d62555715deea8edfb6644f5e398aa50f363fb2c96b09975e2a43d745ae"
 dependencies = [
  "bitflags 2.13.0",
  "nom 8.0.0",
- "oximedia-core 0.2.1",
+ "oximedia-core",
  "oximedia-timecode",
  "rayon",
  "serde",
  "smallvec 1.16.6",
  "thiserror 2.0.18",
-]
-
-[[package]]
-name = "oximedia-graph"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59dbc8e296eebba6a6963e56be7691add23a94fd3c24eecb4e8180956b7e0d31"
-dependencies = [
- "bytes",
- "fontdue",
- "oximedia-audio 0.1.8",
- "oximedia-codec 0.1.8",
- "oximedia-core 0.1.8",
- "thiserror 2.0.18",
- "tokio",
 ]
 
 [[package]]
@@ -8988,23 +8833,11 @@ checksum = "d4336b66bcd66a484c287f5de9040288bfed96bfd3e820bb7f605ac3630c8bb6"
 dependencies = [
  "bytes",
  "fontdue",
- "oximedia-audio 0.2.1",
- "oximedia-codec 0.2.1",
- "oximedia-core 0.2.1",
+ "oximedia-audio",
+ "oximedia-codec",
+ "oximedia-core",
  "rayon",
  "thiserror 2.0.18",
- "tokio",
-]
-
-[[package]]
-name = "oximedia-io"
-version = "0.1.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a1082ae39aec72edfc49cca943b9378ea96250846af3f74251dcecd4187d6f2"
-dependencies = [
- "async-trait",
- "bytes",
- "oximedia-core 0.1.8",
  "tokio",
 ]
 
@@ -9016,19 +8849,19 @@ checksum = "550d892a0d21329ab01979417c74e2ddfac8f3d046c8ad23d94cbd9815a12bd4"
 dependencies = [
  "async-trait",
  "bytes",
- "oximedia-core 0.2.1",
+ "oximedia-core",
  "tokio",
 ]
 
 [[package]]
 name = "oximedia-metering"
-version = "0.1.8"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27e17b4a5c764597411382e5a2dc9784d74e1da0aebaa1d7dc09d602b66c7b3b"
+checksum = "f3a40063d53906566599909e99f2daaa617825c1ff9fb152e9746f5571f3fa1f"
 dependencies = [
- "oxifft 0.3.2",
- "oximedia-audio 0.1.8",
- "oximedia-core 0.1.8",
+ "oxifft",
+ "oximedia-audio",
+ "oximedia-core",
  "rayon",
  "thiserror 2.0.18",
 ]
@@ -9040,9 +8873,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "30730f01388870c7694b578273396f1c4ec4a331245eabe4ca1ea4d40bf4888e"
 dependencies = [
  "bitflags 2.13.0",
- "oxifft 0.4.2",
- "oximedia-audio 0.2.1",
- "oximedia-core 0.2.1",
+ "oxifft",
+ "oximedia-audio",
+ "oximedia-core",
  "rayon",
  "serde",
  "thiserror 2.0.18",
@@ -9060,8 +8893,8 @@ version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39e695d1849e0a65f6c3ee2ca60d5052c33dfcc2e52225adabb7bd87593e2814"
 dependencies = [
- "oximedia-audio 0.2.1",
- "oximedia-core 0.2.1",
+ "oximedia-audio",
+ "oximedia-core",
  "serde",
 ]
 
@@ -9075,11 +8908,11 @@ dependencies = [
  "chrono",
  "dashmap",
  "oximedia-aaf",
- "oximedia-audio 0.2.1",
+ "oximedia-audio",
  "oximedia-container",
- "oximedia-core 0.2.1",
+ "oximedia-core",
  "oximedia-edl",
- "oximedia-graph 0.2.1",
+ "oximedia-graph",
  "oxixml-quickxml-compat",
  "parking_lot",
  "rayon",
@@ -10992,22 +10825,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rubato"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce96ead1a91f7895704a9f08ea5947dfc8bd7c1f2936a22295b655ec67e5c6ef"
-dependencies = [
- "audioadapter",
- "audioadapter-buffers",
- "num-complex",
- "num-integer",
- "num-traits",
- "realfft",
- "visibility",
- "windowfunctions",
-]
-
-[[package]]
 name = "ruint"
 version = "1.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11434,12 +11251,6 @@ dependencies = [
  "selectors",
  "tendril 0.4.3",
 ]
-
-[[package]]
-name = "seahash"
-version = "4.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
 
 [[package]]
 name = "sec1"
@@ -15016,17 +14827,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
-name = "visibility"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d674d135b4a8c1d7e813e2f8d1c9a58308aee4a680323066025e53132218bd91"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "vob"
 version = "3.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15540,15 +15340,6 @@ name = "winapi-x86_64-pc-windows-gnu"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
-
-[[package]]
-name = "windowfunctions"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90628d739333b7c5d2ee0b70210b97b8cddc38440c682c96fd9e2c24c2db5f3a"
-dependencies = [
- "num-traits",
-]
 
 [[package]]
 name = "windows"
