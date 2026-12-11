@@ -310,8 +310,10 @@ pub async fn handle_prompt(
         // 4.5. RAG context retrieval (if requested)
         // Inject retrieved guide content as a system message before the user message.
         // RAG failure is non-fatal: log and continue without RAG context.
+        // RAG only searches guides of the company that owns the dispatch's journey, so a
+        // request without a dispatch gets none.
         if let Some(ref rag_ctx) = req.rag_context {
-            if let Some(ref rag_service) = state.rag_service {
+            if let (Some(dispatch_id), Some(rag_service)) = (req.dispatch_id, &state.rag_service) {
                 // Prefer context_data (task input) over system prompt for RAG query —
                 // the task content is semantically closer to the agent prose blocks.
                 let context_query = req.context_data
@@ -324,7 +326,7 @@ pub async fn handle_prompt(
                     &context_query
                 };
 
-                match rag_service.retrieve(rag_ctx, prompt_text).await {
+                match rag_service.retrieve(dispatch_id, rag_ctx, prompt_text).await {
                     Ok(rag_result) if !rag_result.context_text.is_empty() => {
                         log::info!(
                             "RAG: injected {} chunks for prompt_id={}",
@@ -346,6 +348,11 @@ pub async fn handle_prompt(
                         log::warn!("RAG retrieval failed, continuing without: {}", e);
                     }
                 }
+            } else if req.dispatch_id.is_none() {
+                log::warn!(
+                    "RAG: rag_context without a dispatch_id for prompt_id={}; skipping retrieval",
+                    req.prompt_id
+                );
             } else {
                 log::debug!("RAG: rag_context provided but RAG service not available");
             }

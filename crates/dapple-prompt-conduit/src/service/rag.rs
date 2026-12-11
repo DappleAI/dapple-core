@@ -2,7 +2,7 @@ use crate::error::ConduitError;
 use crate::service::onnx_client::OnnxInferenceClient;
 use crate::service::EmbeddingService;
 use dapple_data::model::guide_content_embeddings::GuideEmbeddingSearchResult;
-use dapple_data::query::guide_content_embeddings::search_guide_content_embeddings_by_guide_ids_excluding;
+use dapple_data::query::guide_content_embeddings::search_guide_content_embeddings_for_dispatch;
 use dapple_data::DbPool;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -165,10 +165,15 @@ impl RagService {
 
     /// Retrieve and format RAG context for prompt injection.
     ///
+    /// Only guides in the same company as the guide `dispatch_id`'s journey is pinned
+    /// to are searched, whatever `guide_ids` names: the ids can come from a dispatch's
+    /// intent, which a caller of the external API controls.
+    ///
     /// Returns an empty `RagResult` (with `context_text = ""`) if `guide_ids`
     /// is empty or no relevant chunks are found -- this is not an error.
     pub async fn retrieve(
         &self,
+        dispatch_id: Uuid,
         rag_context: &RagContext,
         prompt_text: &str,
     ) -> Result<RagResult, ConduitError> {
@@ -209,8 +214,9 @@ impl RagService {
             .saturating_mul(RETRIEVAL_OVERFETCH)
             .clamp(1, MAX_RETRIEVAL_ROWS);
 
-        let results = search_guide_content_embeddings_by_guide_ids_excluding(
+        let results = search_guide_content_embeddings_for_dispatch(
             &self.pool,
+            dispatch_id,
             &query_embedding,
             &rag_context.guide_ids,
             &tag_keys,

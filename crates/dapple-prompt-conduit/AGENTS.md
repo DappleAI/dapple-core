@@ -237,6 +237,14 @@ pub struct RagResult {
 
 **Pipeline:** query_hint (or prompt_text) → `embed_one()` → pgvector search (with exclusion) → format as `# Reference Context` with similarity percentages.
 
+**Company scoping (RAG and `/search`).** Both search through
+`search_guide_content_embeddings_for_dispatch`, which only reads guides in the same
+`object_paths.namespace_company_id` as the guide the dispatch's journey is pinned to.
+Requested `guide_ids` narrow that set and never widen it, because they can come from a
+customer's dispatch intent (`rag_guide_ids`). `/search` therefore requires a
+`dispatch_id`, and `/prompt` skips RAG for a request without one. Don't add a search
+path for task scripts or prompts that skips this query.
+
 **Integration:** RAG context is prepended as the first system message during prompt execution. Failures are logged as warnings and never fail the prompt.
 
 ## Context Frames (prompt assembly)
