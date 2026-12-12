@@ -27,6 +27,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use uuid::Uuid;
 
+/// Locale given to inline blocks of a guide whose blocks reference no Fluent text.
+/// It matches the default locale of guide search and conduit's `/search`.
+const DEFAULT_EMBEDDING_LOCALE: &str = "en";
+
 /// Directive types that contain embeddable text content.
 /// Blocks with these types are candidates for embedding generation.
 /// Excluded: nushell (code, not natural language), brief_pack and
@@ -101,6 +105,21 @@ pub async fn generate_embeddings_for_guide_sync(
     generate_embeddings_inner(data, guide_id).await
 }
 
+/// The locales a guide's embeddings are tagged with, from the locales of the Fluent
+/// text its blocks reference.
+///
+/// Inline (locale-neutral) blocks get every one of these. A guide whose blocks
+/// reference no Fluent text has none, which would leave its inline blocks with no
+/// locale rows; search joins on locale, so they would never be found. Such a guide
+/// gets the default search locale instead.
+fn embedding_locale_tags(fluent_locale_tags: HashSet<String>) -> HashSet<String> {
+    if fluent_locale_tags.is_empty() {
+        HashSet::from([DEFAULT_EMBEDDING_LOCALE.to_string()])
+    } else {
+        fluent_locale_tags
+    }
+}
+
 async fn generate_embeddings_inner(data: &Arc<AppState>, guide_id: Uuid) -> Result<(), String> {
     // 0. Check if conduit URL is configured
     let conduit_url = data.conduit_url.as_ref().ok_or_else(|| {
@@ -142,6 +161,7 @@ async fn generate_embeddings_inner(data: &Arc<AppState>, guide_id: Uuid) -> Resu
         );
         all_locale_tags.insert(row.locale_tag.clone());
     }
+    let all_locale_tags = embedding_locale_tags(all_locale_tags);
 
     // 4. Resolve locale tag -> locale ID mapping
     let locale_tags_vec: Vec<String> = all_locale_tags.iter().cloned().collect();
@@ -669,6 +689,20 @@ mod tests {
     }
 
     // -- metadata -----------------------------------------------------------
+
+    #[test]
+    fn test_inline_only_guide_gets_default_locale() {
+        assert_eq!(
+            embedding_locale_tags(HashSet::new()),
+            HashSet::from(["en".to_string()])
+        );
+    }
+
+    #[test]
+    fn test_fluent_locales_are_kept() {
+        let tags = HashSet::from(["fr".to_string(), "pt-br".to_string()]);
+        assert_eq!(embedding_locale_tags(tags.clone()), tags);
+    }
 
     #[test]
     fn test_build_metadata_prose_block() {
