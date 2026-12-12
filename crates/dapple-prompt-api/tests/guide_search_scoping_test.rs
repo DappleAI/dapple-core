@@ -5,6 +5,8 @@
 //! Dapple's internal ones included, and a customer's dispatch intent could name any
 //! guide's id as a RAG source. These tests seed one guide per company, give each an
 //! embedding, and check what a dispatch of each company can and cannot find.
+//!
+//! It also checks that a block matching several requested audience tags is returned once.
 
 mod support;
 
@@ -74,11 +76,21 @@ fn guide_tarball(suffix: &str) -> Vec<u8> {
 }
 
 /// Ingest a guide, into `namespace` when given, and embed its first prose block as
-/// `text`. Returns the guide id.
+/// `text`, tagged `universal`. Returns the guide id.
 async fn seed_embedded_guide(
     db: &DbPool,
     namespace: Option<NamespaceOverride>,
     text: &str,
+) -> Uuid {
+    seed_embedded_guide_with_tags(db, namespace, text, &["universal"]).await
+}
+
+/// [`seed_embedded_guide`] with the embedding tagged with each of `tags`.
+async fn seed_embedded_guide_with_tags(
+    db: &DbPool,
+    namespace: Option<NamespaceOverride>,
+    text: &str,
+    tags: &[&str],
 ) -> Uuid {
     let state = Arc::new(dapple_prompt_api::AppState {
         db: Arc::new(db.clone()),
@@ -132,9 +144,10 @@ async fn seed_embedded_guide(
 
     sqlx::query(
         "INSERT INTO rev.guide_embedding_tags (embedding_id, tag_id)
-         SELECT $1, id FROM rev.guide_tags WHERE key = 'universal'",
+         SELECT $1, id FROM rev.guide_tags WHERE key = ANY($2)",
     )
     .bind(embedding_id)
+    .bind(tags.iter().map(|t| t.to_string()).collect::<Vec<_>>())
     .execute(sql)
     .await
     .expect("tag embedding");
@@ -189,12 +202,21 @@ async fn seed_dispatch(db: &DbPool, company: Uuid, guide_id: Uuid) -> Uuid {
 }
 
 async fn search(db: &DbPool, dispatch_id: Uuid, guide_ids: &[Uuid]) -> Vec<String> {
+    search_with_tags(db, dispatch_id, guide_ids, &["universal"]).await
+}
+
+async fn search_with_tags(
+    db: &DbPool,
+    dispatch_id: Uuid,
+    guide_ids: &[Uuid],
+    tags: &[&str],
+) -> Vec<String> {
     search_guide_content_embeddings_for_dispatch(
         db,
         dispatch_id,
         &[0.1_f32; 768],
         guide_ids,
-        &["universal".to_string()],
+        &tags.iter().map(|t| t.to_string()).collect::<Vec<_>>(),
         "en",
         100,
         &[],
@@ -269,4 +291,56 @@ async fn guide_search_only_sees_the_dispatch_companys_guides() {
     // An unknown dispatch finds nothing.
     let hits = search(&db, Uuid::now_v7(), &[]).await;
     assert!(hits.is_empty(), "unknown dispatch found guides: {hits:?}");
+}
+
+/// A block carrying two of the requested audience tags is one result, not two. Search
+/// used to join an embedding to its tags, so it came back once per matching tag, and
+/// the duplicates counted against `limit`.
+#[tokio::test]
+async fn a_block_with_two_matching_tags_is_returned_once() {
+    let db = pool();
+    let dapple = Uuid::parse_str(DAPPLE_COMPANY).unwrap();
+    let text = format!("TWO-TAGS-{}", Uuid::now_v7().simple());
+    let guide = seed_embedded_guide_with_tags(&db, None, &text, &["agent", "universal"]).await;
+    let dispatch = seed_dispatch(&db, dapple, guide).await;
+
+    let hits = search_with_tags(&db, dispatch, &[guide], &["agent", "universal"]).await;
+    assert_eq!(
+        hits,
+        vec![text.clone()],
+        "expected the block once: {hits:?}"
+    );
+
+    // The internal API's search over named guides had the same join.
+    let rows =
+        dapple_data::query::guide_content_embeddings::search_guide_content_embeddings_by_guide_ids(
+            &db,
+            &[0.1_f32; 768],
+            &[guide],
+            &["agent".to_string(), "universal".to_string()],
+            "en",
+            100,
+        )
+        .await
+        .expect("search by guide ids");
+    let texts: Vec<&str> = rows.iter().map(|r| r.chunk_text.as_str()).collect();
+    assert_eq!(
+        texts,
+        vec![text.as_str()],
+        "expected the block once: {texts:?}"
+    );
+
+    // And its search over every guide. Other guides in the database may match too,
+    // so count only this block's text.
+    let rows = dapple_data::query::guide_content_embeddings::search_guide_content_embeddings(
+        &db,
+        &[0.1_f32; 768],
+        &["agent".to_string(), "universal".to_string()],
+        "en",
+        100,
+    )
+    .await
+    .expect("search all guides");
+    let n = rows.iter().filter(|r| r.chunk_text == text).count();
+    assert_eq!(n, 1, "expected the block once across all guides, got {n}");
 }
