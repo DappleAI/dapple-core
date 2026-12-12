@@ -217,6 +217,9 @@ pub struct SearchRequest {
     pub threshold: Option<f64>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub guide_ids: Vec<Uuid>,
+    /// The dispatch running the search. Conduit searches only the guides of the company
+    /// that owns it.
+    pub dispatch_id: Uuid,
 }
 
 /// Response from guide content search

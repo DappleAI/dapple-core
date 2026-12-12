@@ -183,17 +183,21 @@ pub async fn search_guide_content_embeddings_by_guide_ids(
     Ok(rows)
 }
 
-/// Search guide content embeddings scoped to specific guides,
-/// excluding blocks already retrieved in prior steps.
+/// Search guide content for a running dispatch: `guide search` in a task script and
+/// the RAG excerpts conduit adds to a prompt.
 ///
-/// This variant supports the RAG pipeline's deduplication mechanism:
-/// Flow tracks which block_ids have been retrieved across dispatch steps
-/// and passes them as `exclude_block_ids` to avoid redundant context.
+/// Only guides in the same company namespace as the guide the dispatch's journey is
+/// pinned to are searched, so a task can never read another company's guides, even by
+/// naming their ids. A dispatch whose journey has no pinned guide finds nothing.
+/// `guide_ids` narrows the search further (empty means every allowed guide), and
+/// `exclude_block_ids` drops blocks retrieved in earlier steps.
 ///
-/// Uses `sqlx::query_as()` with `include_str!()` because the query parameter
-/// `$1` is `vector(768)`, which SQLx compile-time checking cannot handle.
-pub async fn search_guide_content_embeddings_by_guide_ids_excluding(
+/// Uses `sqlx::query_as()` with `include_str!()` because the `embedding` parameter is
+/// `vector(768)`, which SQLx compile-time checking cannot handle.
+#[allow(clippy::too_many_arguments)]
+pub async fn search_guide_content_embeddings_for_dispatch(
     pool: &DbPool,
+    dispatch_id: Uuid,
     query_embedding: &[f32],
     guide_ids: &[Uuid],
     tag_keys: &[String],
@@ -203,15 +207,17 @@ pub async fn search_guide_content_embeddings_by_guide_ids_excluding(
 ) -> Result<Vec<GuideEmbeddingSearchResult>, DataError> {
     let vector = Vector::from(query_embedding.to_vec());
 
+    // Bind in the order sql-composer numbered the parameters: alphabetical by name.
     let rows = sqlx::query_as::<_, GuideEmbeddingSearchResult>(include_str!(
-        "../../assets/.sql/guide_content_embeddings/search_guide_content_embeddings_by_guide_ids_excluding.sql"
+        "../../assets/.sql/guide_content_embeddings/search_guide_content_embeddings_for_dispatch.sql"
     ))
+    .bind(dispatch_id)
     .bind(&vector)
-    .bind(guide_ids)
-    .bind(tag_keys)
-    .bind(locale_tag)
-    .bind(limit)
     .bind(exclude_block_ids)
+    .bind(guide_ids)
+    .bind(limit)
+    .bind(locale_tag)
+    .bind(tag_keys)
     .fetch_all(pool.get_pool())
     .await?;
 

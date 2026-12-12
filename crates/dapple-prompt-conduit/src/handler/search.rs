@@ -44,9 +44,13 @@ pub struct SearchRequest {
     /// Minimum similarity score
     #[serde(default = "default_threshold")]
     pub threshold: f64,
-    /// Scope to specific guides (empty = all guides)
+    /// Scope to specific guides (empty = every guide the dispatch may search)
     #[serde(default)]
     pub guide_ids: Vec<Uuid>,
+    /// The dispatch whose task is searching. Only guides in the same company as the
+    /// guide its journey is pinned to are searched. Required.
+    #[serde(default)]
+    pub dispatch_id: Option<Uuid>,
 }
 
 /// Successful response containing search results
@@ -76,7 +80,7 @@ pub struct SearchErrorResponse {
 
 /// Handle a semantic search request.
 ///
-/// Returns 400 if query is empty, 503 if embedding service is not configured,
+/// Returns 400 if the query is empty or there is no `dispatch_id`, 503 if embedding service is not configured,
 /// 500 if embedding or search fails, or 200 with results on success.
 pub async fn handle_search(
     State(state): State<AppState>,
@@ -91,6 +95,17 @@ pub async fn handle_search(
             }),
         ));
     }
+
+    let Some(dispatch_id) = req.dispatch_id else {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(SearchErrorResponse {
+                error: "'dispatch_id' is required: search only covers the guides of the \
+                        company that owns the dispatch"
+                    .to_string(),
+            }),
+        ));
+    };
 
     // Get embedding service
     let embedding_service = state.embedding_service.as_ref().ok_or_else(|| {
@@ -117,26 +132,17 @@ pub async fn handle_search(
 
     // Search pgvector
     let tag_keys: Vec<String> = req.tags;
-    let results = if req.guide_ids.is_empty() {
-        guide_content_embeddings::search_guide_content_embeddings(
-            &state.pool,
-            &query_embedding,
-            &tag_keys,
-            &req.locale,
-            limit,
-        )
-        .await
-    } else {
-        guide_content_embeddings::search_guide_content_embeddings_by_guide_ids(
-            &state.pool,
-            &query_embedding,
-            &req.guide_ids,
-            &tag_keys,
-            &req.locale,
-            limit,
-        )
-        .await
-    }
+    let results = guide_content_embeddings::search_guide_content_embeddings_for_dispatch(
+        &state.pool,
+        dispatch_id,
+        &query_embedding,
+        &req.guide_ids,
+        &tag_keys,
+        &req.locale,
+        limit,
+        &[],
+    )
+    .await
     .map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,

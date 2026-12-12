@@ -67,6 +67,9 @@ impl Command for GuideSearch {
     fn extra_description(&self) -> &str {
         r#"Performs pgvector semantic search over guide content embeddings via Conduit.
 
+Only guides of the company that owns the running dispatch's guide are searched;
+--guide-ids narrows that set and cannot widen it. Runs only inside a dispatch's task.
+
 Returns a table with columns:
   block_id, guide_id, chapter_id, guide_title, chapter_title,
   directive_type, chunk_text, similarity, metadata
@@ -175,6 +178,14 @@ Examples:
         // Get conduit URL from metadata or environment
         let metadata = get_dapple_metadata(engine_state, stack);
         let conduit_url = get_conduit_url(&metadata);
+        // Conduit searches only the guides of the company that owns the dispatch.
+        let Some(dispatch_id) = metadata.dispatch_id else {
+            return Err(ShellError::Generic(GenericError::new(
+                "guide search needs a dispatch",
+                "guide search only runs inside a dispatch's task",
+                span,
+            )));
+        };
 
         // Build request
         let request = SearchRequest {
@@ -184,6 +195,7 @@ Examples:
             limit: limit.map(|l| l as i32),
             threshold,
             guide_ids,
+            dispatch_id,
         };
 
         // Execute search via conduit
