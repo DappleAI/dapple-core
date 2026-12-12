@@ -152,3 +152,16 @@ async fn sora_video_releases_seeded(pool: PgPool) {
         "migration 075 did not seed the Sora releases (lineage 'video' / provider 'openai')"
     );
 }
+
+/// Migration 99 seeds the `en` locale. Guide embeddings fall back to it for the inline
+/// blocks of a guide that references no Fluent text, and search defaults to it; without
+/// the row on a fresh database those blocks would get no locale and never be found.
+#[sqlx::test(migrations = "./../dapple-data/migrations")]
+async fn default_fluent_locale_seeded(pool: PgPool) {
+    let en: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM rev.fluent_message_locales WHERE tag = 'en'")
+            .fetch_one(&pool)
+            .await
+            .expect("select fluent_message_locales");
+    assert_eq!(en, 1, "migration 99 should seed the 'en' locale");
+}
