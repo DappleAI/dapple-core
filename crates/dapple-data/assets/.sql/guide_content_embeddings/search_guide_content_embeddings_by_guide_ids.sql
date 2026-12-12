@@ -16,12 +16,16 @@ SELECT
 FROM rev.guide_content_embeddings e
 JOIN latest_gens lg ON lg.generation_id = e.generation_id
 JOIN rev.guide_block_directive_types dt ON dt.id = e.directive_type_id
-JOIN rev.guide_embedding_tags et ON et.embedding_id = e.id
 JOIN rev.guide_embedding_locales el ON el.embedding_id = e.id
-JOIN rev.guide_tags gt ON gt.id = et.tag_id
 JOIN rev.fluent_message_locales fml ON fml.id = el.locale_id
 WHERE e.guide_id = ANY($2::UUID[])
-AND gt.key = ANY($3::TEXT[])
 AND fml.tag = $4
+AND EXISTS (
+            SELECT 1
+    FROM rev.guide_embedding_tags et
+    JOIN rev.guide_tags gt ON gt.id = et.tag_id
+    WHERE et.embedding_id = e.id
+      AND gt.key = ANY($3::TEXT[])
+)
 ORDER BY e.embedding <=> $1::vector(768)
 LIMIT $5;
