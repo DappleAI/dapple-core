@@ -43,7 +43,7 @@ dapple-prompt-flow = { path = "../dapple-prompt-flow" }
 
 [dev-dependencies]
 ed25519-dalek = { version = "2", features = ["pem", "rand_core"] }
-rand = "0.8"
+rand = "0.10"
 base64 = "0.22"
 sqlx = { workspace = true, features = ["uuid"] }
 serial_test = "4"

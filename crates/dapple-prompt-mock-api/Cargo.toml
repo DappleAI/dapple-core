@@ -22,7 +22,7 @@ alloy-primitives = "1.7"
 k256 = { version = "0.13", features = ["ecdsa", "ecdsa-core"] }
 sha3 = "0.12"
 base64 = "0.22.1"
-rand = "0.8.5"
+rand = "0.10.4"
 jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
 
 # Re-use types from the main API crate
