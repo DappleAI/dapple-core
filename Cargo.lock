@@ -2534,7 +2534,7 @@ dependencies = [
  "dapple-hash",
  "dapple-types",
  "dotenvy",
- "itertools 0.14.0",
+ "itertools 0.15.0",
  "log",
  "once_cell",
  "pgvector",
