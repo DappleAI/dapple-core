@@ -84,7 +84,12 @@ fn fetch_roster_csv(span: Span) -> Result<String, ShellError> {
     let idx = (0..zip.len())
         .filter(|i| {
             zip.by_index(*i)
-                .map(|f| f.name().to_ascii_lowercase().ends_with(".csv"))
+                .ok()
+                .and_then(|f| {
+                    f.name()
+                        .ok()
+                        .map(|n| n.to_ascii_lowercase().ends_with(".csv"))
+                })
                 .unwrap_or(false)
         })
         .collect::<Vec<_>>();

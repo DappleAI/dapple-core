@@ -1816,7 +1816,12 @@ async fn adv_roster_parses_live_and_its_three_traps_hold() {
     let csv_members: Vec<usize> = (0..zip.len())
         .filter(|i| {
             zip.by_index(*i)
-                .map(|f| f.name().to_ascii_lowercase().ends_with(".csv"))
+                .ok()
+                .and_then(|f| {
+                    f.name()
+                        .ok()
+                        .map(|n| n.to_ascii_lowercase().ends_with(".csv"))
+                })
                 .unwrap_or(false)
         })
         .collect();

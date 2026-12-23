@@ -111,8 +111,12 @@ pub fn rows_from_zip<R: Read + Seek>(
 
 fn find_member<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, name: &str) -> Option<usize> {
     for i in 0..zip.len() {
-        if let Ok(f) = zip.by_index(i) {
-            let base = f.name().rsplit('/').next().unwrap_or_else(|| f.name());
+        // zip 9 decodes the member name on demand and can fail; a member whose
+        // name does not decode cannot be the one we are looking for.
+        if let Ok(f) = zip.by_index(i)
+            && let Ok(full) = f.name()
+        {
+            let base = full.rsplit('/').next().unwrap_or(&full);
             if base.eq_ignore_ascii_case(name) {
                 return Some(i);
             }
