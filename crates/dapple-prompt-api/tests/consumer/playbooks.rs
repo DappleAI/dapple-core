@@ -136,8 +136,8 @@ impl Endpoint for PlaybookEndpoint {
         let fakes = (size).fake::<usize>();
 
         // build categories from ScenarioContext `categories-init` batch; pick a random number of categories between 0 and 5 for each playbook
-        use rand::Rng;
-        let mut rng = rand::thread_rng();
+        use rand::RngExt;
+        let mut rng = rand::rng();
 
         let mut categories_pool: Vec<uuid::Uuid> = Vec::new();
         {
@@ -159,14 +159,12 @@ impl Endpoint for PlaybookEndpoint {
                     schema.stages = self.fake_create_playbook_stages_schema(stage_count);
 
                     // choose a random number of categories up to 6
-                    let pick = rng.gen_range(0..6);
+                    let pick = rng.random_range(0..6);
                     if !categories_pool.is_empty() && pick > 0 {
                         let pick = std::cmp::min(pick, categories_pool.len());
-                        use rand::seq::SliceRandom;
-                        schema.categories = categories_pool
-                            .choose_multiple(&mut rng, pick)
-                            .cloned()
-                            .collect();
+                        use rand::seq::IndexedRandom;
+                        schema.categories =
+                            categories_pool.sample(&mut rng, pick).cloned().collect();
                     }
 
                     schema

@@ -8,7 +8,7 @@
 //! We store only the SHA-256 hash of the token for validation.
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use rand::RngCore;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 
 /// Token prefix that identifies dapple API tokens
@@ -31,7 +31,7 @@ pub const STORED_PREFIX_LEN: usize = 8;
 /// The hash is stored in the database for validation.
 pub fn generate_token() -> (String, Vec<u8>) {
     let mut random_bytes = [0u8; TOKEN_RANDOM_BYTES];
-    rand::thread_rng().fill_bytes(&mut random_bytes);
+    rand::rng().fill_bytes(&mut random_bytes);
 
     let encoded = URL_SAFE_NO_PAD.encode(random_bytes);
     let plaintext = format!("{}{}", TOKEN_PREFIX, encoded);
