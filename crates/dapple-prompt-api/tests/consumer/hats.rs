@@ -85,12 +85,12 @@ impl Endpoint for HatEndpoint {
         }
 
         // choose 0 or some categories deterministically
-        use rand::Rng;
-        let mut rng = rand::thread_rng();
+        use rand::RngExt;
+        let mut rng = rand::rng();
         let pick = if categories_pool.is_empty() {
             0
         } else {
-            rng.gen_range(0..=categories_pool.len())
+            rng.random_range(0..=categories_pool.len())
         };
         let cats = if pick == 0 {
             vec![]

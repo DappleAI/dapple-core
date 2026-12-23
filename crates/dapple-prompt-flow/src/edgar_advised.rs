@@ -175,12 +175,14 @@ fn read_member<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, name: &str) -> Resu
     let idx = (0..zip.len())
         .find(|&i| {
             zip.by_index(i)
-                .map(|f| {
-                    f.name()
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or("")
-                        .eq_ignore_ascii_case(name)
+                .ok()
+                .and_then(|f| {
+                    f.name().ok().map(|n| {
+                        n.rsplit('/')
+                            .next()
+                            .unwrap_or("")
+                            .eq_ignore_ascii_case(name)
+                    })
                 })
                 .unwrap_or(false)
         })

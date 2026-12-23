@@ -241,7 +241,7 @@ fn strip_prefix(token: &str) -> Option<&str> {
 pub mod test_utils {
     use super::*;
     use ed25519_dalek::SigningKey;
-    use rand::RngCore;
+    use rand::Rng;
 
     /// A test keypair for signing service tokens.
     #[derive(Debug)]
@@ -255,7 +255,7 @@ pub mod test_utils {
     impl TestServiceKeypair {
         /// Generate a new random test keypair for a given service_id.
         pub fn new(service_id: impl Into<String>) -> Self {
-            let mut csprng = rand::thread_rng();
+            let mut csprng = rand::rng();
             let mut secret_key_bytes = [0u8; 32];
             csprng.fill_bytes(&mut secret_key_bytes);
             let signing_key = SigningKey::from_bytes(&secret_key_bytes);

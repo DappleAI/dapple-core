@@ -4,7 +4,7 @@ use crate::store::InMemoryStore;
 use alloy_primitives::Address;
 use k256::ecdsa::SigningKey;
 use k256::elliptic_curve::sec1::ToEncodedPoint;
-use rand::rngs::OsRng;
+use rand::Rng;
 use sha3::{Digest, Keccak256};
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -29,7 +29,16 @@ pub struct MockKeypair {
 impl MockKeypair {
     /// Generate a new random keypair
     pub fn random() -> Self {
-        let signing_key = SigningKey::random(&mut OsRng);
+        // k256 0.13 takes a rand_core 0.6 generator, which rand 0.10 no
+        // longer provides, so draw the scalar bytes ourselves. A draw
+        // outside the curve order is rejected and retried.
+        let signing_key = loop {
+            let mut secret_key_bytes = [0u8; 32];
+            rand::rng().fill_bytes(&mut secret_key_bytes);
+            if let Ok(key) = SigningKey::from_slice(&secret_key_bytes) {
+                break key;
+            }
+        };
         let verifying_key = signing_key.verifying_key();
         let address = public_key_to_address(verifying_key);
 

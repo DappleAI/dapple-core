@@ -42,7 +42,7 @@ use dapple_prompt_external_api::{
 };
 use ed25519_dalek::{Signer, SigningKey};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use rand::rngs::OsRng;
+use rand::Rng;
 use reqwest::StatusCode;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -78,8 +78,11 @@ async fn setup_customer(pool: &PgPool, slug: &str, service_id: &str) -> TestCust
     .await
     .expect("insert company");
 
-    let mut rng = OsRng;
-    let signing_key = SigningKey::generate(&mut rng);
+    // ed25519-dalek 2 takes a rand_core 0.6 generator, which rand 0.10 no
+    // longer provides, so draw the seed bytes ourselves.
+    let mut seed = [0u8; 32];
+    rand::rng().fill_bytes(&mut seed);
+    let signing_key = SigningKey::from_bytes(&seed);
     let public_key_pem = ed25519_pem(&signing_key.verifying_key());
 
     sqlx::query!(
@@ -928,12 +931,15 @@ async fn unknown_service_id_rejected(pool: PgPool) {
 
     // Build a throwaway customer just to get a signed token shape; we'll
     // post it under a service_id that doesn't exist in the DB.
-    let mut rng = OsRng;
+    // ed25519-dalek 2 takes a rand_core 0.6 generator, which rand 0.10 no
+    // longer provides, so draw the seed bytes ourselves.
+    let mut seed = [0u8; 32];
+    rand::rng().fill_bytes(&mut seed);
     let throwaway = TestCustomer {
         company_id: Uuid::now_v7(),
         company_slug: "ghost".to_string(),
         service_id: "ghost_svc".to_string(),
-        signing_key: SigningKey::generate(&mut rng),
+        signing_key: SigningKey::from_bytes(&seed),
     };
     let signed = sign_test_token(&throwaway, 60, 0);
     let (status, body) = exchange_token(&http, &base_url, &signed, "ghost_svc").await;

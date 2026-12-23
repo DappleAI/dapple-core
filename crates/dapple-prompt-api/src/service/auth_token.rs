@@ -228,7 +228,7 @@ fn public_key_to_address(key: &VerifyingKey) -> Address {
 pub mod test_utils {
     use super::*;
     use k256::ecdsa::SigningKey;
-    use rand::rngs::OsRng;
+    use rand::Rng;
 
     /// A test keypair for signing auth tokens.
     ///
@@ -254,7 +254,16 @@ pub mod test_utils {
         /// println!("Address: {:#x}", keypair.address);
         /// ```
         pub fn random() -> Self {
-            let signing_key = SigningKey::random(&mut OsRng);
+            // k256 0.13 takes a rand_core 0.6 generator, which rand 0.10 no
+            // longer provides, so draw the scalar bytes ourselves. A draw
+            // outside the curve order is rejected and retried.
+            let signing_key = loop {
+                let mut secret_key_bytes = [0u8; 32];
+                rand::rng().fill_bytes(&mut secret_key_bytes);
+                if let Ok(key) = SigningKey::from_slice(&secret_key_bytes) {
+                    break key;
+                }
+            };
             let verifying_key = signing_key.verifying_key();
             let address = public_key_to_address(verifying_key);
 
