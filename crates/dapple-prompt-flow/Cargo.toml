@@ -50,7 +50,7 @@ scraper = "0.25"
 
 # SEC DERA Form 13F Data Sets (`edgar holders`) are distributed as DEFLATE zip
 # archives; read the SUBMISSION/COVERPAGE/INFOTABLE members out of them.
-zip = { version = "1", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # SVG shape extraction (`svg shapes` command) — plain XML attribute reads.
 # Also the parser for N-CEN (`edgar ncen`), which is ~280 KB and fits a DOM fine.
