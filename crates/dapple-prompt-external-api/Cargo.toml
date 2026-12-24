@@ -26,7 +26,7 @@ uuid = { version = "1.18.0", features = ["v4", "v7", "serde"] }
 log = "0.4.27"
 aide = { version = "0.15.1", features = ["axum", "axum-json", "axum-query", "axum-matched-path"] }
 schemars = { version = "0.9.0", features = ["uuid1"] }
-jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 indexmap = { version = "2", features = ["serde"] }
 tower-http = { version = "0.7.1", features = ["normalize-path"] }
 
@@ -42,7 +42,7 @@ dapple-prompt-api = { path = "../dapple-prompt-api" }
 dapple-prompt-flow = { path = "../dapple-prompt-flow" }
 
 [dev-dependencies]
-ed25519-dalek = { version = "2", features = ["pem", "rand_core"] }
+ed25519-dalek = { version = "3", features = ["pem", "rand_core"] }
 rand = "0.10"
 base64 = "0.22"
 sqlx = { workspace = true, features = ["uuid"] }

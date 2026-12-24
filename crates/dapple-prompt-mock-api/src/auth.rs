@@ -132,11 +132,9 @@ where
         let mut validation = Validation::new(Algorithm::HS256);
         validation.validate_exp = true;
 
-        match decode::<JwtClaims>(
-            token,
-            &DecodingKey::from_secret(secret.as_bytes()),
-            &validation,
-        ) {
+        match DecodingKey::from_secret(secret.as_bytes())
+            .and_then(|key| decode::<JwtClaims>(token, &key, &validation))
+        {
             Ok(token_data) => Ok(MockAuthContext::authenticated(token_data.claims)),
             Err(e) => Err(AuthError {
                 status: StatusCode::UNAUTHORIZED,

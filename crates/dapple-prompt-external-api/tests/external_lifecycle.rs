@@ -241,12 +241,9 @@ fn mint_jwt(
         token_use: token_use.to_string(),
         exp,
     };
-    encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .expect("test JWT encoding")
+    EncodingKey::from_secret(secret.as_bytes())
+        .and_then(|key| encode(&Header::new(Algorithm::HS256), &claims, &key))
+        .expect("test JWT encoding")
 }
 
 /// Sets a process env var for the duration of a (serial) test and removes it

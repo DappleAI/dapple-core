@@ -42,7 +42,7 @@ toml = { version = "1.1", optional = true }
 dapple-hash = { path = "../dapple-hash", optional = true }
 
 # Optional: Ed25519 service token signing
-ed25519-dalek = { version = "2", features = ["rand_core"], optional = true }
+ed25519-dalek = { version = "3", features = ["rand_core"], optional = true }
 tokio = { version = "1", features = ["sync"], optional = true }
 # Optional: base64 — used only by the `external` feature for the
 # 128-byte structured-token wire format the external surface expects.
