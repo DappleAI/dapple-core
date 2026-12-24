@@ -35,13 +35,13 @@ base64 = "0.22.1"
 rand = "0.10.4"
 thiserror = "2.0.17"
 url = "2.5.7"
-jsonwebtoken = { version = "10.2.0", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 alloy-primitives = "1.7"
-k256 = { version = "0.13", features = ["ecdsa", "ecdsa-core"] }
+k256 = { version = "0.14", features = ["ecdsa", "ecdsa-core"] }
 sha2 = "0.10"
 hmac = "0.12"
 sha3 = "0.12"
-ed25519-dalek = { version = "2", features = ["pem"] }
+ed25519-dalek = { version = "3", features = ["pem"] }
 time = { version = "0.3", features = ["formatting"] }
 reqwest = { version = "0.12.24", default-features = false, features = ["json", "multipart", "rustls-tls-native-roots"] }
 tar = "0.4"

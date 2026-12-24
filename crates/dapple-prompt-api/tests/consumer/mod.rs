@@ -984,12 +984,9 @@ fn create_test_jwt_with_roles(auth_user_id: i64, roles: Vec<String>) -> String {
     // DAPPLE_PROMPT_API_SIGNING_KEY must be set to sign JWTs for auth.
     let secret = std::env::var("DAPPLE_PROMPT_API_SIGNING_KEY")
         .expect("DAPPLE_PROMPT_API_SIGNING_KEY must be set for tests");
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .expect("failed to create test jwt")
+    EncodingKey::from_secret(secret.as_bytes())
+        .and_then(|key| encode(&Header::default(), &claims, &key))
+        .expect("failed to create test jwt")
 }
 
 pub(crate) fn test_auth_header() -> HeaderValue {

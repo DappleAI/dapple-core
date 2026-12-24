@@ -27,10 +27,6 @@ ignore = [
   # quick-xml
   { id = "RUSTSEC-2026-0194", reason = "Waiting for upgrades of the crates that depend on versions before 0.41" },
   { id = "RUSTSEC-2026-0195", reason = "Waiting for upgrades of the crates that depend on versions before 0.41" },
-  # rsa, crypto-bigint, curve25519-dalek
-  { id = "RUSTSEC-2023-0071", reason = "Waiting for the jsonwebtoken 12, ed25519-dalek 3 and k256 0.14 upgrades" },
-  { id = "RUSTSEC-2026-0387", reason = "Waiting for the jsonwebtoken 12, ed25519-dalek 3 and k256 0.14 upgrades" },
-  { id = "RUSTSEC-2026-0620", reason = "Waiting for the jsonwebtoken 12, ed25519-dalek 3 and k256 0.14 upgrades" },
   # zip
   { id = "RUSTSEC-2026-0367", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },
   { id = "RUSTSEC-2026-0368", reason = "Waiting for zip 9 in our crates, candle, mistralrs and calamine" },

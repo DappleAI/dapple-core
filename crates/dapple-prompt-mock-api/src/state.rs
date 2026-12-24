@@ -3,7 +3,7 @@
 use crate::store::InMemoryStore;
 use alloy_primitives::Address;
 use k256::ecdsa::SigningKey;
-use k256::elliptic_curve::sec1::ToEncodedPoint;
+use k256::elliptic_curve::sec1::ToSec1Point;
 use rand::Rng;
 use sha3::{Digest, Keccak256};
 use std::sync::Arc;
@@ -57,7 +57,7 @@ impl MockKeypair {
 /// Convert an ECDSA public key to an Ethereum address.
 fn public_key_to_address(key: &k256::ecdsa::VerifyingKey) -> Address {
     let public_key = key.as_affine();
-    let encoded = public_key.to_encoded_point(false);
+    let encoded = public_key.to_sec1_point(false);
     let bytes = encoded.as_bytes();
 
     let mut hasher = Keccak256::new();

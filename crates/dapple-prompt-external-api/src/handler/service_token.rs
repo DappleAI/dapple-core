@@ -194,11 +194,9 @@ pub async fn get_external_service_token_handler(
         exp,
     };
 
-    let jwt = match encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    ) {
+    let jwt = match EncodingKey::from_secret(secret.as_bytes())
+        .and_then(|key| encode(&Header::new(Algorithm::HS256), &claims, &key))
+    {
         Ok(token) => token,
         Err(e) => {
             log::error!("external JWT signing failed: {}", e);

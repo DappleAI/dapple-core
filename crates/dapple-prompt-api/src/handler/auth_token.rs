@@ -105,11 +105,9 @@ pub async fn get_auth_token_handler(Json(req): Json<GetAuthTokenRequest>) -> imp
     };
 
     // 5. Sign the JWT
-    let jwt = match encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    ) {
+    let jwt = match EncodingKey::from_secret(secret.as_bytes())
+        .and_then(|key| encode(&Header::new(Algorithm::HS256), &claims, &key))
+    {
         Ok(token) => token,
         Err(e) => {
             return (

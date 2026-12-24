@@ -9,7 +9,7 @@
 use alloy_primitives::Address;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use k256::ecdsa::{RecoveryId, Signature, SigningKey, VerifyingKey};
-use k256::elliptic_curve::sec1::ToEncodedPoint;
+use k256::elliptic_curve::sec1::ToSec1Point;
 use sha3::{Digest, Keccak256};
 use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
@@ -207,7 +207,7 @@ fn eip191_hash(message: &[u8]) -> [u8; 32] {
 fn public_key_to_address(key: &VerifyingKey) -> Address {
     // Get uncompressed public key bytes (65 bytes: 0x04 || x || y)
     let public_key = key.as_affine();
-    let encoded = public_key.to_encoded_point(false);
+    let encoded = public_key.to_sec1_point(false);
     let bytes = encoded.as_bytes();
 
     // Skip the 0x04 prefix, hash the 64-byte (x, y) coordinates
@@ -247,9 +247,7 @@ pub fn sign_auth_token_with_times(
     let digest = eip191_hash(&message);
 
     // Sign with recoverable signature
-    let (signature, recovery_id) = signing_key
-        .sign_prehash_recoverable(&digest)
-        .expect("signing should not fail");
+    let (signature, recovery_id) = signing_key.sign_prehash_recoverable(&digest);
 
     // Build token: r (32) || s (32) || v (1) || message (64) = 129 bytes
     let mut token_bytes = signature.to_bytes().to_vec(); // r || s (64 bytes)

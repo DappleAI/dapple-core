@@ -160,12 +160,9 @@ where
         // distinct rejection variants for logging.
         validation.validate_aud = false;
 
-        let token_data = decode::<DecodedClaims>(
-            jwt,
-            &DecodingKey::from_secret(secret.as_bytes()),
-            &validation,
-        )
-        .map_err(|_| ExternalAuthRejection::InvalidJwt)?;
+        let token_data = DecodingKey::from_secret(secret.as_bytes())
+            .and_then(|key| decode::<DecodedClaims>(jwt, &key, &validation))
+            .map_err(|_| ExternalAuthRejection::InvalidJwt)?;
 
         let claims = token_data.claims;
 
@@ -205,12 +202,9 @@ mod tests {
             token_use: token_use.to_string(),
             exp,
         };
-        encode(
-            &Header::new(Algorithm::HS256),
-            &claims,
-            &EncodingKey::from_secret(secret.as_bytes()),
-        )
-        .expect("test JWT encoding should not fail")
+        EncodingKey::from_secret(secret.as_bytes())
+            .and_then(|key| encode(&Header::new(Algorithm::HS256), &claims, &key))
+            .expect("test JWT encoding should not fail")
     }
 
     fn verify_with_secret(
@@ -219,12 +213,9 @@ mod tests {
     ) -> Result<DecodedClaims, jsonwebtoken::errors::Error> {
         let mut validation = Validation::new(Algorithm::HS256);
         validation.validate_aud = false;
-        decode::<DecodedClaims>(
-            jwt,
-            &DecodingKey::from_secret(secret.as_bytes()),
-            &validation,
-        )
-        .map(|td| td.claims)
+        DecodingKey::from_secret(secret.as_bytes())
+            .and_then(|key| decode::<DecodedClaims>(jwt, &key, &validation))
+            .map(|td| td.claims)
     }
 
     /// Cross-surface replay: a JWT signed with the internal-surface key
