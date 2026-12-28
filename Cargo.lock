@@ -2838,7 +2838,7 @@ dependencies = [
  "nu-protocol",
  "pdf_oxide",
  "proptest",
- "quick-xml 0.41.0",
+ "quick-xml 0.42.0",
  "regex",
  "reqwest 0.12.28",
  "roxmltree 0.20.0",
