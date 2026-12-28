@@ -29,7 +29,7 @@ time = { version = "0.3.41", features = ["formatting"] }
 nu-engine = "0.117"
 nu-protocol = "0.117"
 nu-parser = "0.117"
-nu-cmd-lang = "0.117"
+nu-cmd-lang = "0.118"
 nu-command = "0.117"
 sha2 = "0.10"
 thiserror = "1.0"
