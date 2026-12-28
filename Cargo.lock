@@ -2512,7 +2512,7 @@ dependencies = [
  "dtoa-short",
  "itoa",
  "phf 0.13.1",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -3122,7 +3122,7 @@ dependencies = [
  "chrono",
  "dataflow-rs-derive",
  "datalogic-rs",
- "datavalue-rs",
+ "datavalue-rs 0.3.3",
  "futures-util",
  "log",
  "quick-xml 0.42.0",
@@ -3148,18 +3148,18 @@ dependencies = [
 
 [[package]]
 name = "datalogic-rs"
-version = "5.9.0"
+version = "5.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1eb6b0da363a2c4597072bce89525153ef72083206e0ad40322949a921c62db8"
+checksum = "cd0a213fdda06d296de941a1e82d921e9eba65c86c23c85b63bb8281c21599f3"
 dependencies = [
  "bumpalo",
- "datavalue-rs",
+ "datavalue-rs 0.4.0",
  "itoa",
  "ryu",
  "self_cell",
  "serde",
  "serde_json",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -3167,6 +3167,20 @@ name = "datavalue-rs"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9dd41c92539e39b6ba3fd008263512f600f9e0136c55bbee3657dfb16ef63dca"
+dependencies = [
+ "bumpalo",
+ "fast-float2",
+ "itoa",
+ "ryu",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "datavalue-rs"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab026363a477503afa4eb127e96bb2f1e12dcb85285656378c35a934d99e79d3"
 dependencies = [
  "bumpalo",
  "fast-float2",
@@ -3986,7 +4000,7 @@ dependencies = [
  "lebe",
  "miniz_oxide 0.8.9",
  "rayon-core",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "zune-inflate",
 ]
 
@@ -4248,7 +4262,7 @@ dependencies = [
  "regex-syntax",
  "serde",
  "signal-hook-registry",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thiserror 2.0.21",
  "tracing",
  "tracing-appender",
@@ -4388,7 +4402,7 @@ dependencies = [
  "intl_pluralrules",
  "rustc-hash 2.1.2",
  "self_cell",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "unic-langid",
 ]
 
@@ -5235,7 +5249,7 @@ dependencies = [
  "peniko",
  "png 0.18.1",
  "skrifa",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "vello_common 0.0.9",
 ]
 
@@ -5284,7 +5298,7 @@ dependencies = [
  "nonzero_ext",
  "parking_lot",
  "portable-atomic",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "spinning_top",
  "web-time",
 ]
@@ -5296,7 +5310,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9bd04d0d9c7079b416b458d2317aea4aa964c81938cb7c20f559758c4f422dc8"
 dependencies = [
  "arraydeque",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -5496,7 +5510,7 @@ dependencies = [
  "rustc-hash 2.1.2",
  "siphasher",
  "skrifa",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "yoke 0.8.3",
 ]
 
@@ -5551,7 +5565,7 @@ dependencies = [
  "hayro-jpeg2000",
  "memchr",
  "rustc-hash 2.1.2",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "zune-jpeg 0.5.15",
 ]
 
@@ -5879,7 +5893,7 @@ dependencies = [
  "httpdate",
  "itoa",
  "pin-project-lite",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "tokio",
  "want",
 ]
@@ -5985,7 +5999,7 @@ dependencies = [
  "icu_normalizer",
  "icu_properties",
  "icu_provider",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "utf16_iter",
  "utf8_iter",
  "zerovec",
@@ -6057,7 +6071,7 @@ dependencies = [
  "icu_normalizer_data",
  "icu_properties",
  "icu_provider",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "utf16_iter",
  "utf8_iter",
  "write16",
@@ -6165,7 +6179,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de"
 dependencies = [
  "idna_adapter",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "utf8_iter",
 ]
 
@@ -6850,7 +6864,7 @@ dependencies = [
  "rustybuzz",
  "siphasher",
  "skrifa",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "subsetter",
  "tiny-skia-path 0.12.0",
  "xmp-writer",
@@ -6869,7 +6883,7 @@ dependencies = [
  "krilla",
  "resvg 0.47.0",
  "skrifa",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "tiny-skia 0.12.0",
  "usvg 0.47.0",
 ]
@@ -6882,7 +6896,7 @@ checksum = "c62026ae44756f8a599ba21140f350303d4f08dcdcc71b5ad9c9bb8128c13c62"
 dependencies = [
  "arrayvec",
  "euclid",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -6894,7 +6908,7 @@ dependencies = [
  "arrayvec",
  "euclid",
  "polycool",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -7890,7 +7904,7 @@ version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77a5d83df9f36fe23f0c3648c6bbb8b0298bb5f1939c8f2704431371f4b84d43"
 dependencies = [
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -8961,7 +8975,7 @@ dependencies = [
  "libloading 0.9.0",
  "ndarray",
  "ort-sys",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "tracing",
 ]
 
@@ -9167,7 +9181,7 @@ dependencies = [
  "oximedia-timecode",
  "rayon",
  "serde",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thiserror 2.0.21",
 ]
 
@@ -9429,7 +9443,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "redox_syscall",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "windows-link 0.2.1",
 ]
 
@@ -9520,7 +9534,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.0",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "stringprep",
  "subsetter",
  "taffy",
@@ -9562,7 +9576,7 @@ dependencies = [
  "color",
  "kurbo 0.13.1",
  "linebender_resource_handle",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -11297,7 +11311,7 @@ dependencies = [
  "fallible-streaming-iterator",
  "hashlink 0.12.2",
  "libsqlite3-sys",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "sqlite-wasm-rs",
 ]
 
@@ -11512,7 +11526,7 @@ dependencies = [
  "bytemuck",
  "core_maths",
  "log",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "ttf-parser 0.25.1",
  "unicode-bidi-mirroring",
  "unicode-ccc",
@@ -11758,7 +11772,7 @@ dependencies = [
  "precomputed-hash",
  "rustc-hash 2.1.2",
  "servo_arc",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -11857,7 +11871,7 @@ dependencies = [
  "nohash-hasher",
  "num-traits",
  "serde_core",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "zmij",
 ]
 
@@ -12333,9 +12347,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 dependencies = [
  "serde",
 ]
@@ -12546,7 +12560,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.0",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thiserror 2.0.21",
  "time",
  "tokio",
@@ -12653,7 +12667,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.0",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "sqlx-core",
  "stringprep",
  "thiserror 2.0.21",
@@ -13272,7 +13286,7 @@ dependencies = [
  "arrayvec",
  "serde",
  "slotmap",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -14075,7 +14089,7 @@ dependencies = [
  "once_cell",
  "regex-automata",
  "sharded-slab",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thread_local",
  "tracing",
  "tracing-core",
@@ -14371,7 +14385,7 @@ dependencies = [
  "memchr",
  "rustc-hash 2.1.2",
  "rustybuzz",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "ttf-parser 0.25.1",
  "typst-assets",
  "typst-library",
@@ -14430,7 +14444,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "siphasher",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "syntect",
  "time",
  "toml 0.8.23",
@@ -14483,7 +14497,7 @@ dependencies = [
  "krilla-svg",
  "rustc-hash 2.1.2",
  "serde",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "typst-assets",
  "typst-layout",
  "typst-library",
@@ -14582,7 +14596,7 @@ dependencies = [
  "rustc-hash 2.1.2",
  "semver 1.0.28",
  "siphasher",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thin-vec",
  "unicode-math-class",
 ]
@@ -14790,7 +14804,7 @@ version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43f613e4fa046e69818dd287fdc4bc78175ff20331479dab6e1b0f98d57062de"
 dependencies = [
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -15295,7 +15309,7 @@ dependencies = [
  "log",
  "peniko",
  "png 0.18.1",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thiserror 2.0.21",
 ]
 
@@ -15312,7 +15326,7 @@ dependencies = [
  "log",
  "peniko",
  "png 0.18.1",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "thiserror 2.0.21",
 ]
 
@@ -15619,7 +15633,7 @@ dependencies = [
  "cc",
  "downcast-rs",
  "rustix",
- "smallvec 1.16.6",
+ "smallvec 1.16.7",
  "wayland-sys",
 ]
 
